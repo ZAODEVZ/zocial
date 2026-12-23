@@ -1,0 +1,19 @@
+{
+  "name": "zsocial",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "contract": "node scripts/build-contract.mjs",
+    "build": "esbuild src/app.js --bundle --minify --format=esm --target=es2022 --outfile=public/app.js",
+    "test": "node --test test/contract.test.mjs test/text.test.mjs",
+    "practice": "node scripts/practice.mjs"
+  },
+  "dependencies": { "viem": "2.47.2" },
+  "devDependencies": {
+    "@ethereumjs/util": "^9.1.0",
+    "@ethereumjs/vm": "^8.1.1",
+    "esbuild": "^0.25.0",
+    "solc": "0.8.28"
+  }
+}

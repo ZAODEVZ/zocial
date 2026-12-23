@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zsocial: words on Base</title>
+<meta name="description" content="Short posts written on Base, signed from your own wallet. By The ZAO.">
+<meta name="theme-color" content="#0b1624">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://mainnet.base.org https://base-rpc.publicnode.com https://sepolia.base.org https://base-sepolia-rpc.publicnode.com; base-uri 'none'; form-action 'none'">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<p id="mode" hidden></p>
+<header>
+  <a class="name" href="#/">Zsocial</a>
+  <nav><a id="me" href="#/" hidden>My posts</a><button id="connect" type="button">Connect wallet</button></nav>
+</header>
+<main>
+  <form id="composer">
+    <div id="replying" hidden><span id="replyText"></span> <button id="stopReply" class="link" type="button">Cancel reply</button></div>
+    <label for="text">Say something that stays</label>
+    <textarea id="text" rows="3" placeholder="Your words" aria-describedby="keep count"></textarea>
+    <label class="check" id="keep"><input id="forever" type="checkbox"> <span>I know this is public and permanent. Nobody can edit or delete it, not even The ZAO.</span></label>
+    <div class="row"><button id="send" type="submit" disabled>Write it on Base</button><span id="count" title="Characters left">280</span></div>
+    <p id="status" role="status"></p>
+  </form>
+  <section>
+    <div class="head"><h1 id="title">Latest</h1><a id="back" href="#/" hidden>Back to latest</a></div>
+    <div id="feed"></div>
+    <button id="more" type="button" hidden>Older posts</button>
+  </section>
+</main>
+<footer class="end">
+  <p>Every post is written on Base from the writer's own wallet. Zsocial has no accounts, takes no fee and never holds a key.</p>
+  <p>Made by <a href="https://thezao.com" target="_blank" rel="noopener">The ZAO</a>. <span id="contract"></span></p>
+</footer>
+<dialog id="wallets"></dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>
