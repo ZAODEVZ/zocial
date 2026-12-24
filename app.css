@@ -23,3 +23,5 @@ body:not(.app) { display: flex; flex-direction: column; min-height: 100vh; min-h
 /* A message must never sit on the button you need next. */
 body:not(.app) .toast { top: 76px; bottom: auto; } .has-answer .toast { bottom: 146px; }
 .plate .t { white-space: pre-wrap; overflow-wrap: anywhere; } .plate .ft span:not(.seal) { white-space: nowrap; } @media (max-width: 400px) { .plate .ft { font-size: 13px; } }
+/* Three columns need 1200 px. On a smaller computer window, keep the menu and the feed. */
+@media (min-width: 1000px) and (max-width: 1239px) { body.app { grid-template-columns: 250px minmax(0, 620px); padding-left: 20px; } .aside { display: none !important; } }
