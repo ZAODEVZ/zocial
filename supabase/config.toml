@@ -1,0 +1,5 @@
+project_id = "zocial"
+
+# Open to everyone: the function itself checks each photo against the post on Base.
+[functions.zocial]
+verify_jwt = false

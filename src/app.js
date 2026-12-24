@@ -1,234 +1,493 @@
-import { createPublicClient, decodeEventLog, decodeFunctionResult, encodeFunctionData, fallback, getAddress, http, parseAbi } from 'viem';
-import { ago, bytes, chars, clean, MAX_BYTES, MAX_CHARS, problem, route, short } from './text.js';
-import { colourOf, faceOf, sizeOf } from './faces.js';
+import { ago, bytes, chars, clean, MAX_BYTES, MAX_CHARS, pieces, problem, route, short, songOf } from './text.js';
+import { $, btn, copy, el, hush, icon, option, round, seal, sealSvg, sheet, toast } from './ui.js';
+import * as base from './base.js';
+import { known, NONE, read, why } from './base.js';
+import * as photo from './photo.js';
+import { all, has, note, toggle } from './device.js';
 
-const ABI = parseAbi([
-  'struct Post { uint256 id; address author; uint256 time; uint256 replyTo; uint256 replies; string text; }',
-  'event Posted(uint256 indexed id, address indexed author, uint256 indexed replyTo, string text)',
-  'error Empty()', 'error TooLong()', 'error NoSuchPost()',
-  'function post(string text, uint256 replyTo) returns (uint256)',
-  'function count() view returns (uint256)',
-  'function countBy(address author) view returns (uint256)',
-  'function get(uint256 id) view returns (Post)',
-  'function latest(uint256 before, uint256 limit) view returns (Post[])',
-  'function byAuthor(address author, uint256 skip, uint256 limit) view returns (Post[])',
-  'function repliesTo(uint256 id, uint256 skip, uint256 limit) view returns (Post[])',
-]);
-const CHAINS = {
-  8453: { name: 'Base', scan: 'https://basescan.org', rpc: ['https://mainnet.base.org', 'https://base-rpc.publicnode.com'] },
-  84532: { name: 'Base Sepolia', scan: 'https://sepolia.basescan.org', rpc: ['https://sepolia.base.org', 'https://base-sepolia-rpc.publicnode.com'], test: true },
-  31337: { name: 'Practice', scan: '', rpc: [location.origin + '/rpc'], practice: true },
-};
-const PAGE = 20n;
-const $ = (id) => document.getElementById(id);
-// Text always goes in as text, never as HTML, so a post cannot run code on this page.
-function el(tag, props = {}, ...kids) {
-  const n = document.createElement(tag);
-  for (const [k, v] of Object.entries(props)) k === 'class' ? (n.className = v) : k in n ? (n[k] = v) : n.setAttribute(k, v);
-  n.append(...kids.filter((x) => x !== null && x !== undefined && x !== ''));
+const SMILES = ['🔥', '🎶', '👏', '😂', '💛', '🎧'], PAGE = 20n, SCAN = 300;
+const main = $('main'), wide = matchMedia('(min-width: 1000px)');
+const me = () => base.wallet?.address, same = (a, b) => Boolean(a && b) && a.toLowerCase() === b.toLowerCase();
+let hidden = { posts: new Set(), people: new Set() }, view = 0, tidy = [];
+const mineOn = new Map(); // post number -> the reaction this wallet has on it
+const photoOf = (p) => (p.photo === NONE ? '' : p.photo.slice(2));
+const day = (t) => new Date(Number(t) * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const where = () => (base.chain.practice ? 'Practice post' : `Written on ${base.chain.name}`);
+const linkTo = (id) => location.href.replace(/#.*$/, '') + `#/p/${id}`;
+const go = (hash) => { location.hash = hash; };
+
+// ---------- one post ----------
+function words(p, song) {
+  let text = clean(p.text);
+  if (song && text.endsWith(song.text)) text = text.slice(0, -song.text.length).trim(); // the song card says it already
+  return text && el('p', { class: 'words', dir: 'auto' }, pieces(text).map((x) => (x.url ? el('a', { class: 'out', href: x.url, target: '_blank', rel: 'noopener noreferrer nofollow ugc', textContent: x.text }) : x.text)));
+}
+function songCard(s) {
+  const b = s.title || `Listen on ${s.site}`;
+  return el('a', { class: 'song', href: s.url, target: '_blank', rel: 'noopener noreferrer nofollow ugc' }, el('span', { class: 'play' }, icon('play', true)), el('span', {}, el('b', { textContent: b }), el('small', { textContent: s.title ? `Listen on ${s.site}` : `Opens ${s.site}` })));
+}
+const near = new IntersectionObserver((l) => { for (const e of l) if (e.isIntersecting) { near.unobserve(e.target); e.target.start(); } }, { rootMargin: '600px' });
+function shot(p) {
+  const box = el('div', { class: 'shot coming', role: 'img', 'aria-label': 'Photo loading' }, icon('photo'));
+  box.start = async () => {
+    try {
+      const { url, width, height } = await photo.load(photoOf(p));
+      box.replaceWith(el('a', { class: 'shot', href: `#/photo/${p.id}`, 'aria-label': 'Open the photo' }, el('img', { src: url, width, height, alt: `Photo with post No. ${p.id}` })));
+    } catch (e) {
+      const gone = e.down ? el('div', { class: 'shot none' }, icon('off'), el('p', {}, el('b', { textContent: 'The ZAO took this photo down.' }), p.text ? ' The words are still there.' : ''))
+        : el('div', { class: 'shot none' }, icon('photo'), el('p', { textContent: 'This photo is not loading right now.' }), btn('Try again', () => gone.replaceWith(shot(p))));
+      box.replaceWith(gone);
+    }
+  };
+  near.observe(box);
+  return box;
+}
+function chips(p) {
+  const l = p.reactions.map((n, i) => [i + 1, Number(n)]).filter(([, n]) => n > 0);
+  return l.length > 0 && el('div', { class: 'said' }, l.map(([k, n]) => {
+    const on = mineOn.get(p.id) === k;
+    return el('button', { type: 'button', class: on ? 'on' : '', 'aria-pressed': String(on), 'aria-label': `${SMILES[k - 1]} ${n}. ${on ? 'Take yours back' : 'React the same'}`, textContent: `${SMILES[k - 1]} ${n}`, onclick: () => react(p, on ? 0 : k) });
+  }));
+}
+function acts(p) {
+  const saved = has('saved', p.id);
+  const keep = el('button', { type: 'button', class: saved ? 'on' : '', 'aria-label': saved ? 'Saved' : 'Save', onclick: () => { const on = toggle('saved', p.id); toast(on ? 'Saved on this device' : 'Not saved any more'); repaint(p.id); } }, icon('keep', saved));
+  return el('div', { class: 'acts' },
+    el('button', { type: 'button', 'aria-label': `Answer. ${p.replies} so far`, onclick: () => go(`#/write/${p.id}`) }, icon('talk'), p.replies > 0n ? String(p.replies) : ''),
+    el('button', { type: 'button', 'aria-label': 'React', onclick: (e) => openPicker(p, e.currentTarget) }, icon('face')), keep,
+    el('button', { type: 'button', 'aria-label': 'Share', onclick: () => share(p.id) }, icon('send')));
+}
+const who = (a) => (same(a, me()) ? 'You' : short(a));
+function card(p, { quote = true } = {}) {
+  const key = { 'data-post': String(p.id) }, person = `#/u/${p.author}`;
+  if (hidden.posts.has(String(p.id)) || hidden.people.has(p.author.toLowerCase())) return el('div', { class: 'hid', ...key }, el('span', { textContent: `This post is hidden in this app. It is still on ${base.chain.name}.` }));
+  if (has('muted', p.author)) return el('div', { class: 'hid', ...key }, el('span', { textContent: 'You hid this person on this device.' }), btn('Show', () => { toggle('muted', p.author); show(); }));
+  const song = songOf(p.text), pic = photoOf(p), parent = quote && p.replyTo > 0n && known.get(p.replyTo);
+  const n = el('article', { class: 'post', ...key },
+    el('a', { class: 'line', href: person, tabIndex: -1, 'aria-hidden': 'true' }, seal(p.author)),
+    el('div', { class: 'body' },
+      el('div', { class: 'who' }, el('a', { href: person, title: p.author }, el('b', { textContent: who(p.author) })), el('time', { textContent: ago(p.time).replace(' ago', ''), title: new Date(Number(p.time) * 1000).toLocaleString() }), el('a', { class: 'no', href: `#/p/${p.id}`, textContent: `No. ${p.id}` })),
+      parent && el('a', { class: 'quote', href: `#/p/${p.replyTo}`, 'aria-label': `Answering No. ${p.replyTo}` }, seal(parent.author), el('span', { textContent: isGone(parent) ? `No. ${p.replyTo}` : clean(parent.text) || 'A photo' })),
+      words(p, song), song && songCard(song), pic && photo.canPhoto() && shot(p), chips(p), acts(p)));
+  if (chars(clean(p.text)) < 34 && !song && !pic && !parent) n.classList.add('loud');
+  n.quote = quote;
   return n;
 }
+const isGone = (p) => hidden.posts.has(String(p.id)) || hidden.people.has(p.author.toLowerCase()) || has('muted', p.author);
+/** Reads the posts being answered and this wallet's reactions, so cards can be drawn in one go. */
+async function ready(posts) {
+  const missing = [...new Set(posts.map((p) => p.replyTo).filter((id) => id > 0n && !known.has(id)))];
+  const ids = posts.map((p) => p.id);
+  await Promise.all([missing.length && read('getMany', [missing]).catch(() => {}), me() && ids.length && read('reactionsOf', [me(), ids]).then((k) => ids.forEach((id, i) => mineOn.set(id, Number(k[i])))).catch(() => {})]);
+  return posts;
+}
+function repaint(id) {
+  const p = known.get(id); if (!p) return;
+  for (const n of document.querySelectorAll(`[data-post="${id}"]`)) {
+    if (n.matches('.post')) { const pic = $('.shot:not(.coming)', n), c = card(p, { quote: n.quote }), hole = $('.shot', c); if (pic && hole) hole.replaceWith(pic); n.replaceWith(c); }
+    else if (n.matches('.main-post')) { $('.said', n)?.remove(); const s = chips(p); if (s) $('.stamp', n).before(s); $('.acts', n).replaceWith(acts(p)); }
+  }
+}
 
-// The one place HTML is used: faceOf only joins fixed shapes from faces.js, never anything a person wrote.
-function face(address, tag = 'span', props = {}) { const n = el(tag, { class: 'face', ...props }); n.innerHTML = faceOf(address); return n; }
-
-let cfg, chain, client, hidden = { posts: new Set(), people: new Set() };
-let wallet = null; // { provider, address, name }
-let replyTo = null; // the post being answered
-let view = 0; // goes up on every page change, so a slow answer for an old page is dropped
+// ---------- reacting ----------
+function openPicker(p, from) {
+  const open = $('.picker'); open?.remove();
+  if (open?.post === p.id) return;
+  const on = mineOn.get(p.id) || 0;
+  const box = el('div', { class: 'picker', role: 'group', 'aria-label': 'React' }, el('div', {}, smiles(p)), el('p', { textContent: `${on ? 'Pick another to change it, or tap yours to take it back. ' : ''}Your wallet asks you to confirm. Small network fee.` }));
+  box.post = p.id;
+  const shut = (e) => { if (e.type === 'keydown' ? e.key === 'Escape' : !box.contains(e.target) && !from.contains(e.target)) { box.remove(); removeEventListener('pointerdown', shut); removeEventListener('keydown', shut); if (e.type === 'keydown') from.focus(); } };
+  addEventListener('pointerdown', shut); addEventListener('keydown', shut);
+  from.closest('.acts').before(box); $('button', box).focus({ preventScroll: true });
+}
+const smiles = (p) => SMILES.map((s, i) => { const on = mineOn.get(p.id) === i + 1; return el('button', { type: 'button', class: on ? 'on' : '', 'aria-pressed': String(on), 'aria-label': `React ${s}`, textContent: s, onclick: () => react(p, on ? 0 : i + 1) }); });
 let busy = false;
-
-const read = async (functionName, args = []) => decodeFunctionResult({
-  abi: ABI, functionName,
-  data: (await client.call({ to: cfg.address, data: encodeFunctionData({ abi: ABI, functionName, args }) })).data,
-});
-const isHidden = (p) => hidden.posts.has(String(p.id)) || hidden.people.has(p.author.toLowerCase());
-const mine = (a) => wallet && a.toLowerCase() === wallet.address.toLowerCase();
-
-function say(text, link) {
-  $('status').replaceChildren(text, ...(link ? [' ', el('a', { href: link.href, target: '_blank', rel: 'noopener', textContent: link.text })] : []));
-}
-
-// ---------- reading ----------
-function card(p, { big = false } = {}) {
-  if (isHidden(p)) return el('article', { class: 'post gone' }, el('p', { textContent: 'This post is hidden in this app. It is still on Base.' }));
-  const words = clean(p.text) || '(no readable words)', person = `#/u/${p.author}`;
-  return el('article', { class: `post c${colourOf(p.author)} ${sizeOf(words)}${big ? ' big' : ''}` },
-    el('div', { class: 'tags' },
-      el('a', { class: 'no', href: `#/p/${p.id}` }, el('span', { textContent: `No. ${p.id}` })),
-      p.replyTo > 0n ? el('a', { class: 'to', href: `#/p/${p.replyTo}`, textContent: `answering No. ${p.replyTo}` }) : ''),
-    el('p', { class: 'words', dir: 'auto', textContent: words }),
-    face(p.author, 'a', { href: person, tabIndex: -1, 'aria-hidden': 'true' }),
-    el('div', { class: 'who' },
-      el('a', { href: person, textContent: mine(p.author) ? `${short(p.author)} (you)` : short(p.author), title: p.author }),
-      el('time', { textContent: ago(p.time), title: new Date(Number(p.time) * 1000).toLocaleString() })),
-    el('button', { type: 'button', class: 'reply', textContent: p.replies > 0n ? `Reply (${p.replies})` : 'Reply', onclick: () => startReply(p) }));
-}
-// The number the next post would take right now. Someone else can take it first, so only a finished post is told its number.
-async function paintNext() {
-  try { $('next').querySelector('b').textContent = `No. ${(await read('count')) + 1n}`; $('next').hidden = false; }
-  catch { $('next').hidden = true; }
-}
-
-async function show() {
-  const me = ++view, r = route(location.hash), feed = $('feed'), more = $('more');
-  const stale = () => me !== view;
-  more.hidden = true;
-  $('back').hidden = r.page === 'feed';
-  $('title').textContent = r.page === 'post' ? `Post No. ${r.id}` : r.page === 'person' ? `Posts by ${short(r.address)}` : 'Latest';
-  document.title = r.page === 'feed' ? 'Zsocial: words on Base' : `${$('title').textContent} | Zsocial`;
-  if (!cfg.address) { feed.replaceChildren(el('p', { class: 'note', textContent: 'Zsocial is not on Base yet. The feed opens as soon as it is.' })); return; }
-  paintNext();
-  feed.replaceChildren(el('p', { class: 'note', textContent: 'Reading from the chain…' }));
-  let next = 0n;
-  const load = async () => {
-    if (r.page === 'person') { const a = await read('byAuthor', [r.address, next, PAGE]); next += BigInt(a.length); return a; }
-    if (r.page === 'post') { const a = await read('repliesTo', [r.id, next, PAGE]); next += BigInt(a.length); return a; }
-    if (next === 1n) return [];
-    const a = await read('latest', [next, PAGE]); if (a.length) next = a.at(-1).id; return a;
-  };
+async function react(p, kind) {
+  $('.picker')?.remove();
+  if (busy) return toast('One thing at a time', 'Finish the one in your wallet first.');
+  busy = true;
   try {
-    const top = [];
-    if (r.page === 'post') {
-      if (r.id > (await read('count'))) { if (!stale()) feed.replaceChildren(el('p', { class: 'note', textContent: `There is no post No. ${r.id} yet.` })); return; }
-      top.push(card(await read('get', [r.id]), { big: true }));
-    }
-    const posts = await load();
-    if (stale()) return;
-    feed.replaceChildren(...top, ...posts.map((p) => card(p)));
-    if (!top.length && !posts.length) feed.append(el('p', { class: 'note', textContent: r.page === 'person' ? 'No posts from this wallet yet.' : 'Nothing here yet. Yours can be No. 1.' }));
-    more.hidden = posts.length < Number(PAGE);
-    more.textContent = r.page === 'post' ? 'More replies' : 'Older posts';
-    more.onclick = async () => {
-      more.disabled = true;
-      try { const a = await load(); if (stale()) return; feed.append(...a.map((p) => card(p))); more.hidden = a.length < Number(PAGE); }
-      catch { say(`Could not read more from ${chain.name}. Try again in a moment.`); }
-      finally { more.disabled = false; }
-    };
-  } catch (e) {
-    console.error(e);
-    if (!stale()) feed.replaceChildren(el('p', { class: 'note', textContent: `Could not read from ${chain.name} right now.` }), el('button', { type: 'button', class: 'pill', textContent: 'Try again', onclick: show }));
-  }
+    if (!me() && !(await connect())) return;
+    toast('Waiting for your wallet', `Open it and confirm ${kind ? `the ${SMILES[kind - 1]}` : 'taking yours back'}. Small network fee.`, { busy: true });
+    await base.write('react', [p.id, BigInt(kind)], 'Reacted', () => toast(base.chain.practice ? 'Writing it' : `Writing it on ${base.chain.name}`, '', { busy: true }));
+    mineOn.set(p.id, kind); await read('get', [p.id]); repaint(p.id); paintQuick();
+    toast(kind ? `${SMILES[kind - 1]} It counts` : 'Taken back');
+  } catch (e) { console.error(e); toast('Not done', why(e)); } finally { busy = false; }
 }
 
-// ---------- wallet ----------
-// Wallets announce themselves to the page (EIP-6963). This page only asks them to sign. It never sees a key.
-const wallets = new Map();
-addEventListener('eip6963:announceProvider', (e) => { const d = e.detail; if (d?.info?.uuid && d.provider) wallets.set(d.info.uuid, { name: String(d.info.name).slice(0, 40), provider: d.provider }); });
-dispatchEvent(new Event('eip6963:requestProvider'));
-
-function pickWallet() {
-  const list = [...wallets.values()];
-  if (!list.length && window.ethereum) list.push({ name: 'Browser wallet', provider: window.ethereum });
-  if (list.length === 1) return Promise.resolve(list[0]);
-  return new Promise((done) => {
-    const box = $('wallets'), here = location.href;
-    const finish = (w) => { box.close(); done(w); };
-    box.replaceChildren(
-      el('h2', { textContent: list.length ? 'Choose your wallet' : 'Open Zsocial in your wallet' }),
-      ...(list.length ? list.map((w) => el('button', { type: 'button', class: 'pill', textContent: w.name, onclick: () => finish(w) })) : [
-        el('p', { textContent: 'No wallet was found in this browser. On a phone, open this page inside your wallet app. On a computer, add a wallet to your browser first.' }),
-        el('a', { class: 'pill', href: `https://metamask.app.link/dapp/${here.replace(/^https?:\/\//, '')}`, textContent: 'Open in MetaMask' }),
-        el('a', { class: 'pill', href: `https://go.cb-w.com/dapp?cb_url=${encodeURIComponent(here)}`, textContent: 'Open in Base App' }),
-      ]),
-      el('button', { type: 'button', class: 'link', textContent: 'Close', onclick: () => finish(null) }));
-    box.oncancel = () => done(null);
-    box.showModal();
-  });
-}
+// ---------- sheets ----------
 async function connect() {
-  const w = await pickWallet();
+  const l = base.choices();
+  const w = l.length === 1 ? l[0] : await sheet('Connect a wallet', (close) => (l.length ? [
+    el('h2', { textContent: 'Choose your wallet' }), el('p', { textContent: 'It signs your posts. Zocial never sees your key.' }),
+    ...l.map((x) => el('button', { type: 'button', class: 'pick', onclick: () => close(x) }, el('span', { class: 'w', textContent: x.name[0] }), x.name)),
+  ] : [
+    el('h2', { textContent: 'Open Zocial in your wallet' }), el('p', { textContent: 'No wallet was found in this browser. On a phone, open this page inside your wallet app. On a computer, add a wallet to your browser first.' }),
+    el('a', { class: 'btn gold', href: `https://metamask.app.link/dapp/${location.href.replace(/^https?:\/\//, '')}`, textContent: 'Open in MetaMask' }),
+    el('a', { class: 'btn white', href: `https://go.cb-w.com/dapp?cb_url=${encodeURIComponent(location.href)}`, textContent: 'Open in Base App' }),
+  ]));
   if (!w) return null;
-  const [address] = await w.provider.request({ method: 'eth_requestAccounts' });
-  if (!address) return null;
-  wallet = { ...w, address: getAddress(address) };
-  w.provider.on?.('accountsChanged', (a) => { wallet = a[0] ? { ...w, address: getAddress(a[0]) } : null; paintWallet(); show(); });
-  paintWallet(); show();
-  return wallet;
+  try { return await base.use(w); } catch (e) { toast('Not connected', e?.code === 4001 ? 'You can try again any time.' : why(e)); return null; }
 }
-function paintWallet() {
-  const me = $('me'), colour = wallet ? ` c${colourOf(wallet.address)}` : '';
-  $('connect').hidden = !!wallet;
-  $('composer').className = 'composer' + colour;
-  me.className = 'me' + colour;
-  me.hidden = !wallet;
-  if (wallet) { me.href = `#/u/${wallet.address}`; me.title = wallet.address; me.replaceChildren(face(wallet.address), 'My posts'); }
+const account = () => (me() ? sheet('Your wallet', (close) => [
+  el('div', { class: 'self' }, seal(me()), el('div', {}, el('h2', { textContent: short(me()) }), el('p', { textContent: `Connected on ${base.chain.name}` }))),
+  option('home', 'Your posts', 'Your page, as others see it', () => { close(); go(`#/u/${me()}`); }),
+  option('link', 'Copy address', 'The full address of this wallet', () => { copy(me(), 'Address copied'); close(); }),
+  option('out', 'Disconnect', `Your posts stay on ${base.chain.name}`, () => { close(); base.leave(); }),
+]) : connect());
+const menu = (p) => sheet(`Post No. ${p.id}`, (close) => [
+  option('link', 'Copy link', `To post No. ${p.id}`, () => { close(); copy(linkTo(p.id), 'Link copied'); }),
+  base.chain.scan && option('check', 'Check it', 'See the record on Basescan', async () => { const u = await base.recordOf(p); close(); open(u, '_blank', 'noopener'); }),
+  !same(p.author, me()) && option('hide', has('muted', p.author) ? 'Show this person again' : 'Hide this person', 'Only for you, on this device', () => { close(); toggle('muted', p.author); show(); }),
+  photo.canPhoto() && option('flag', 'Report', `Tell The ZAO. We can hide it here, but not remove it from ${base.chain.name}`, () => { close(); report(p); }),
+]);
+const REASONS = [['illegal', 'Against the law'], ['private', 'Shares someone’s private life'], ['hate', 'Hate or threats'], ['spam', 'Spam or a scam'], ['stolen', 'Someone else’s work']];
+const report = (p) => sheet('Report', (close) => [el('h2', { textContent: 'What is wrong with it?' }), el('p', { textContent: 'We only keep the post number and the reason, not who sent it.' }), ...REASONS.map(([k, t]) => option('flag', t, '', async () => {
+  close();
+  const r = await fetch(`${base.cfg.api}/report`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ post: Number(p.id), reason: k }) }).catch(() => null);
+  toast(r?.ok ? 'Thank you. The ZAO will look at it' : 'That did not send', r?.ok ? '' : 'Try again in a moment.');
+}))]);
+async function share(id) {
+  const url = linkTo(id);
+  if (navigator.share && !wide.matches) { try { await navigator.share({ title: `Zocial No. ${id}`, url }); } catch { /* closed */ } } else copy(url, 'Link copied');
 }
-async function rightChain() {
-  const id = '0x' + cfg.chainId.toString(16), p = wallet.provider;
-  if (Number(await p.request({ method: 'eth_chainId' })) === cfg.chainId) return;
-  try { await p.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: id }] }); }
-  catch (e) {
-    if (e.code !== 4902 && e.data?.originalError?.code !== 4902) throw e;
-    await p.request({ method: 'wallet_addEthereumChain', params: [{ chainId: id, chainName: chain.name, nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 }, rpcUrls: [chain.rpc[0]], blockExplorerUrls: [chain.scan] }] });
+
+// ---------- frame ----------
+const bones = (n = 4) => [el('p', { class: 'sr', role: 'status', textContent: `Reading from ${base.chain.name}` }), ...Array.from({ length: n }, (_, k) => el('div', { class: 'post bone' }, el('span', { class: 'seal' }), el('div', { class: 'body' }, el('i'), el('i'), el('i'), k === 1 && el('i', { class: 'p' }))))];
+const none = (title, text, button, art) => el('section', { class: 'none-yet' }, art && el('div', { class: 'art' }, sealSvg(art, true)), el('h2', { textContent: title }), el('p', { textContent: text }), button);
+const broken = (e, again) => { console.error(e); return none(`${base.chain.name} is not answering right now.`, 'The posts are safe. This page could not read them. Try again in a moment.', btn('Try again', again, 'white')); };
+const back = () => (history.length > 1 ? history.back() : go('#/'));
+const head = (title, ...right) => el('header', { class: 'top' }, el('div', { class: 'bar' }, round('back', 'Back', back), el('h1', { textContent: title }), right));
+const logo = () => el('a', { class: 'logo', href: '#/' }, el('img', { src: 'zao-logo.png', alt: 'The ZAO', width: 36, height: 36 }), 'Zocial');
+let fresh = false; // someone answered you
+function frame(r) {
+  const on = { latest: 'home', following: 'home', music: 'home', find: 'find', saved: 'keep', answers: 'bell' }[r.page] ?? (r.page === 'person' && same(r.address, me()) ? 'me' : '');
+  const full = ['write', 'done', 'photo'].includes(r.page);
+  document.body.className = full ? '' : `app${on === 'home' ? ' home' : ''}${r.page === 'post' ? ' has-answer' : ''}`;
+  main.className = '';
+  for (const q of ['.side', '.aside', '.dock']) $(q).hidden = full;
+  const item = (k, label, href) => el('a', { href, class: k === on ? 'on' : '', 'aria-current': k === on ? 'page' : null }, icon(k), label, k === 'bell' && fresh ? el('span', { class: 'sr', textContent: ', new' }) : '', k === 'bell' && fresh && el('span', { class: 'news' }));
+  $('.side').replaceChildren(logo(), item('home', 'Home', '#/'), item('find', 'Find', '#/find'), item('bell', 'Answers to you', '#/answers'), item('keep', 'Saved', '#/saved'),
+    me() ? el('a', { class: 'btn gold', href: '#/write', textContent: 'Write' }) : btn('Connect wallet', connect, 'gold'),
+    me() ? el('button', { type: 'button', class: 'meb', onclick: account }, seal(me()), el('span', {}, short(me()), el('small', { textContent: 'Your wallet' }))) : '');
+  const tab = (k, label, href, c = '') => el('a', { href, 'aria-label': label, class: `${c}${k === on ? ' on' : ''}`, 'aria-current': k === on ? 'page' : null }, icon(k));
+  $('.dock').replaceChildren(tab('home', 'Home', '#/'), tab('find', 'Find', '#/find'), tab('plus', 'Write', '#/write', 'new'), tab('keep', 'Saved', '#/saved'),
+    me() ? el('a', { href: `#/u/${me()}`, 'aria-label': 'You', class: on === 'me' ? 'on' : '' }, seal(me())) : el('button', { type: 'button', 'aria-label': 'Connect wallet', onclick: connect }, icon('face')));
+  if (!full && wide.matches) paintAside(r);
+}
+function tabs(on) {
+  return el('header', { class: 'top' },
+    el('div', { class: 'bar' }, logo(), el('div', { class: 'right' }, me() ? el('a', { class: `icon${fresh ? ' dot' : ''}`, href: '#/answers', 'aria-label': fresh ? 'Answers to you, new' : 'Answers to you' }, icon('bell')) : btn('Connect', connect, 'gold'))),
+    el('nav', { class: 'tabs', 'aria-label': 'Feeds' }, [['latest', 'Latest', '#/'], ['following', 'Following', '#/following'], ['music', 'Music', '#/music']].map(([k, t, h]) => el('a', { href: h, class: k === on ? 'on' : '', 'aria-current': k === on ? 'page' : null, textContent: t }))));
+}
+/** A list that grows. next() gives the next posts and says when it is finished. */
+async function list(box, next, stale, { empty, opts } = {}) {
+  box.replaceChildren(...bones());
+  const more = el('div', { class: 'older' }, btn('Older posts', () => step()));
+  let any = false;
+  const step = async () => {
+    const b = $('button', more); b.disabled = true;
+    try {
+      const { posts, end } = await next(); await ready(posts); if (stale()) return;
+      if (!any) box.replaceChildren();
+      more.remove(); any ||= posts.length > 0; box.append(...posts.map((p) => card(p, opts)));
+      if (!end) box.append(more); else if (!any && empty) box.append(empty());
+    } catch (e) { if (stale()) return; if (any) { toast('Could not read more', 'Try again in a moment.'); console.error(e); } else box.replaceChildren(broken(e, () => list(box, next, stale, { empty, opts }))); }
+    b.disabled = false;
+  };
+  await step();
+}
+const pager = (f, page = PAGE) => { let skip = 0n; return async () => { const posts = await read(...f(skip, page)); skip += BigInt(posts.length); return { posts, end: posts.length < Number(page) }; }; };
+/** The newest few hundred posts, for search, music and most answered. Kept for a minute. */
+let scan = null;
+function recent() {
+  if (!scan || Date.now() - scan.at > 60_000) {
+    const at = Date.now();
+    const got = (async () => { const total = await read('count'), jobs = []; for (let top = total, i = 0; top > 0n && i < SCAN / 50; top -= 50n, i++) jobs.push(read('latest', [top + 1n, 50n])); return { total, posts: (await Promise.all(jobs)).flat() }; })();
+    scan = { at, got }; got.catch(() => { scan = null; });
   }
-  if (Number(await p.request({ method: 'eth_chainId' })) !== cfg.chainId) throw new Error(`Please switch your wallet to ${chain.name}.`);
+  return scan.got;
+}
+const some = ({ total }) => total > SCAN && el('p', { class: 'hint', textContent: `From the newest ${SCAN} posts.` });
+const rank = (p) => el('a', { class: 'rank', href: `#/p/${p.id}` }, seal(p.author), el('span', {}, el('p', { textContent: clean(p.text) || 'A photo' }), el('small', { textContent: `No. ${p.id}` })), el('span', { class: 'c' }, String(p.replies), el('small', { textContent: p.replies === 1n ? 'answer' : 'answers' })));
+const top = (posts, n) => posts.filter((p) => p.replies > 0n && !isGone(p)).sort((a, b) => Number(b.replies - a.replies) || Number(b.id - a.id)).slice(0, n);
+const lucky = () => el('button', { type: 'button', class: 'lucky', onclick: async () => { try { const n = Number(await read('count')); if (n) go(`#/p/${1 + Math.floor(Math.random() * n)}`); else toast('No posts yet'); } catch (e) { toast('Not now', why(e)); } } }, el('b', {}, 'Open a post', el('br'), 'from the past'), icon('dice'));
+function searchBox(value = '') {
+  const i = el('input', { type: 'search', value, placeholder: 'Words, wallet or number', 'aria-label': 'Words, wallet or number', enterKeyHint: 'search' });
+  return el('form', { class: 'find', role: 'search', onsubmit: (e) => { e.preventDefault(); search(i.value.trim()); } }, icon('find'), i);
+}
+let looking = '';
+function search(q) {
+  if (/^(no\.?\s*)?[1-9]\d{0,8}$/i.test(q)) return go(`#/p/${q.replace(/\D/g, '')}`);
+  if (/^0x[0-9a-f]{40}$/i.test(q)) return go(`#/u/${q}`);
+  looking = q; route(location.hash).page === 'find' ? show() : go('#/find');
+}
+async function paintAside(r) {
+  const a = $('.aside'); a.replaceChildren(...(r.page === 'find' ? [] : [searchBox(), lucky()]));
+  if (!base.cfg.address || r.page === 'find') return;
+  try { const s = await recent(), l = top(s.posts, 3); if (l.length && a.childElementCount === 2) a.append(el('h2', { class: 'h', textContent: 'Most answered' }), some(s) || '', ...l.map(rank)); } catch { /* the feed says it */ }
+}
+
+// ---------- pages ----------
+const pages = {
+  async latest(r, stale) {
+    const box = el('section'), pill = el('div', { class: 'fresh', hidden: true }, btn('', () => { scrollTo(0, 0); show(); }, 'gold'));
+    const inline = me() && el('a', { class: 'inline', href: '#/write' }, seal(me()), el('span', { textContent: 'Say something that stays' }), el('em'));
+    main.replaceChildren(tabs('latest'), pill, ...(inline ? [inline] : []), box);
+    let next = 0n, seen = null;
+    await list(box, async () => { if (next === 1n) return { posts: [], end: true }; const posts = await read('latest', [next, PAGE]); if (posts.length) { next = posts.at(-1).id; seen ??= posts[0].id; } return { posts, end: posts.length < Number(PAGE) || next === 1n }; }, stale,
+      { empty: () => none('No posts yet. Yours can be No. 1.', 'Write a few words. They stay for ever.', btn('Write the first one', () => go('#/write'), 'gold'), '0x' + '4'.repeat(40)) });
+    if (stale()) return;
+    if (inline) $('em', inline).textContent = `No. ${(seen ?? 0n) + 1n}`;
+    const look = setInterval(async () => { if (document.hidden) return; const n = await read('count').catch(() => null); if (n === null || stale() || n <= (seen ?? 0n)) return; const k = n - (seen ?? 0n); $('button', pill).textContent = k === 1n ? '1 new post' : `${k} new posts`; pill.hidden = false; }, 20_000);
+    tidy.push(() => clearInterval(look));
+  },
+  async following(r, stale) {
+    const box = el('section'), l = all('following').slice(0, 40);
+    main.replaceChildren(tabs('following'), box);
+    if (!l.length) return box.append(none('Follow someone to fill this page.', 'Who you follow is kept on this device only. Nobody else can see it.', btn('Find people', () => go('#/find'), 'gold'), '0x' + '7'.repeat(40)));
+    let pool = null;
+    await list(box, async () => { pool ??= (await Promise.all(l.map((a) => read('byAuthor', [a, 0n, 50n])))).flat().sort((a, b) => Number(b.id - a.id)); return { posts: pool.splice(0, 20), end: !pool.length }; }, stale, { empty: () => none('Nothing from them yet.', 'When someone you follow writes, it shows here.') });
+  },
+  async music(r, stale) {
+    const box = el('section'); main.replaceChildren(tabs('music'), el('p', { class: 'hint', textContent: `Songs from the newest ${SCAN} posts.` }), box);
+    let pool = null;
+    await list(box, async () => { pool ??= (await recent()).posts.filter((p) => songOf(p.text)); return { posts: pool.splice(0, 20), end: !pool.length }; }, stale, { empty: () => none('No songs yet.', 'Put a link to a song in a post and it shows here, ready to play.', btn('Write one', () => go('#/write'), 'gold')) });
+  },
+  async post(r, stale) {
+    const dots = el('span'), box = el('section', { class: 'thread' }), top = el('div'); main.replaceChildren(head(`No. ${r.id}`, dots), top, box); top.replaceChildren(...bones(1));
+    try {
+      if (r.id > (await read('count'))) { if (!stale()) top.replaceChildren(none(`There is no No. ${r.id} yet.`, 'It could be yours.', btn('Write something', () => go('#/write'), 'gold'))); return; }
+      const p = await read('get', [r.id]); await ready([p]); if (stale()) return;
+      if (isGone(p)) return top.replaceChildren(card(p));
+      const song = songOf(p.text), parent = p.replyTo > 0n && known.get(p.replyTo), check = base.chain.scan && el('a', { href: `${base.chain.scan}/block/${p.blockNumber}`, target: '_blank', rel: 'noopener', textContent: 'Check it' });
+      if (check) base.recordOf(p).then((u) => { check.href = u; });
+      dots.replaceWith(round('more', 'More', () => menu(p)));
+      top.replaceChildren(el('article', { class: 'main-post', 'data-post': String(p.id) },
+        el('a', { class: 'who', href: `#/u/${p.author}` }, seal(p.author), el('span', {}, el('b', { textContent: who(p.author) }), el('time', { textContent: ago(p.time), title: new Date(Number(p.time) * 1000).toLocaleString() }))),
+        parent && el('a', { class: 'quote', href: `#/p/${p.replyTo}` }, seal(parent.author), el('span', { textContent: isGone(parent) ? `No. ${p.replyTo}` : clean(parent.text) || 'A photo' })),
+        words(p, song), song && songCard(song), photoOf(p) && photo.canPhoto() && shot(p), chips(p),
+        el('p', { class: 'stamp' }, `${where()}, ${day(p.time)}. `, check), acts(p)));
+      main.append(el('div', { class: 'answer' }, el('div', { class: 'quick', role: 'group', 'aria-label': 'React' }, smiles(p)), el('a', { class: 'ask', href: `#/write/${p.id}` }, me() && seal(me()), el('span', { class: 'askbox', textContent: `Answer No. ${p.id}` }))));
+      quickFor = p;
+      await list(box, pager((skip, n) => ['repliesTo', [p.id, skip, n]]), stale, { opts: { quote: false } });
+      const more = $('.older button', box); if (more) more.textContent = 'More answers';
+    } catch (e) { if (!stale()) top.replaceChildren(broken(e, show)); }
+  },
+  async person(r, stale) {
+    const a = r.address, own = same(a, me()), facts = el('div', { class: 'facts' }), year = el('div', { class: 'year' }), box = el('section');
+    const follow = () => { const on = has('following', a); return btn(on ? 'Following' : 'Follow', (e) => { const now = toggle('following', a); e.currentTarget.replaceWith(follow()); toast(now ? 'Following' : 'Not following any more', 'Kept on this device only.'); }, on ? '' : 'white'); };
+    const bar = el('nav', { class: 'tabs', 'aria-label': 'Their posts' });
+    main.replaceChildren(el('div', { class: 'cover' }, sealSvg(a, true), round('back', 'Back', back, 'l'), round('more', 'More', () => sheet('This wallet', (close) => [option('link', 'Copy link', 'To this page', () => { close(); copy(location.href, 'Link copied'); }), option('link', 'Copy address', a, () => { close(); copy(a, 'Address copied'); }), !own && option('hide', has('muted', a) ? 'Show this person again' : 'Hide this person', 'Only for you, on this device', () => { close(); toggle('muted', a); show(); })]), 'r')),
+      el('section', { class: 'id' }, el('div', { class: 'row' }, seal(a), own ? btn('Wallet', account, 'white') : follow()), el('h1', { textContent: short(a), title: a }), facts, year), bar, box);
+    box.replaceChildren(...bones(2));
+    try {
+      const total = Number(await read('countBy', [a])), jobs = [];
+      for (let s = 0; s < Math.min(total, 500); s += 50) jobs.push(read('byAuthor', [a, BigInt(s), 50n]));
+      const [posts, first] = await Promise.all([Promise.all(jobs).then((x) => x.flat()), total > 500 ? read('byAuthor', [a, BigInt(total - 1), 1n]).then((x) => x[0]) : null]);
+      if (stale()) return;
+      const got = posts.reduce((n, p) => n + Number(p.replies), 0), one = first ?? posts.at(-1);
+      const fact = (b, t) => el('div', {}, el('b', { textContent: b }), el('span', { textContent: t }));
+      facts.replaceChildren(fact(String(total), total === 1 ? 'post' : 'posts'), one ? fact(`No. ${one.id}`, 'first post') : '', fact(`${got}${total > 500 ? '+' : ''}`, got === 1 ? 'answer received' : 'answers received'));
+      if (total) year.replaceChildren(el('p', {}, el('span', { textContent: own ? 'Days you wrote' : 'Days they wrote' }), el('span', { textContent: 'Last 15 weeks' })), days(posts));
+      const song = (p) => songOf(p.text), kinds = [['Posts', (p) => p.replyTo === 0n], ['Answers', (p) => p.replyTo > 0n], ['Music', song]];
+      const pick = async (k) => {
+        const pool = posts.filter(kinds[k][1]), mine = ++picked; bar.replaceChildren(...kinds.map(([t], i) => el('button', { type: 'button', class: i === k ? 'on' : '', 'aria-pressed': String(i === k), textContent: t, onclick: () => pick(i) })));
+        await list(box, async () => ({ posts: pool.splice(0, 20), end: !pool.length }), () => stale() || mine !== picked, { empty: () => none(['No posts yet.', 'No answers yet.', 'No songs yet.'][k], own ? 'When you write one, it shows here.' : 'When they write one, it shows here.') });
+      };
+      let picked = 0; await pick(0);
+    } catch (e) { if (!stale()) box.replaceChildren(broken(e, show)); }
+  },
+  async find(r, stale) {
+    const box = el('section'), q = looking; main.replaceChildren(el('header', { class: 'top' }, el('div', { class: 'bar' }, el('h1', { textContent: 'Find' }))), searchBox(q), box);
+    if (!q) box.append(lucky());
+    const rest = el('section'); box.append(rest); rest.replaceChildren(...bones(2));
+    try {
+      const s = await recent(); if (stale()) return;
+      if (q) {
+        const pool = s.posts.filter((p) => !isGone(p) && clean(p.text).toLowerCase().includes(q.toLowerCase()));
+        rest.before(el('div', { class: 'hid' }, el('span', { textContent: `Posts with “${q.slice(0, 40)}”${s.total > SCAN ? `, from the newest ${SCAN}` : ''}` }), btn('Clear', () => { looking = ''; show(); })));
+        return list(rest, async () => ({ posts: pool.splice(0, 20), end: !pool.length }), stale, { empty: () => none('Nothing with those words.', 'Try another word, a wallet address or a post number.') });
+      }
+      // New here: every post they ever wrote is among the newest ones.
+      const by = new Map(); for (const p of s.posts) by.set(p.author, (by.get(p.author) ?? 0) + 1);
+      const people = [...by.keys()].filter((a) => !hidden.people.has(a.toLowerCase()) && !has('muted', a) && !same(a, me())).slice(0, 12);
+      const counts = s.total > SCAN ? await Promise.all(people.map((a) => read('countBy', [a]))) : people.map((a) => BigInt(by.get(a)));
+      if (stale()) return;
+      const fresh = people.filter((a, i) => counts[i] === BigInt(by.get(a))), t = top(s.posts, 10);
+      rest.replaceChildren(...(fresh.length ? [el('h2', { class: 'h', textContent: 'New here' }), el('div', { class: 'faces' }, fresh.map((a) => el('a', { href: `#/u/${a}` }, seal(a), short(a))))] : []), ...(t.length ? [el('h2', { class: 'h', textContent: 'Most answered' }), some(s) || '', ...t.map(rank)] : []));
+      if (!rest.childElementCount) rest.append(none('Nobody here yet.', 'The first posts will show here.'));
+    } catch (e) { if (!stale()) rest.replaceChildren(broken(e, show)); }
+  },
+  async saved(r, stale) {
+    const box = el('section'), ids = all('saved').filter((x) => /^[1-9]\d{0,8}$/.test(x)).map(BigInt);
+    main.replaceChildren(head('Saved'), ...(ids.length ? [el('p', { class: 'hint', textContent: 'Kept on this device only. Nobody else sees it.' })] : []), box);
+    if (!ids.length) return box.append(none('Nothing saved yet.', 'Tap the bookmark under a post to keep it here. It stays on this device and nobody else sees it.', btn('See the latest', () => go('#/'), 'white')));
+    await list(box, async () => { const total = await read('count'), l = ids.splice(0, 20).filter((id) => id <= total); return { posts: l.length ? await read('getMany', [l]) : [], end: !ids.length }; }, stale);
+  },
+  async answers(r, stale) {
+    const box = el('section'); main.replaceChildren(head('Answers to you'), box);
+    if (!me()) return box.append(none('Connect to see your answers.', 'When someone answers one of your posts, it shows here.', btn('Connect wallet', connect, 'gold')));
+    box.replaceChildren(...bones(3));
+    try {
+      const l = await answers(); if (stale()) return;
+      const last = Number(note('heard.' + me().toLowerCase()) || 0);
+      box.replaceChildren(...l.map((p) => el('a', { class: `ans${Number(p.id) > last ? ' new' : ''}`, href: `#/p/${p.id}` }, seal(p.author), el('div', {}, el('small', { textContent: `${short(p.author)} answered your No. ${p.replyTo}, ${ago(p.time)}` }), el('p', { class: 'words', dir: 'auto', textContent: clean(p.text) || 'A photo' }), Number(p.id) > last && el('span', { class: 'sr', textContent: 'New' })))));
+      if (!l.length) box.append(none('No answers yet.', 'When someone answers one of your posts, it shows here.', btn('Write something', () => go('#/write'), 'gold')));
+      else note('heard.' + me().toLowerCase(), String(l[0].id));
+      if (fresh) { fresh = false; frame(r); }
+    } catch (e) { if (!stale()) box.replaceChildren(broken(e, show)); }
+  },
+  async photo(r, stale) {
+    try {
+      const p = known.get(r.id) ?? (await read('get', [r.id])); await ready([p]);
+      if (!photoOf(p) || isGone(p)) return go(`#/p/${r.id}`);
+      const { url, width, height } = await photo.load(photoOf(p)); if (stale()) return;
+      const f = el('figcaption', {}, words(p), chips(p)); main.className = 'viewer';
+      main.replaceChildren(el('div', { class: 'bar' }, round('shut', 'Close', back), el('a', { class: 'no', href: `#/p/${p.id}`, textContent: `No. ${p.id}` })), el('figure', {}, el('img', { src: url, width, height, alt: `Photo with post No. ${p.id}` })), f);
+    } catch { if (!stale()) go(`#/p/${r.id}`); }
+  },
+  write: writePage,
+  done: donePage,
+};
+let quickFor = null;
+const paintQuick = () => { if (quickFor) $('.quick')?.replaceChildren(...smiles(quickFor)); };
+async function answers() {
+  const mine = (await read('byAuthor', [me(), 0n, 50n])).filter((p) => p.replies > 0n).slice(0, 15);
+  const l = (await Promise.all(mine.map((p) => read('repliesTo', [p.id, p.replies > 20n ? p.replies - 20n : 0n, 20n])))).flat();
+  return l.filter((p) => !same(p.author, me()) && !isGone(p)).sort((a, b) => Number(b.id - a.id));
+}
+async function listen() { if (!me() || !base.cfg.address) return; try { const [p] = await answers(); const now = Boolean(p) && Number(p.id) > Number(note('heard.' + me().toLowerCase()) || 0); if (now !== fresh) { fresh = now; const r = route(location.hash); frame(r); if (r.page === 'latest') $('.top .right a')?.classList.toggle('dot', fresh); } } catch { /* next time */ } }
+function days(posts) {
+  const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), n = new Map(), key = (d) => d.toDateString(); s.setAttribute('viewBox', '0 0 335 49'); s.setAttribute('role', 'img');
+  for (const p of posts) { const k = key(new Date(Number(p.time) * 1000)); n.set(k, (n.get(k) ?? 0) + 1); }
+  let wrote = 0;
+  for (let i = 0; i < 104; i++) { const d = new Date(); d.setDate(d.getDate() - (103 - i)); const c = n.get(key(d)) ?? 0; if (c) wrote++; const q = document.createElementNS(NS, 'rect'); for (const [k, v] of Object.entries({ x: Math.floor(i / 4) * 13, y: (i % 4) * 13, width: 10, height: 10, rx: 2.5, fill: ['#1d1d1f', '#6b5410', '#b98c0a', '#fec107'][Math.min(c, 3)] })) q.setAttribute(k, v); s.append(q); }
+  s.setAttribute('aria-label', `Wrote on ${wrote} of the last 104 days`);
+  return s;
 }
 
 // ---------- writing ----------
-function startReply(p) {
-  replyTo = p;
-  $('replying').hidden = false;
-  $('replyText').textContent = `Answering No. ${p.id}: ${clean(p.text).slice(0, 80)}`;
-  $('text').focus();
+let draft = null; // { blob, hash } of the photo being added
+async function writePage(r, stale) {
+  const to = r.id ?? 0n, text = el('textarea', { id: 'text', 'aria-label': 'Your words', placeholder: to ? `Answer No. ${to}` : 'Say something that stays', value: note('draft'), maxLength: 2000 });
+  const next = el('span', { class: 'next' }), left = el('span', { class: 'left', title: 'Characters left' }), room = el('div'), form = el('form', { class: 'write', onsubmit: (e) => e.preventDefault() });
+  const file = el('input', { type: 'file', accept: 'image/*', hidden: true, id: 'file' });
+  const hold = holdButton(() => send());
+  let getting = false;
+  const put = (s) => { const { selectionStart: a, selectionEnd: b, value: v } = text; text.value = v.slice(0, a) + s + v.slice(b); text.focus(); text.selectionStart = text.selectionEnd = a + s.length; count(); };
+  const count = () => {
+    const t = clean(text.value), n = MAX_CHARS - chars(t), over = n < 0 || bytes(t) > MAX_BYTES;
+    left.textContent = over && n >= 0 ? 'Too long' : String(n); left.classList.toggle('over', over);
+    hold.disabled = busy || getting || !base.cfg.address || Boolean(problem(t, Boolean(draft))); note('draft', text.value);
+  };
+  const paint = async () => {
+    form.classList.toggle('pic', Boolean(draft) || getting);
+    keepNote.replaceChildren(...(draft || getting ? [el('b', { textContent: 'Your words are public and permanent.' }), ' Nobody can edit or delete them. The photo is kept by The ZAO, who can take it down.'] : [el('b', { textContent: 'Public and permanent.' }), ' Nobody can edit or delete it, not even The ZAO.']));
+    if (getting) room.replaceChildren(el('div', { class: 'preview busy' }, el('div', { class: 'getting', role: 'status' }, el('span', { class: 'spin' }), 'Getting your photo ready')));
+    else if (draft) { const v = await photo.load(draft.hash); if (draft) room.replaceChildren(el('div', { class: 'preview' }, el('img', { src: v.url, width: v.width, height: v.height, alt: 'Your photo' }), round('shut', 'Remove photo', () => { draft = null; paint(); text.focus(); }))); }
+    else room.replaceChildren();
+    count();
+  };
+  file.onchange = async () => { const f = file.files[0]; file.value = ''; if (!f) return; getting = true; draft = null; paint(); try { draft = await photo.prepare(f); } catch (e) { toast('That photo did not work', e.message); } getting = false; if (!stale()) paint(); };
+  const keepNote = el('p', { class: 'forever' });
+  const song = () => sheet('Add a song', (close) => { const i = el('input', { type: 'url', class: 'field', placeholder: 'https://', 'aria-label': 'Link to the song' }); return [el('h2', { textContent: 'Add a song' }), el('p', { textContent: 'Paste its link from Audius, SONGCHAINN, YouTube, Spotify, SoundCloud, Bandcamp or Apple Music.' }), i, btn('Add it', () => { const u = i.value.trim(); if (!songOf(u)) return toast('Not a song link we know', 'Paste the full link, starting with https.'); close(); put(`${text.value && !/\s$/.test(text.value) ? ' ' : ''}${u}`); }, 'gold')]; });
+  const faces = () => sheet('Add an emoji', (close) => [el('div', { class: 'grid' }, [...'🔥🎶👏😂💛🎧🎤🎹🥁🎸🎷🎺🙏💯✨🌍🕺💃😭😍🤔👀🙌💪🚀🎉❤🖤'].map((s) => el('button', { type: 'button', 'aria-label': s, textContent: s, onclick: () => { close(); put(s); } })))]);
+  form.append(el('div', { class: 'bar' }, round('shut', 'Close', back), next), text, room, el('div', { class: 'tools' }, photo.canPhoto() && round('photo', 'Add a photo', () => file.click()), round('song', 'Add a song link', song), round('face', 'Add an emoji', faces), left), file, keepNote, hold);
+  if (to) { const p = known.get(to) ?? (await read('get', [to]).catch(() => null)); if (stale()) return; if (!p) return go('#/write'); text.before(el('a', { class: 'quote', href: `#/p/${to}` }, seal(p.author), el('span', { textContent: isGone(p) ? `No. ${to}` : clean(p.text) || 'A photo' }))); }
+  main.replaceChildren(form); text.oninput = count; paint(); text.focus();
+  form.ondragover = (e) => e.preventDefault();
+  if (photo.canPhoto()) text.onpaste = (e) => { const f = [...(e.clipboardData?.files ?? [])].find((x) => x.type.startsWith('image/')); if (f) { e.preventDefault(); const d = new DataTransfer(); d.items.add(f); file.files = d.files; file.onchange(); } };
+  read('count').then((n) => { next.textContent = `No. ${n + 1n}`; next.title = 'If nobody writes before you'; }).catch(() => {});
+
+  async function send() {
+    const t = clean(text.value), pic = draft; if (busy) return;
+    const bad = problem(t, Boolean(pic)); if (bad) return toast(bad);
+    busy = true; count(); let id;
+    try {
+      if (!me() && !(await connect())) return;
+      if (pic) await photo.hold(pic.hash, pic.blob, me());
+      toast('Waiting for your wallet', 'Open it and confirm. It should show 0 ETH plus a small network fee.', { busy: true });
+      ({ id } = await base.write('post', [t, to, pic ? '0x' + pic.hash : NONE], 'Posted', () => toast(base.chain.practice ? 'Writing it' : `Writing it on ${base.chain.name}`, '', { busy: true })));
+    } catch (e) { console.error(e); if (pic && !e.sent) photo.drop(pic.hash); toast(e.sent ? 'Almost there' : 'Not written', why(e)); return; } finally { busy = false; if (form.isConnected) count(); }
+    text.value = ''; note('draft', ''); draft = null; scan = null; hush();
+    if (pic) photo.send(pic.hash, pic.blob, id).then((ok) => { if (!ok) toast('Your words are written. The photo is not up yet', 'It is kept on this device and goes up next time you open Zocial here.'); });
+    if (to) { go(`#/p/${to}`); toast(`Your answer is No. ${id}`); } else go(`#/done/${id}`);
+  }
 }
-function endReply() { replyTo = null; $('replying').hidden = true; }
-// Browsers that cannot grow the box by themselves get it done here.
-function grow() { const t = $('text'); if (CSS.supports('field-sizing', 'content')) return; t.style.height = 'auto'; t.style.height = `${t.scrollHeight}px`; }
-function count() {
-  grow();
-  const t = clean($('text').value), left = MAX_CHARS - chars(t);
-  $('count').textContent = bytes(t) > MAX_BYTES && left >= 0 ? 'too long' : String(left);
-  $('count').classList.toggle('over', left < 0 || bytes(t) > MAX_BYTES);
-  $('send').disabled = busy || !cfg.address || !!problem(t) || !$('forever').checked;
+/** Press and hold for a second. A tap, a key press or a screen reader gets a plain question instead. */
+function holdButton(done) {
+  const fill = el('i'), dark = el('span', { class: 'dark', 'aria-hidden': 'true', textContent: 'Hold to write it for ever' });
+  const b = el('button', { type: 'button', class: 'hold', 'aria-describedby': 'forever' }, el('span', { textContent: 'Hold to write it for ever' }), fill, dark);
+  let start = 0, raf = 0, did = false;
+  const at = (x) => { fill.style.inset = `0 ${100 - x * 100}% 0 0`; dark.style.clipPath = `inset(0 ${100 - x * 100}% 0 0)`; };
+  const step = () => { const x = Math.min(1, (performance.now() - start) / 900); at(x); if (x < 1) { raf = requestAnimationFrame(step); return; } start = 0; did = true; navigator.vibrate?.(30); at(0); done(); };
+  const stop = () => { cancelAnimationFrame(raf); start = 0; at(0); };
+  b.onpointerdown = (e) => { did = false; if (b.disabled || e.button) return; b.setPointerCapture(e.pointerId); start = performance.now(); raf = requestAnimationFrame(step); };
+  b.onpointerup = b.onpointercancel = stop; b.oncontextmenu = (e) => e.preventDefault();
+  b.onclick = async () => { if (did) { did = false; return; } stop(); if (await sheet('Write it for ever?', (close) => [el('h2', { textContent: 'Write it for ever?' }), el('p', { textContent: 'It is public, and nobody can edit or delete the words.' }), btn('Write it', () => close(true), 'gold')])) done(); };
+  at(0); return b;
 }
-async function send(e) {
-  e.preventDefault();
-  const text = clean($('text').value), bad = problem(text);
-  if (busy) return;
-  if (bad) return say(bad);
-  busy = true; count();
-  const answering = replyTo?.id ?? 0n;
-  try {
-    if (!wallet && !(await connect())) return say('Connect a wallet to post.');
-    await rightChain();
-    const data = encodeFunctionData({ abi: ABI, functionName: 'post', args: [text, answering] });
-    if (!chain.practice && (await client.getBalance({ address: wallet.address })) === 0n) return say(`This wallet has no ETH on ${chain.name}. You need a little for the network fee.`);
-    say('Check your wallet and confirm. It should show 0 ETH plus the network fee.');
-    const hash = await wallet.provider.request({ method: 'eth_sendTransaction', params: [{ from: wallet.address, to: cfg.address, value: '0x0', data }] });
-    const link = chain.scan ? { href: `${chain.scan}/tx/${hash}`, text: 'See it on Basescan' } : null;
-    say(chain.practice ? 'Writing it…' : `Writing it on ${chain.name}…`, link);
-    let r;
-    try { r = await client.waitForTransactionReceipt({ hash, timeout: 90_000 }); }
-    catch { return say('Sent, but Base has not confirmed it yet. Check it before you post again.', link); }
-    const mineLog = r.logs.filter((l) => l.address.toLowerCase() === cfg.address.toLowerCase()).map((l) => { try { return decodeEventLog({ abi: ABI, ...l }); } catch { return null; } }).find((l) => l?.eventName === 'Posted');
-    if (r.status !== 'success' || !mineLog) return say('That did not go through, so nothing was posted. Your words are still in the box.', link);
-    $('text').value = ''; endReply();
-    say(chain.practice ? `Done. That is practice post No. ${mineLog.args.id}.` : `Done. Your words are on ${chain.name} as No. ${mineLog.args.id}.`, link);
-    const to = `#/p/${answering || mineLog.args.id}`;
-    if (location.hash === to) await show(); else location.hash = to;
-  } catch (err) {
-    console.error(err);
-    say(err?.code === 4001 ? 'Cancelled. Nothing was posted.' : err?.code === -32002 ? 'Your wallet is already asking you something. Open it and finish that first.' : `Could not post: ${String(err?.shortMessage || err?.message || 'unknown problem').slice(0, 140)}`);
-  } finally { busy = false; count(); }
+
+// ---------- it is written ----------
+async function donePage(r, stale) {
+  let p; try { p = known.get(r.id) ?? (await read('get', [r.id])); } catch { return go(`#/p/${r.id}`); }
+  if (stale()) return; if (!same(p.author, me())) return go(`#/p/${r.id}`);
+  const pic = photoOf(p) && (await photo.load(photoOf(p)).catch(() => null)); if (stale()) return;
+  main.className = 'done';
+  main.replaceChildren(el('section', { class: `plate${pic ? ' pic' : ''}` }, pic ? el('img', { src: pic.url, width: pic.width, height: pic.height, alt: 'Your photo' }) : sealSvg(p.author, true, true), el('div', { class: 'hd' }, el('img', { src: 'zao-logo.png', alt: 'The ZAO', width: 46, height: 46 })), el('h1', { class: 'n', textContent: `No. ${p.id}` }), el('p', { class: 't', dir: 'auto', textContent: clean(p.text) }), el('div', { class: 'ft' }, seal(p.author), el('span', { class: 'grow', textContent: short(p.author) }), el('span', { textContent: `${where()}, ${day(p.time)}` }))),
+    el('div', { class: 'two' }, el('button', { type: 'button', class: 'btn gold', onclick: () => picture(p, pic).catch((e) => { console.error(e); toast('The picture did not work', 'Take a screenshot instead.'); }) }, icon('send'), 'Share picture'), btn('See your post', () => go(`#/p/${p.id}`))));
+}
+const image = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+/** Draws the finished card as a picture, on this device. */
+async function picture(p, pic) {
+  const W = 1080, H = 1350, c = el('canvas', { width: W, height: H }), x = c.getContext('2d'), M = 72, show = '"Space Grotesk", sans-serif';
+  await Promise.all([document.fonts.load(`600 100px ${show}`), document.fonts.load('400 30px Inter')]);
+  x.fillStyle = '#14110a'; x.fillRect(0, 0, W, H);
+  if (pic) { const i = await image(pic.url), h = 860, s = Math.max(W / i.width, h / i.height); x.save(); x.beginPath(); x.rect(0, 0, W, h); x.clip(); x.drawImage(i, (W - i.width * s) / 2, (h - i.height * s) / 2, i.width * s, i.height * s); x.restore(); }
+  else { const svg = sealSvg(p.author, true, true); svg.setAttribute('width', 1400); svg.setAttribute('height', 1400); const u = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' })); x.drawImage(await image(u), -160, -430, 1400, 1400); URL.revokeObjectURL(u); }
+  const g = x.createLinearGradient(0, 330, 0, 850); g.addColorStop(0, '#14110a00'); g.addColorStop(1, '#14110a'); x.fillStyle = g; x.fillRect(0, 330, W, H);
+  x.save(); x.beginPath(); x.roundRect(M, M, 120, 120, 28); x.clip(); x.drawImage(await image('zao-logo.png'), M, M, 120, 120); x.restore();
+  // Words: as big as fits.
+  let size = 76, lines; const text = clean(p.text);
+  for (; size >= 34; size -= 4) { x.font = `500 ${size}px ${show}`; lines = wrap(x, text, W - 2 * M); if (lines.length * size * 1.16 <= 430) break; }
+  let y = H - 190 - lines.length * size * 1.16;
+  x.fillStyle = '#fec107'; x.font = `600 170px ${show}`; x.fillText(`No. ${p.id}`, M - 6, y - 30, W - 2 * M);
+  x.fillStyle = '#f5f5f5'; x.font = `500 ${size}px ${show}`; for (const l of lines) { y += size * 1.16; x.fillText(l, M, y); }
+  x.fillStyle = '#57471a'; x.fillRect(M, H - 140, W - 2 * M, 2); x.fillStyle = '#d8cda9'; x.font = '400 30px Inter'; x.fillText(short(p.author), M, H - 82); x.textAlign = 'right'; x.fillText(`${where()}, ${day(p.time)}`, W - M, H - 82);
+  const blob = await new Promise((ok) => c.toBlob(ok, 'image/png')), f = new File([blob], `zocial-${p.id}.png`, { type: 'image/png' });
+  if (navigator.canShare?.({ files: [f] }) && !wide.matches) { try { await navigator.share({ files: [f] }); } catch { /* closed */ } return; }
+  const u = URL.createObjectURL(blob); el('a', { href: u, download: f.name }).click(); setTimeout(() => URL.revokeObjectURL(u), 10_000); toast('Picture saved', 'Look in your downloads.');
+}
+function wrap(x, text, width) {
+  const out = [];
+  for (const para of text.split('\n')) { let line = ''; for (let w of para.split(' ')) { while (x.measureText(w).width > width) { let k = [...w].length; while (x.measureText([...w].slice(0, k).join('')).width > width) k--; if (line) { out.push(line); line = ''; } out.push([...w].slice(0, k).join('')); w = [...w].slice(k).join(''); } const t = line ? `${line} ${w}` : w; if (x.measureText(t).width > width) { out.push(line); line = w; } else line = t; } out.push(line); }
+  return out;
 }
 
 // ---------- start ----------
+async function show() {
+  const at = ++view, r = route(location.hash), stale = () => at !== view;
+  for (const f of tidy.splice(0)) f(); quickFor = null; $('.picker')?.remove();
+  if (r.page !== 'find') looking = '';
+  document.title = { post: `No. ${r.id} | Zocial`, person: `${short(r.address ?? '')} | Zocial`, find: 'Find | Zocial', saved: 'Saved | Zocial', answers: 'Answers to you | Zocial', write: 'Write | Zocial', done: `No. ${r.id} | Zocial` }[r.page] ?? 'Zocial: words on Base';
+  frame(r);
+  if (!base.cfg.address) { main.replaceChildren(tabs('latest'), none('Zocial is not on Base yet.', 'The feed opens as soon as it is.')); return; }
+  await pages[r.page](r, stale);
+}
 async function start() {
   const json = async (f) => { const r = await fetch(f, { cache: 'no-store' }); if (!r.ok) throw new Error(f); return r.json(); };
-  cfg = await json('config.json');
-  chain = CHAINS[cfg.chainId];
-  if (!chain || (cfg.address && !/^0x[0-9a-fA-F]{40}$/.test(cfg.address))) throw new Error('bad config');
-  try { const h = await json('hidden.json'); hidden = { posts: new Set(h.posts.map(String)), people: new Set(h.people.map((a) => a.toLowerCase())) }; } catch { /* nothing hidden */ }
-  client = createPublicClient({ transport: fallback(chain.rpc.map((u) => http(u, { timeout: 12_000 }))) });
-  if (chain.practice || chain.test) { $('mode').hidden = false; $('mode').textContent = chain.practice ? 'Practice mode. Nothing here goes on Base, and it is wiped when practice closes.' : 'Test version, on Base Sepolia. Posts here use free test ETH.'; }
-  if (chain.practice) wallets.set('practice', { name: 'Practice wallet', provider: { request: ({ method, params }) => client.request({ method, params }) } });
-  if (cfg.address) $('contract').replaceChildren(chain.scan ? el('a', { href: `${chain.scan}/address/${cfg.address}`, target: '_blank', rel: 'noopener', textContent: 'See the contract' }) : '');
-  $('connect').onclick = () => connect().catch((e) => say(e?.code === 4001 ? 'Not connected.' : 'Could not connect to that wallet.'));
-  $('composer').onsubmit = send;
-  $('text').oninput = count; $('forever').onchange = count;
-  $('stopReply').onclick = endReply;
-  addEventListener('hashchange', () => { show(); scrollTo(0, 0); });
-  count(); paintWallet(); await show();
+  base.open(await json('config.json'));
+  const hide = (h) => { for (const p of h.posts) hidden.posts.add(String(p)); for (const a of h.people) hidden.people.add(a.toLowerCase()); };
+  await Promise.all([json('hidden.json').then(hide).catch(() => {}), photo.canPhoto() && Promise.race([json(`${base.cfg.api}/hidden`).then(hide).catch(() => {}), new Promise((r) => setTimeout(r, 2500))])]);
+  if (base.chain.practice || base.chain.test) { $('#mode').hidden = false; $('#mode').textContent = base.chain.practice ? 'Practice mode. Nothing here goes on Base. It is wiped when practice closes.' : 'Test version, on Base Sepolia. Posts here use free test ETH.'; }
+  base.onWallet(() => { mineOn.clear(); fresh = false; const r = route(location.hash); if (r.page !== 'write') show(); listen(); });
+  base.askWallets();
+  if (base.chain.practice) base.add('practice', 'Practice wallet', { request: ({ method, params }) => base.client.request({ method, params }) });
+  if (base.cfg.address) $('#contract').replaceChildren(base.chain.scan ? el('a', { href: `${base.chain.scan}/address/${base.cfg.address}`, target: '_blank', rel: 'noopener', textContent: 'See the contract' }) : '');
+  addEventListener('hashchange', () => { hush(); scrollTo(0, 0); show(); });
+  wide.addEventListener('change', show);
+  setInterval(() => document.hidden || listen(), 60_000);
+  await show(); listen(); photo.finishWaiting();
 }
-start().catch((e) => { console.error(e); $('feed').textContent = 'Zsocial could not start. Reload the page.'; });
+start().catch((e) => { console.error(e); main.textContent = 'Zocial could not start. Reload the page.'; });

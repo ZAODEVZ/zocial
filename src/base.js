@@ -1,0 +1,97 @@
+// Everything that talks to Base: reading posts, and asking the writer's own wallet to sign. No key is ever seen here.
+import { createPublicClient, decodeEventLog, decodeFunctionResult, encodeEventTopics, encodeFunctionData, fallback, getAddress, http, parseAbi } from 'viem';
+export const ABI = parseAbi([
+  'struct Post { uint256 id; address author; uint256 time; uint256 blockNumber; uint256 replyTo; uint256 replies; bytes32 photo; uint32[6] reactions; string text; }',
+  'event Posted(uint256 indexed id, address indexed author, uint256 indexed replyTo, bytes32 photo, string text)',
+  'event Reacted(uint256 indexed id, address indexed who, uint256 kind)',
+  'error Empty()', 'error TooLong()', 'error NoSuchPost()', 'error NoSuchReaction()',
+  'function post(string text, uint256 replyTo, bytes32 photo) returns (uint256)',
+  'function react(uint256 id, uint256 kind)',
+  'function count() view returns (uint256)',
+  'function countBy(address author) view returns (uint256)',
+  'function get(uint256 id) view returns (Post)',
+  'function getMany(uint256[] ids) view returns (Post[])',
+  'function latest(uint256 before, uint256 limit) view returns (Post[])',
+  'function byAuthor(address author, uint256 skip, uint256 limit) view returns (Post[])',
+  'function repliesTo(uint256 id, uint256 skip, uint256 limit) view returns (Post[])',
+  'function reactionsOf(address who, uint256[] ids) view returns (uint256[])',
+]);
+export const NONE = '0x' + '0'.repeat(64);
+const CHAINS = {
+  8453: { name: 'Base', scan: 'https://basescan.org', rpc: ['https://mainnet.base.org', 'https://base-rpc.publicnode.com'] },
+  84532: { name: 'Base Sepolia', scan: 'https://sepolia.basescan.org', rpc: ['https://sepolia.base.org', 'https://base-sepolia-rpc.publicnode.com'], test: true },
+  31337: { name: 'Practice', scan: '', rpc: [location.origin + '/rpc'], practice: true },
+};
+export let cfg, chain, client;
+export function open(config) {
+  cfg = config; chain = CHAINS[cfg.chainId];
+  if (!chain || (cfg.address && !/^0x[0-9a-fA-F]{40}$/.test(cfg.address))) throw new Error('bad config');
+  client = createPublicClient({ transport: fallback(chain.rpc.map((u) => http(u, { timeout: 12_000 }))) });
+}
+/** Posts read so far, by number, so a quote or a done card does not have to be read again. */
+export const known = new Map();
+export async function read(functionName, args = []) {
+  const data = encodeFunctionData({ abi: ABI, functionName, args });
+  const value = decodeFunctionResult({ abi: ABI, functionName, data: (await client.call({ to: cfg.address, data })).data });
+  if (functionName === 'get') known.set(value.id, value);
+  if (['getMany', 'latest', 'byAuthor', 'repliesTo'].includes(functionName)) for (const p of value) known.set(p.id, p);
+  return value;
+}
+/** The page of the transaction that wrote a post, or of its block when the node will not say. */
+export async function recordOf(p) {
+  const block = '0x' + p.blockNumber.toString(16);
+  try {
+    const [log] = await client.request({ method: 'eth_getLogs', params: [{ address: cfg.address, fromBlock: block, toBlock: block, topics: encodeEventTopics({ abi: ABI, eventName: 'Posted', args: { id: p.id } }) }] });
+    if (log) return `${chain.scan}/tx/${log.transactionHash}`;
+  } catch { /* the block page still proves it */ }
+  return `${chain.scan}/block/${p.blockNumber}`;
+}
+
+// ---------- wallet ----------
+// Wallets announce themselves to the page (EIP-6963).
+export let wallet = null; // { provider, address, name, key }
+let changed = () => {};
+export const onWallet = (f) => { changed = f; };
+const wallets = new Map(), KEY = 'zocial.wallet';
+addEventListener('eip6963:announceProvider', (e) => { const d = e.detail; if (d?.info?.uuid && d.provider) add(d.info.rdns || d.info.uuid, String(d.info.name).slice(0, 40), d.provider); });
+export function add(key, name, provider) { wallets.set(key, { key, name, provider }); if (!wallet && localStorage.getItem(KEY) === key) use(wallets.get(key), 'eth_accounts').catch(() => {}); }
+export const askWallets = () => dispatchEvent(new Event('eip6963:requestProvider'));
+export function choices() { const l = [...wallets.values()]; if (!l.length && window.ethereum) l.push({ key: 'browser', name: 'Browser wallet', provider: window.ethereum }); return l; }
+export async function use(w, method = 'eth_requestAccounts') {
+  const [a] = await w.provider.request({ method });
+  if (!a) return null;
+  wallet = { ...w, address: getAddress(a) };
+  localStorage.setItem(KEY, w.key);
+  if (!w.heard) { w.heard = true; w.provider.on?.('accountsChanged', ([b]) => { if (wallet?.key !== w.key) return; wallet = b ? { ...w, address: getAddress(b) } : null; changed(); }); }
+  changed();
+  return wallet;
+}
+export function leave() { wallet = null; localStorage.removeItem(KEY); changed(); }
+async function rightChain() {
+  const id = '0x' + cfg.chainId.toString(16), p = wallet.provider, now = async () => Number(await p.request({ method: 'eth_chainId' }));
+  if ((await now()) === cfg.chainId) return;
+  try { await p.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: id }] }); }
+  catch (e) {
+    if (e.code !== 4902 && e.data?.originalError?.code !== 4902) throw e;
+    await p.request({ method: 'wallet_addEthereumChain', params: [{ chainId: id, chainName: chain.name, nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 }, rpcUrls: [chain.rpc[0]], blockExplorerUrls: [chain.scan] }] });
+  }
+  if ((await now()) !== cfg.chainId) throw new Error(`Please switch your wallet to ${chain.name}.`);
+}
+/** Signs and sends one call to the contract. Gives the matching event back, so the caller knows it really happened. */
+export async function write(functionName, args, eventName, sent = () => {}) {
+  await rightChain();
+  if (!chain.practice && (await client.getBalance({ address: wallet.address })) === 0n) throw new Error(`This wallet has no ETH on ${chain.name}. You need a little for the network fee.`);
+  const hash = await wallet.provider.request({ method: 'eth_sendTransaction', params: [{ from: wallet.address, to: cfg.address, value: '0x0', data: encodeFunctionData({ abi: ABI, functionName, args }) }] });
+  sent();
+  let r;
+  try { r = await client.waitForTransactionReceipt({ hash, timeout: 90_000 }); }
+  catch { throw Object.assign(new Error(`Sent, but ${chain.name} has not confirmed it yet. Check your wallet before you try again.`), { sent: true }); }
+  const event = r.logs.filter((l) => l.address.toLowerCase() === cfg.address.toLowerCase()).map((l) => { try { return decodeEventLog({ abi: ABI, ...l }); } catch { return null; } }).find((l) => l?.eventName === eventName);
+  if (r.status !== 'success' || !event) throw new Error('That did not go through. Nothing was written.');
+  return event.args;
+}
+export function why(e) {
+  if (e?.code === 4001) return 'Cancelled. Nothing was written.';
+  if (e?.code === -32002) return 'Your wallet is already asking you something. Open it and finish that first.';
+  return String(e?.shortMessage || e?.message || 'That did not work. Try again in a moment.').slice(0, 160);
+}

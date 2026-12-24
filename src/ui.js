@@ -1,0 +1,47 @@
+// Small building blocks for the page. Words from posts always go in as text, never as HTML.
+import { sealOf } from './seal.js';
+export const $ = (q, from = document) => from.querySelector(q);
+export function el(tag, props = {}, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) { if (v === undefined || v === null || v === false) continue; k === 'class' ? (n.className = v) : k in n && !k.includes('-') ? (n[k] = v) : n.setAttribute(k, v === true ? '' : v); }
+  n.append(...kids.flat().filter((x) => x !== null && x !== undefined && x !== '' && x !== false));
+  return n;
+}
+const PATHS = {
+  home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', find: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M16.500 16.500L21 21', plus: 'M12 5v14M5 12h14', keep: 'M6 4h12v17l-6-4.500L6 21z',
+  bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4', talk: 'M4 5h16v11H11l-5 4v-4H4z', face: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M8.500 14.500q3.500 3.500 7 0M9 9.500v.1M15 9.500v.1',
+  send: 'M12 15V4M7.500 8L12 3.500 16.500 8M5 13v7h14v-7', back: 'M15 5l-7 7 7 7', play: 'M8 5l11 7-11 7z', more: 'M5 12h.1M12 12h.1M19 12h.1', shut: 'M6 6l12 12M18 6L6 18',
+  song: 'M9 18V6l11-2v12M9 18a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0M20 16a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0', dice: 'M5 5h14v14H5zM9 9v.1M15 15v.1M15 9v.1M9 15v.1',
+  photo: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.500 9v.1', off: 'M4 5h16v14H4zM4 4l16 16', link: 'M10 14l4-4M8 11l-3 3a3.500 3.500 0 0 0 5 5l3-3M16 13l3-3a3.500 3.500 0 0 0-5-5l-3 3',
+  check: 'M4 12.500l5 5L20 6.500', hide: 'M3 12s3.500-6 9-6 9 6 9 6-3.500 6-9 6-9-6-9-6M4 4l16 16', flag: 'M6 21V4h12l-3 4 3 4H6', out: 'M14 4H5v16h9M10 12h11M17.500 8.500L21 12l-3.500 3.500',
+};
+// The only two places HTML is used: fixed icon shapes, and seals, which are fixed shapes worked out from an address.
+const shape = (html) => { const t = document.createElement('template'); t.innerHTML = html; return t.content.firstChild; };
+export const icon = (k, full) => shape(`<svg class="i${full ? ' full' : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[k]}"/></svg>`);
+export const sealSvg = (a, fine, gold) => shape(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" aria-hidden="true">${sealOf(a, fine, gold)}</svg>`);
+export const seal = (a) => el('span', { class: 'seal' }, sealSvg(a));
+export const btn = (label, onclick, c = '') => el('button', { type: 'button', class: `btn ${c}`, textContent: label, onclick });
+export const round = (k, label, onclick, c = '') => el('button', { type: 'button', class: `icon ${c}`, 'aria-label': label, onclick }, icon(k));
+
+let bye;
+export function toast(title, text = '', { busy = false, link } = {}) {
+  clearTimeout(bye); $('.toast')?.remove();
+  document.body.append(el('div', { class: 'toast', role: 'status' }, busy && el('span', { class: 'spin' }), el('span', {}, el('b', { textContent: title }), text, link && el('a', { href: link.href, textContent: link.text }))));
+  if (!busy) bye = setTimeout(hush, 6000);
+}
+export const hush = () => { clearTimeout(bye); $('.toast')?.remove(); };
+
+/** Opens a sheet. fill(close) gives what goes in it. Resolves with whatever close was given. */
+export function sheet(label, fill) {
+  return new Promise((done) => {
+    const d = el('dialog', { class: 'sheet', 'aria-label': label });
+    const close = (v) => { d.close(); d.remove(); done(v ?? null); };
+    d.append(...fill(close).filter(Boolean), btn('Close', () => close()));
+    d.oncancel = (e) => { e.preventDefault(); close(); };
+    d.onclick = (e) => { if (e.target === d) close(); };
+    addEventListener('hashchange', () => d.isConnected && close(), { once: true });
+    document.body.append(d); d.showModal();
+  });
+}
+export const option = (k, title, small, onclick) => el('button', { type: 'button', class: 'opt', onclick }, icon(k), el('span', {}, title, small && el('small', { textContent: small })));
+export async function copy(text, said) { try { await navigator.clipboard.writeText(text); toast(said); } catch { toast('Copy it from here', text); } }

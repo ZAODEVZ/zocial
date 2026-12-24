@@ -1,25 +1,44 @@
-# Zsocial
+# Zocial
 
 Our own social app where every post is words written on Base, signed from your own wallet. Asked for by Zaal, 24 Dec 2026.
 
-**State: built and tested on one PC. Not on Base yet, not online yet.**
+**State: built and tested on one PC, in practice mode. Not on Base yet, no database online yet, not a public site yet.**
 
-- `contract/Zsocial.sol` keeps the words on Base. One write function, `post`. No owner, no fee, no edit, no delete.
-- `public/` is the whole site. No server and no keys. It reads the feed straight from the contract.
-- `public/config.json` says which chain and contract the site uses.
-- `public/hidden.json` hides posts or people in our app only. The words stay on Base.
+| Part | What it is |
+| --- | --- |
+| `contract/Zocial.sol` | Keeps the words, the number, who answered whom, reactions, and the fingerprint of a photo. Two things can be written: `post` and `react`. No owner, no fee, no edit, no delete |
+| `public/` | The whole site. `config.json` says which contract, database and photo folder it uses |
+| `src/` | The app: `base.js` (Base and wallets), `photo.js`, `app.js` (the pages), `ui.js`, `text.js`, `device.js`, `seal.js` |
+| `supabase/` | The database: photo files, what the app hides, and reports. The posts are not in it |
+| `practice/` | CC0 sample photos for practice mode only |
 
 ## Try it
 
 ```
 npm install
 npm run build
-npm run practice     # http://127.0.0.1:3420, pretend wallet, no money, wiped on close
-npm test             # contract and text rules
+npm run practice        # http://127.0.0.1:3420, pretend wallet, no money, wiped on close
+npm test                # contract, database and text rules
 node test/browser.mjs   # uses the practice site in a real Chrome
 ```
+
+## How photos work
+
+The photo is made smaller on the writer's device, which also removes the hidden place and camera data. Its fingerprint (sha256) goes on Base with the words. Then the file goes to our storage, which takes it only if a post on Base carries that same fingerprint. The app checks the fingerprint again before it shows a photo, so nobody can swap one.
+
+To take a photo down, in the database: delete the file from the `photos` bucket, then `update photos set taken_down_at = now() where hash = '...'`. It can never be sent again. To hide a post or person in the app: add a row to `hidden`. Reports are in `reports`.
+
+## Putting it online, in this order
+
+1. Launch `contract/Zocial.json` on Base from a person's own wallet, and verify the source.
+2. Make the Supabase project, `supabase db push`, set `ZOCIAL_CONTRACT` and `ZOCIAL_CHAIN`, `supabase functions deploy zocial`.
+3. Fill in `public/config.json`, and add the project's address to `connect-src` in `public/index.html`.
+4. Publish `public/`, then test one real post with a photo and one reaction.
 
 ## Known limits
 
 - Anyone can post, so spam can only be hidden, not stopped.
-- Not tested with a real wallet yet, and the contract has had no outside review.
+- Search, Music, Most answered and New here look at the newest 300 posts.
+- Following and Saved stay on one device.
+- A photo needs our storage to show. The words do not.
+- Not tested with a real wallet, a real phone or Safari yet, and the contract has had no outside review.

@@ -11,9 +11,9 @@ export function clean(text) {
 export const chars = (text) => [...text].length;
 export const bytes = (text) => new TextEncoder().encode(text).length;
 
-export function problem(text) {
+export function problem(text, hasPhoto = false) {
   const t = clean(text);
-  if (!t) return 'Write something first.';
+  if (!t && !hasPhoto) return 'Write something first.';
   if (chars(t) > MAX_CHARS || bytes(t) > MAX_BYTES) return `That is too long. Keep it to ${MAX_CHARS} characters.`;
   return '';
 }
@@ -28,11 +28,45 @@ export function ago(seconds, now = Date.now() / 1000) {
   return new Date(Number(seconds) * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
-// Which page a link points at: #/p/12 is a post, #/u/0x... is a person, anything else is the feed.
+// Which page a link points at. Anything we do not know is the feed.
+const PLAIN = ['following', 'music', 'find', 'saved', 'answers', 'write'];
 export function route(hash) {
-  const p = /^#\/p\/([1-9]\d{0,14})$/.exec(hash);
-  if (p) return { page: 'post', id: BigInt(p[1]) };
+  const n = /^#\/(p|write|done|photo)\/([1-9]\d{0,8})$/.exec(hash);
+  if (n) return { page: n[1] === 'p' ? 'post' : n[1], id: BigInt(n[2]) };
   const u = /^#\/u\/(0x[0-9a-fA-F]{40})$/.exec(hash);
   if (u) return { page: 'person', address: u[1].toLowerCase() };
-  return { page: 'feed' };
+  const p = hash.replace(/^#\//, '');
+  return { page: PLAIN.includes(p) ? p : 'latest' };
+}
+
+// ---------- songs and links ----------
+const SONGS = [
+  [/^(www\.)?audius\.co$/, 'Audius', true], [/^(www\.)?soundcloud\.com$/, 'SoundCloud', true], [/^[a-z0-9-]+\.bandcamp\.com$/, 'Bandcamp', true],
+  [/^((www|m|music)\.)?youtube\.com$|^youtu\.be$/, 'YouTube'], [/^open\.spotify\.com$/, 'Spotify'], [/^music\.apple\.com$/, 'Apple Music'], [/^(www\.)?songchainn\.xyz$/, 'SONGCHAINN'],
+];
+/** Splits words into plain text and https links, in order. */
+export function pieces(text) {
+  const out = []; let at = 0;
+  for (const m of text.matchAll(/https:\/\/[^\s<>"']+/g)) {
+    const raw = m[0].replace(/[.,!?;:)\]]+$/, '');
+    let url; try { url = new URL(raw); } catch { continue; }
+    if (url.username || url.password || !url.hostname.includes('.')) continue;
+    if (m.index > at) out.push({ text: text.slice(at, m.index) });
+    out.push({ text: raw, url: url.href, host: url.hostname }); at = m.index + raw.length;
+  }
+  if (at < text.length) out.push({ text: text.slice(at) });
+  return out;
+}
+/** The first link to a music site. The title is only filled in when the link itself spells it out. */
+export function songOf(text) {
+  for (const p of pieces(text)) {
+    const s = p.url && SONGS.find(([host]) => host.test(p.host));
+    if (!s) continue;
+    const path = new URL(p.url).pathname.split('/').filter(Boolean);
+    if (!path.length && !new URL(p.url).search) continue; // just the front page
+    let title = '';
+    if (s[2] && path.length >= 2) { try { title = clean(decodeURIComponent(path.at(-1))).replace(/-\d+$/, '').replace(/[-_]+/g, ' ').trim().slice(0, 60); } catch { /* no title */ } }
+    return { site: s[1], url: p.url, text: p.text, title: title && title[0].toUpperCase() + title.slice(1) };
+  }
+  return null;
 }

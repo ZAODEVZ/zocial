@@ -1,27 +1,46 @@
-// Practice site: Zsocial on this PC with a pretend chain and a pretend wallet. No money, no internet, wiped on close.
+// Practice site: Zocial on this PC with a pretend chain and a pretend wallet. No money, no internet, wiped on close.
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { keccak256, toHex } from 'viem';
+import { fingerprint, handle } from '../supabase/functions/zocial/core.mjs';
 import { makeChain } from './chain.mjs';
 
 const PORT = Number(process.env.PORT || 3420), ROOT = path.resolve(import.meta.dirname, '../public');
-const YOU = '0x' + 'a1'.repeat(20), pal = (n) => '0x' + n.repeat(20);
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+const YOU = '0x' + 'a1'.repeat(20), pal = (n) => '0x' + keccak256(toHex('practice person ' + n)).slice(2, 42);
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg' };
 const chain = await makeChain();
 const receipts = new Map();
 let height = 100;
 
 const now = Math.floor(Date.now() / 1000);
+// The same rules as the real server, with the photos kept in memory.
+const NONE = '0x' + '0'.repeat(64), photos = new Map(), reports = [];
+const deps = {
+  photoOf: async (post) => { if (BigInt(post) > (await chain.call(YOU, 'count')).value) return null; const { photo } = (await chain.call(YOU, 'get', [BigInt(post)])).value; return photo === NONE ? '' : photo; },
+  find: async (hash) => (photos.has(hash) ? { down: photos.get(hash) === null } : null),
+  save: async (hash, bytes) => { photos.set(hash, bytes); },
+  report: async (post, reason) => { reports.push({ post, reason }); },
+  hidden: async () => ({ posts: [], people: [] }),
+};
+const picture = async (name) => { const bytes = fs.readFileSync(new URL('../practice/' + name, import.meta.url)); const hash = await fingerprint(bytes); photos.set(hash, bytes); return '0x' + hash; };
+// [person, words, answers, minutes ago, photo]
 const samples = [
-  ['b2', 'This is a practice feed. Write anything, nothing here goes on Base.', 0n, 7500],
-  ['c3', 'Short words come out big.', 0n, 5400],
-  ['d4', 'Longer words are set calmer, so they stay easy to read. You get 280 characters, and every wallet gets its own face and its own colour, worked out from its address.', 0n, 3900],
-  ['e5', 'Tap a face to see all the posts from that wallet.', 0n, 2100],
-  ['17', 'Two lines work too.\nSo do emoji 🎵', 0n, 900],
-  ['28', 'And you can answer someone.', 1n, 120],
+  [1, 'This is practice. Write anything, nothing here goes on Base.', 0n, 3000],
+  [2, 'First song I finished this year. I nearly deleted it.', 0n, 1500],
+  [3, 'Who is awake?', 0n, 900],
+  [4, 'Always.', 3n, 890],
+  [5, 'Two mixes of the same song. One is loud, one breathes. Which would you keep?', 0n, 300],
+  [6, 'Play them both in the car first. If the words get lost, that mix is not finished.', 5n, 240],
+  [2, 'Loud one for the club, the other for the album. Do both.', 5n, 200],
+  [7, 'Borrowed desk, one night only.', 0n, 95, 'square.jpg'],
+  [3, 'On repeat since Sunday. https://audius.co/practice/back-room-take-nine', 0n, 60],
+  [8, 'Found the hum. It was the third fader the whole time.', 0n, 24, 'wide.jpg'],
+  [6, 'The quiet one. It has room in it.', 5n, 12],
+  [9, 'Soundcheck done.\nDoors at eight.', 0n, 3],
 ];
-for (const [who, words, to, age] of samples) await chain.call(pal(who), 'post', [words, to], now - age);
+for (const [who, words, to, age, file] of samples) await chain.call(pal(who), 'post', [words, to, file ? await picture(file) : NONE], now - age * 60);
+for (const [who, id, kind] of [[1, 12, 1], [2, 12, 1], [3, 12, 1], [4, 12, 2], [5, 10, 4], [6, 10, 4], [7, 10, 6], [1, 9, 6], [2, 8, 1], [3, 5, 1], [4, 5, 2], [8, 5, 1], [9, 3, 4]]) await chain.call(pal(who), 'react', [BigInt(id), BigInt(kind)]);
 
 const methods = {
   eth_chainId: () => '0x7a69',
@@ -33,7 +52,7 @@ const methods = {
   eth_getTransactionReceipt: ([hash]) => receipts.get(hash) ?? null,
   eth_call: async ([tx]) => { const r = await chain.raw(YOU, tx.data, undefined, true); if (!r.ok) throw Object.assign(new Error('execution reverted'), { code: 3, data: r.data }); return r.data; },
   eth_sendTransaction: async ([tx]) => {
-    if (tx.from.toLowerCase() !== YOU || tx.to.toLowerCase() !== chain.address) throw new Error('practice only posts to Zsocial');
+    if (tx.from.toLowerCase() !== YOU || tx.to.toLowerCase() !== chain.address) throw new Error('practice only posts to Zocial');
     const r = await chain.raw(YOU, tx.data);
     const hash = keccak256(toHex(`practice ${++height}`)), n = toHex(height);
     receipts.set(hash, { transactionHash: hash, blockHash: hash, blockNumber: n, transactionIndex: '0x0', from: YOU, to: chain.address, contractAddress: null, cumulativeGasUsed: toHex(r.gas), gasUsed: toHex(r.gas), effectiveGasPrice: '0x0', logsBloom: '0x', type: '0x2', status: r.ok ? '0x1' : '0x0', logs: r.logs.map((l, i) => ({ ...l, blockHash: hash, blockNumber: n, transactionHash: hash, transactionIndex: '0x0', logIndex: toHex(i), removed: false })) });
@@ -51,8 +70,17 @@ http.createServer(async (req, res) => {
     let body = ''; for await (const c of req) { body += c; if (body.length > 1e6) return reply(413, 'text/plain', 'too big'); }
     try { const q = JSON.parse(body); return reply(200, TYPES['.json'], JSON.stringify(Array.isArray(q) ? await Promise.all(q.map(answer)) : await answer(q))); } catch { return reply(400, 'text/plain', 'bad request'); }
   }
-  if (url.pathname === '/config.json') return reply(200, TYPES['.json'], JSON.stringify({ chainId: 31337, address: chain.address }));
+  if (url.pathname === '/config.json') return reply(200, TYPES['.json'], JSON.stringify({ chainId: 31337, address: chain.address, api: `http://${req.headers.host}/api`, photos: `http://${req.headers.host}/photos` }));
+  if (url.pathname.startsWith('/api/')) {
+    const r = await handle(new Request(url.href, { method: req.method, headers: { 'content-type': 'application/octet-stream' }, body: req.method === 'POST' ? req : undefined, duplex: 'half' }), deps);
+    res.writeHead(r.status, Object.fromEntries(r.headers)); return res.end(await r.text());
+  }
+  const p = /^\/photos\/([0-9a-f]{64})\.jpg$/.exec(url.pathname);
+  if (p) return photos.get(p[1]) ? reply(200, 'image/jpeg', photos.get(p[1])) : reply(404, 'text/plain', 'not found');
+  if (url.pathname === '/practice/takedown' && process.env.ZOCIAL_TEST) { photos.set(url.searchParams.get('hash'), null); return reply(200, 'text/plain', 'ok'); }
+  if (url.pathname === '/practice/answer' && process.env.ZOCIAL_TEST) { await chain.call(pal(5), 'post', ['Heard you', BigInt(url.searchParams.get('to')), NONE], now); return reply(200, 'text/plain', 'ok'); }
+  if (url.pathname === '/practice/reports' && process.env.ZOCIAL_TEST) return reply(200, TYPES['.json'], JSON.stringify(reports));
   const name = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
   if (!/^(fonts\/)?[a-z0-9-]+(\.[a-z0-9]+)+$/i.test(name) || !fs.existsSync(path.join(ROOT, name))) return reply(404, 'text/plain', 'not found');
   reply(200, TYPES[path.extname(name)] ?? 'text/plain', fs.readFileSync(path.join(ROOT, name)));
-}).listen(PORT, '127.0.0.1', () => console.log(`Practice Zsocial: http://127.0.0.1:${PORT}`));
+}).listen(PORT, '127.0.0.1', () => console.log(`Practice Zocial: http://127.0.0.1:${PORT}`));

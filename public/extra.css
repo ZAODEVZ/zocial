@@ -1,0 +1,52 @@
+/* Zocial: photos, reactions, wallet, states. Load after style.css. */
+
+/* ---------- photos ---------- */
+.shot { position: relative; display: block; width: 100%; margin: 10px 0 4px; border-radius: 18px; overflow: hidden; background: var(--up); }
+.shot img { display: block; width: 100%; height: auto; max-height: 560px; object-fit: cover; }
+.shot::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1); }
+.shot:focus-visible { border-radius: 18px; }
+.main-post .shot { width: auto; margin: 16px -16px 14px; border-radius: 0; } .main-post .shot::after { display: none; } .main-post .shot img { max-height: 78vh; }
+.shot.none { display: grid; align-content: center; justify-items: center; gap: 10px; min-height: 190px; padding: 22px; text-align: center; color: var(--soft); font-size: 16px; } .shot.none .i { width: 34px; height: 34px; } .shot.none p { max-width: 26ch; } .shot.none b { color: var(--ink); font-weight: 600; } .shot.none .btn { color: var(--ink); position: relative; z-index: 1; min-height: 44px; }
+.shot.coming { aspect-ratio: 16 / 9; background: var(--up2); } .shot.coming .i { position: absolute; inset: 0; margin: auto; width: 34px; height: 34px; color: #55555b; }
+
+.viewer { display: grid; grid-template-rows: auto 1fr auto; height: 100vh; height: 100dvh; background: #000; } .viewer .bar { padding: 0 8px; } .viewer .bar .no { margin: 0; padding: 0 10px 0 0; } .viewer figure { position: relative; margin: 0; min-height: 0; } .viewer img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; } .viewer figcaption { padding: 14px 16px 18px; } .viewer figcaption .words { font-size: 17px; margin: 0; }
+
+.write.pic textarea { flex: none; height: 108px; font-size: 29px; } .preview { position: relative; flex: 1; min-height: 160px; margin: 6px 0 12px; border-radius: 22px; overflow: hidden; background: var(--up); } .preview img { position: absolute; width: 100%; height: 100%; object-fit: cover; } .preview .icon { position: absolute; top: 10px; right: 10px; background: rgb(10 10 10 / .82); }
+.preview .getting { position: absolute; inset: auto 10px 10px; display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 18px; background: rgb(10 10 10 / .88); font-weight: 600; } .preview.busy img { opacity: .45; }
+.spin { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 3px solid #55555b; border-top-color: var(--gold); }
+.hold:disabled { color: var(--soft); cursor: not-allowed; } .tools .icon.on { color: var(--gold); }
+.plate.pic > img { position: absolute; inset: 0 0 auto; width: 100%; height: 66%; object-fit: cover; } .plate.pic > img { z-index: 0; } .plate.pic::before { background: linear-gradient(transparent 26%, #14110a 63%); } .plate .ft { align-items: center; gap: 10px; } .plate .ft .seal { width: 26px; height: 26px; } .plate .ft .grow { margin-right: auto; }
+
+/* ---------- reactions ---------- */
+.body { position: relative; } .picker { position: absolute; z-index: 3; left: -4px; bottom: 54px; width: 294px; padding: 8px; border-radius: 28px; background: #2b2b2e; box-shadow: 0 14px 40px #000c; } .picker div { display: flex; justify-content: space-between; } .picker button { width: 44px; height: 48px; border-radius: 22px; font-size: 26px; } .picker button:hover { background: #3a3a3e; } .picker .on { background: #4b3c0a; box-shadow: inset 0 0 0 2px var(--gold); } .picker p { padding: 6px 8px 4px; font-size: 14px; line-height: 1.35; color: #c9c9ce; }
+.said .busy { color: var(--soft); box-shadow: inset 0 0 0 1.5px #77601a; }
+.toast { position: fixed; z-index: 8; inset: auto 12px 88px; display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-radius: 22px; background: var(--ink); color: #0a0a0a; font-size: 15px; line-height: 1.35; box-shadow: 0 14px 40px #000c; } .toast b { display: block; font-size: 16px; } .toast .spin { border-color: #c9c9ce; border-top-color: #0a0a0a; }
+
+@media (max-width: 374px) { .picker { left: -56px; } }
+
+/* ---------- sheets: wallet, menu ---------- */
+.sheet { position: fixed; z-index: 10; inset: auto 0 0; width: 100%; max-width: none; max-height: 92dvh; margin: 0; padding: 26px 16px calc(18px + env(safe-area-inset-bottom, 0px)); border: 0; border-radius: 28px 28px 0 0; overflow: auto; background: var(--up); color: var(--ink); } .sheet::backdrop { background: rgb(0 0 0 / .7); } .sheet[open]:not(:modal) { box-shadow: 0 0 0 100vmax rgb(0 0 0 / .7); }
+.sheet h2 { font: 700 29px/1.08 var(--show); letter-spacing: -.03em; margin: 0 4px 8px; text-wrap: balance; } .sheet > p { margin: 0 4px 18px; color: var(--soft); } .sheet .btn { width: 100%; min-height: 54px; border-radius: 27px; margin-top: 10px; font-size: 17px; }
+.pick { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 0 16px; margin-top: 8px; border-radius: 20px; background: var(--up2); font: 600 18px var(--show); text-align: left; } .pick:hover { background: #303033; } .pick .w { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px; background: #3a3a3e; font-size: 17px; } .pick small { margin-left: auto; font: 400 14px Inter, sans-serif; color: var(--soft); }
+.self { display: flex; align-items: center; gap: 16px; margin: 0 4px 16px; } .self .seal { width: 72px; height: 72px; } .self h2 { margin: 0 0 2px; } .self p { color: var(--soft); }
+.opt { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 66px; padding: 8px 6px; border-bottom: 1px solid #2f2f32; text-align: left; font-size: 17px; font-weight: 600; } .opt:last-of-type { border: 0; } .opt small { display: block; color: var(--soft); font-size: 14px; font-weight: 400; line-height: 1.3; } .opt:hover { color: var(--gold); }
+
+/* ---------- states ---------- */
+#mode { margin: 0; padding: 9px 16px; background: var(--ink); color: #0a0a0a; font-size: 14px; font-weight: 600; line-height: 1.3; text-align: center; }
+.none-yet { padding: 44px 16px; } .none-yet .art { width: 150px; height: 150px; margin: 0 0 22px -6px; opacity: .9; } .none-yet .art svg { width: 100%; height: 100%; } .none-yet h2 { font: 600 37px/1.05 var(--show); letter-spacing: -.035em; text-wrap: balance; } .none-yet p { margin: 12px 0 22px; color: var(--soft); font-size: 17px; max-width: 36ch; }
+.bone { pointer-events: none; } .bone i { display: block; height: 15px; margin: 5px 0 9px; border-radius: 8px; background: var(--up2); } .bone .seal { background: var(--up2); } .bone i:nth-child(1) { width: 38%; } .bone i:nth-child(3) { width: 72%; } .bone i.p { width: 100%; height: 170px; border-radius: 18px; }
+.hid { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 16px; border-bottom: 1px solid var(--line); color: var(--soft); font-size: 15px; } .hid .btn { min-height: 44px; font-size: 15px; }
+.hint { padding: 12px 16px; border-bottom: 1px solid var(--line); color: var(--soft); font-size: 15px; } .ans { position: relative; display: grid; grid-template-columns: 44px 1fr; gap: 12px; padding: 16px; border-bottom: 1px solid var(--line); } .ans .words { margin: 3px 0 0; } .ans small { display: block; color: var(--soft); font-size: 15px; } .ans.new { background: #15130a; } .ans.new::after { content: ""; position: absolute; top: 22px; right: 16px; width: 9px; height: 9px; border-radius: 50%; background: var(--gold); } .ans.new small { padding-right: 24px; }
+
+@media (min-width: 1000px) {
+  .main-post .shot { margin-inline: -22px; } .toast { inset: auto auto 28px 50%; width: 420px; margin-left: -210px; }
+  .sheet { inset: 0; width: 440px; height: fit-content; margin: auto; padding: 28px 24px 24px; border-radius: 30px; }
+  #mode { grid-column: 1 / -1; box-shadow: 0 0 0 100vmax var(--ink); clip-path: inset(0 -100vmax); } #mode ~ .side { height: calc(100vh - 37px); } .none-yet { padding: 60px 30px; } .none-yet h2 { font-size: 52px; } .hint, .hid, .ans { padding-inline: 22px; }
+  .plate.pic > img { height: 64%; } .viewer figcaption { width: 620px; margin: 0 auto; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .spin { animation: turn .8s linear infinite; } .bone i, .bone .seal, .shot.coming { animation: breathe 1.1s ease-in-out infinite alternate; }
+  .picker { transform-origin: 40% 100%; animation: grow .18s cubic-bezier(.2, .8, .3, 1); } .picker button { transition: transform .12s ease-out; } .picker button:hover { transform: translateY(-4px) scale(1.12); }
+  .sheet[open], .toast { animation: lift .26s cubic-bezier(.2, .8, .3, 1); }
+}
+@keyframes breathe { to { opacity: .5; } } @keyframes grow { from { transform: scale(.6); opacity: 0; } } @keyframes lift { from { transform: translateY(50px); opacity: 0; } }

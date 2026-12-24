@@ -2,44 +2,26 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Zsocial: words on Base</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Zocial: words on Base</title>
 <meta name="description" content="Short posts written on Base, signed from your own wallet. By The ZAO.">
-<meta name="theme-color" content="#ffffff">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://mainnet.base.org https://base-rpc.publicnode.com https://sepolia.base.org https://base-sepolia-rpc.publicnode.com; base-uri 'none'; form-action 'none'">
-<link rel="icon" href="mark.svg">
+<meta name="theme-color" content="#0a0a0a">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; connect-src 'self' https://mainnet.base.org https://base-rpc.publicnode.com https://sepolia.base.org https://base-sepolia-rpc.publicnode.com; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="zao-logo.png">
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="states.css">
+<link rel="stylesheet" href="extra.css">
+<link rel="stylesheet" href="app.css">
 </head>
-<body>
+<body class="app home">
 <p id="mode" hidden></p>
-<header class="top">
-  <a class="name" href="#/"><img src="mark.svg" alt="">Zsocial</a>
-  <nav><a id="me" class="me" href="#/" hidden></a><button id="connect" class="pill" type="button">Connect wallet</button></nav>
-</header>
-<main>
-  <form id="composer" class="composer">
-    <p id="next" class="next" hidden>Next up <b></b></p>
-    <div id="replying" hidden><span id="replyText"></span> <button id="stopReply" class="link" type="button">Cancel reply</button></div>
-    <label class="sr" for="text">Your words</label>
-    <textarea id="text" class="box" rows="1" placeholder="Say something that stays" aria-describedby="keep count"></textarea>
-    <div class="finish">
-      <label class="keep" id="keep"><input id="forever" type="checkbox"> <span>I know this is public and permanent. Nobody can edit or delete it, not even The&nbsp;ZAO.</span></label>
-      <div class="go"><button id="send" class="pill" type="submit" disabled>Write it on Base</button><span id="count" title="Characters left">280</span></div>
-    </div>
-    <p id="status" role="status"></p>
-  </form>
-  <section>
-    <div class="feed-head"><h1 id="title">Latest</h1><a id="back" href="#/" hidden>Back to latest</a></div>
-    <div id="feed"></div>
-    <div class="more"><button id="more" class="pill" type="button" hidden>Older posts</button></div>
-  </section>
-</main>
+<nav class="side" aria-label="Main"></nav>
+<main></main>
+<aside class="aside"></aside>
 <footer class="end">
-  <p>Every post is written on Base from the writer's own wallet. Zsocial has no accounts, takes no fee and never holds a key.</p>
+  <p>Every post is written on Base from the writer's own wallet. Zocial has no accounts, takes no fee and never holds a key.</p>
   <p>Made by <a href="https://thezao.com" target="_blank" rel="noopener">The ZAO</a>. <span id="contract"></span></p>
 </footer>
-<dialog id="wallets"></dialog>
+<nav class="dock" aria-label="Main"></nav>
 <script type="module" src="app.js"></script>
 </body>
 </html>

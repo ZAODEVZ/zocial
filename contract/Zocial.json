@@ -1,0 +1,609 @@
+{
+ "compiler": "0.8.28+commit.7893614a.Emscripten.clang",
+ "abi": [
+  {
+   "inputs": [],
+   "name": "Empty",
+   "type": "error"
+  },
+  {
+   "inputs": [],
+   "name": "NoSuchPost",
+   "type": "error"
+  },
+  {
+   "inputs": [],
+   "name": "NoSuchReaction",
+   "type": "error"
+  },
+  {
+   "inputs": [],
+   "name": "TooLong",
+   "type": "error"
+  },
+  {
+   "anonymous": false,
+   "inputs": [
+    {
+     "indexed": true,
+     "internalType": "uint256",
+     "name": "id",
+     "type": "uint256"
+    },
+    {
+     "indexed": true,
+     "internalType": "address",
+     "name": "author",
+     "type": "address"
+    },
+    {
+     "indexed": true,
+     "internalType": "uint256",
+     "name": "replyTo",
+     "type": "uint256"
+    },
+    {
+     "indexed": false,
+     "internalType": "bytes32",
+     "name": "photo",
+     "type": "bytes32"
+    },
+    {
+     "indexed": false,
+     "internalType": "string",
+     "name": "text",
+     "type": "string"
+    }
+   ],
+   "name": "Posted",
+   "type": "event"
+  },
+  {
+   "anonymous": false,
+   "inputs": [
+    {
+     "indexed": true,
+     "internalType": "uint256",
+     "name": "id",
+     "type": "uint256"
+    },
+    {
+     "indexed": true,
+     "internalType": "address",
+     "name": "who",
+     "type": "address"
+    },
+    {
+     "indexed": false,
+     "internalType": "uint256",
+     "name": "kind",
+     "type": "uint256"
+    }
+   ],
+   "name": "Reacted",
+   "type": "event"
+  },
+  {
+   "inputs": [],
+   "name": "KINDS",
+   "outputs": [
+    {
+     "internalType": "uint256",
+     "name": "",
+     "type": "uint256"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "MAX_BYTES",
+   "outputs": [
+    {
+     "internalType": "uint256",
+     "name": "",
+     "type": "uint256"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "MAX_PAGE",
+   "outputs": [
+    {
+     "internalType": "uint256",
+     "name": "",
+     "type": "uint256"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "address",
+     "name": "author",
+     "type": "address"
+    },
+    {
+     "internalType": "uint256",
+     "name": "skip",
+     "type": "uint256"
+    },
+    {
+     "internalType": "uint256",
+     "name": "limit",
+     "type": "uint256"
+    }
+   ],
+   "name": "byAuthor",
+   "outputs": [
+    {
+     "components": [
+      {
+       "internalType": "uint256",
+       "name": "id",
+       "type": "uint256"
+      },
+      {
+       "internalType": "address",
+       "name": "author",
+       "type": "address"
+      },
+      {
+       "internalType": "uint256",
+       "name": "time",
+       "type": "uint256"
+      },
+      {
+       "internalType": "uint256",
+       "name": "blockNumber",
+       "type": "uint256"
+      },
+      {
+       "internalType": "uint256",
+       "name": "replyTo",
+       "type": "uint256"
+      },
+      {
+       "internalType": "uint256",
+       "name": "replies",
+       "type": "uint256"
+      },
+      {
+       "internalType": "bytes32",
+       "name": "photo",
+       "type": "bytes32"
+      },
+      {
+       "internalType": "uint32[6]",
+       "name": "reactions",
+       "type": "uint32[6]"
+      },
+      {
+       "internalType": "string",
+       "name": "text",
+       "type": "string"
+      }
+     ],
+     "internalType": "struct Zocial.Post[]",
+     "name": "page",
+     "type": "tuple[]"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "count",
+   "outputs": [
+    {
+     "internalType": "uint256",
+     "name": "",
+     "type": "uint256"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "address",
+     "name": "author",
+     "type": "address"
+    }
+   ],
+   "name": "countBy",
+   "outputs": [
+    {
+     "internalType": "uint256",
+     "name": "",
+     "type": "uint256"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "uint256",
+     "name": "id",
+     "type": "uint256"
+    }
+   ],
+   "name": "get",
+   "outputs": [
+    {
+     "components": [
+      {
+       "internalType": "uint256",
+       "name": "id",
+       "type": "uint256"
+      },
+      {
+       "internalType": "address",
+       "name": "author",
+       "type": "address"
+      },
+      {
+       "internalType": "uint256",
+       "name": "time",
+       "type": "uint256"
+      },
+      {
+       "internalType": "uint256",
+       "name": "blockNumber",
+       "type": "uint256"
+      },
+      {
+       "internalType": "uint256",
+       "name": "replyTo",
+       "type": "uint256"
+      },
+      {
+       "internalType": "uint256",
+       "name": "replies",
+       "type": "uint256"
+      },
+      {
+       "internalType": "bytes32",
+       "name": "photo",
+       "type": "bytes32"
+      },
+      {
+       "internalType": "uint32[6]",
+       "name": "reactions",
+       "type": "uint32[6]"
+      },
+      {
+       "internalType": "string",
+       "name": "text",
+       "type": "string"
+      }
+     ],
+     "internalType": "struct Zocial.Post",
+     "name": "",
+     "type": "tuple"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "uint256[]",
+     "name": "ids",
+     "type": "uint256[]"
+    }
+   ],
+   "name": "getMany",
+   "outputs": [
+    {
+     "components": [
+      {
+       "internalType": "uint256",
+       "name": "id",
+       "type": "uint256"
+      },
+      {
+       "internalType": "address",
+       "name": "author",
+       "type": "address"
+      },
+      {
+       "internalType": "uint256",
+       "name": "time",
+       "type": "uint256"
+      },
+      {
+       "internalType": "uint256",
+       "name": "blockNumber",
+       "type": "uint256"
+      },
+      {
+       "internalType": "uint256",
+       "name": "replyTo",
+       "type": "uint256"
+      },
+      {
+       "internalType": "uint256",
+       "name": "replies",
+       "type": "uint256"
+      },
+      {
+       "internalType": "bytes32",
+       "name": "photo",
+       "type": "bytes32"
+      },
+      {
+       "internalType": "uint32[6]",
+       "name": "reactions",
+       "type": "uint32[6]"
+      },
+      {
+       "internalType": "string",
+       "name": "text",
+       "type": "string"
+      }
+     ],
+     "internalType": "struct Zocial.Post[]",
+     "name": "page",
+     "type": "tuple[]"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "uint256",
+     "name": "before",
+     "type": "uint256"
+    },
+    {
+     "internalType": "uint256",
+     "name": "limit",
+     "type": "uint256"
+    }
+   ],
+   "name": "latest",
+   "outputs": [
+    {
+     "components": [
+      {
+       "internalType": "uint256",
+       "name": "id",
+       "type": "uint256"
+      },
+      {
+       "internalType": "address",
+       "name": "author",
+       "type": "address"
+      },
+      {
+       "internalType": "uint256",
+       "name": "time",
+       "type": "uint256"
+      },
+      {
+       "internalType": "uint256",
+       "name": "blockNumber",
+       "type": "uint256"
+      },
+      {
+       "internalType": "uint256",
+       "name": "replyTo",
+       "type": "uint256"
+      },
+      {
+       "internalType": "uint256",
+       "name": "replies",
+       "type": "uint256"
+      },
+      {
+       "internalType": "bytes32",
+       "name": "photo",
+       "type": "bytes32"
+      },
+      {
+       "internalType": "uint32[6]",
+       "name": "reactions",
+       "type": "uint32[6]"
+      },
+      {
+       "internalType": "string",
+       "name": "text",
+       "type": "string"
+      }
+     ],
+     "internalType": "struct Zocial.Post[]",
+     "name": "page",
+     "type": "tuple[]"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "string",
+     "name": "text",
+     "type": "string"
+    },
+    {
+     "internalType": "uint256",
+     "name": "replyTo",
+     "type": "uint256"
+    },
+    {
+     "internalType": "bytes32",
+     "name": "photo",
+     "type": "bytes32"
+    }
+   ],
+   "name": "post",
+   "outputs": [
+    {
+     "internalType": "uint256",
+     "name": "id",
+     "type": "uint256"
+    }
+   ],
+   "stateMutability": "nonpayable",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "uint256",
+     "name": "id",
+     "type": "uint256"
+    },
+    {
+     "internalType": "uint256",
+     "name": "kind",
+     "type": "uint256"
+    }
+   ],
+   "name": "react",
+   "outputs": [],
+   "stateMutability": "nonpayable",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "uint256",
+     "name": "",
+     "type": "uint256"
+    },
+    {
+     "internalType": "address",
+     "name": "",
+     "type": "address"
+    }
+   ],
+   "name": "reactionOf",
+   "outputs": [
+    {
+     "internalType": "uint256",
+     "name": "",
+     "type": "uint256"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "address",
+     "name": "who",
+     "type": "address"
+    },
+    {
+     "internalType": "uint256[]",
+     "name": "ids",
+     "type": "uint256[]"
+    }
+   ],
+   "name": "reactionsOf",
+   "outputs": [
+    {
+     "internalType": "uint256[]",
+     "name": "kinds",
+     "type": "uint256[]"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "uint256",
+     "name": "id",
+     "type": "uint256"
+    },
+    {
+     "internalType": "uint256",
+     "name": "skip",
+     "type": "uint256"
+    },
+    {
+     "internalType": "uint256",
+     "name": "limit",
+     "type": "uint256"
+    }
+   ],
+   "name": "repliesTo",
+   "outputs": [
+    {
+     "components": [
+      {
+       "internalType": "uint256",
+       "name": "id",
+       "type": "uint256"
+      },
+      {
+       "internalType": "address",
+       "name": "author",
+       "type": "address"
+      },
+      {
+       "internalType": "uint256",
+       "name": "time",
+       "type": "uint256"
+      },
+      {
+       "internalType": "uint256",
+       "name": "blockNumber",
+       "type": "uint256"
+      },
+      {
+       "internalType": "uint256",
+       "name": "replyTo",
+       "type": "uint256"
+      },
+      {
+       "internalType": "uint256",
+       "name": "replies",
+       "type": "uint256"
+      },
+      {
+       "internalType": "bytes32",
+       "name": "photo",
+       "type": "bytes32"
+      },
+      {
+       "internalType": "uint32[6]",
+       "name": "reactions",
+       "type": "uint32[6]"
+      },
+      {
+       "internalType": "string",
+       "name": "text",
+       "type": "string"
+      }
+     ],
+     "internalType": "struct Zocial.Post[]",
+     "name": "page",
+     "type": "tuple[]"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  }
+ ],
+ "bytecode": "0x6080604052348015600f57600080fd5b506112c68061001f6000396000f3fe608060405234801561001057600080fd5b50600436106100ea5760003560e01c80638f5977561161008c578063a068fd8011610066578063a068fd80146101f5578063b2762f10146101fe578063bf70855614610211578063c0d5b0331461022457600080fd5b80638f5977561461019757806391a08392146101c25780639507d39a146101d557600080fd5b80633d0e6881116100c85780633d0e688114610126578063593272d11461014657806369fc09b9146101665780637e27023c1461016e57600080fd5b806306661abd146100ef57806312f1451e1461010b5780633198d8eb14610113575b600080fd5b6100f860005481565b6040519081526020015b60405180910390f35b6100f8600681565b6100f8610121366004610c2a565b610239565b610139610134366004610cab565b6103e9565b6040516101029190610dcd565b610159610154366004610e9a565b6104be565b6040516101029190610eed565b6100f8603281565b6100f861017c366004610f30565b6001600160a01b031660009081526002602052604090205490565b6100f86101a5366004610f52565b600560209081526000928352604080842090915290825290205481565b6101396101d0366004610f7e565b61058c565b6101e86101e3366004610faa565b610685565b6040516101029190610fc3565b6100f861046081565b61013961020c366004610fd6565b610832565b61013961021f366004611009565b610926565b610237610232366004610cab565b6109d5565b005b60008380158015610248575082155b1561026657604051631ed9509560e11b815260040160405180910390fd5b610460811115610289576040516327722dab60e11b815260040160405180910390fd5b6000548411156102ac5760405163994dba6160e01b815260040160405180910390fd5b60008081546102ba90611061565b9182905550600081815260016020526040902080546001600160c01b0319163363ffffffff60a01b191617600160a01b4263ffffffff90811691909102919091176001600160c01b0316600160c01b438316026001600160e01b031617600160e01b91881691909102178155909250831561033757600181018490555b811561034e576002810161034c878983611119565b505b336000908152600260209081526040822080546001810182559083529120018390558415610398576000858152600360209081526040822080546001810182559083529120018390555b84336001600160a01b0316847fddeef7992787fb6bdad28917bd6f453a50a42f7b26e90b14b380a2e1105c31d1878b8b6040516103d7939291906111d9565b60405180910390a45050949350505050565b606060008315806103fb575060005484115b61040f5761040a60018561120f565b610413565b6000545b905060006104218285610b88565b90508067ffffffffffffffff81111561043c5761043c61107a565b60405190808252806020026020018201604052801561047557816020015b610462610bae565b81526020019060019003908161045a5790505b50925060005b818110156104b5576104906101e3828561120f565b8482815181106104a2576104a2611222565b602090810291909101015260010161047b565b50505092915050565b60608167ffffffffffffffff8111156104d9576104d961107a565b604051908082528060200260200182016040528015610502578160200160208202803683370190505b50905060005b82811015610584576005600085858481811061052657610526611222565b9050602002013581526020019081526020016000206000866001600160a01b03166001600160a01b031681526020019081526020016000205482828151811061057157610571611222565b6020908102919091010152600101610508565b509392505050565b60008381526003602052604081208054606092906105c6908610156105bd5782546105b890879061120f565b6105c0565b60005b85610b88565b90508067ffffffffffffffff8111156105e1576105e161107a565b60405190808252806020026020018201604052801561061a57816020015b610607610bae565b8152602001906001900390816105ff5790505b50925060005b8181101561067b57610656836106368389611238565b8154811061064657610646611222565b9060005260206000200154610685565b84828151811061066857610668611222565b6020908102919091010152600101610620565b5050509392505050565b61068d610bae565b81158061069b575060005482115b156106b95760405163994dba6160e01b815260040160405180910390fd5b600082815260016020818152604080842081516101208101835287815281546001600160a01b0381168286015263ffffffff600160a01b8204811683860152600160c01b820481166060840152600160e01b909104166080820152878652600384528286205460a08201529381015460c0808601919091528786526004909352818520825193840192839052909460e0850193926006918390855b82829054906101000a900463ffffffff1663ffffffff1681526020019060040190602082600301049283019260010382029150808411610754579050505050505081526020018260020180546107a990611090565b80601f01602080910402602001604051908101604052809291908181526020018280546107d590611090565b80156108225780601f106107f757610100808354040283529160200191610822565b820191906000526020600020905b81548152906001019060200180831161080557829003601f168201915b5050505050815250915050919050565b6001600160a01b038316600090815260026020526040812080546060929085101561086957815461086490869061120f565b61086c565b60005b9050600061087a8286610b88565b90508067ffffffffffffffff8111156108955761089561107a565b6040519080825280602002602001820160405280156108ce57816020015b6108bb610bae565b8152602001906001900390816108b35790505b50935060005b8181101561091b576108f684826108ec60018761120f565b610636919061120f565b85828151811061090857610908611222565b60209081029190910101526001016108d4565b505050509392505050565b60608167ffffffffffffffff8111156109415761094161107a565b60405190808252806020026020018201604052801561097a57816020015b610967610bae565b81526020019060019003908161095f5790505b50905060005b828110156109ce576109a984848381811061099d5761099d611222565b90506020020135610685565b8282815181106109bb576109bb611222565b6020908102919091010152600101610980565b5092915050565b8115806109e3575060005482115b15610a015760405163994dba6160e01b815260040160405180910390fd5b6006811115610a235760405163094af26360e01b815260040160405180910390fd5b6000828152600560209081526040808320338452909152902054818103610a4957505050565b8015610abe576000838152600460205260409020610a6860018361120f565b60068110610a7857610a78611222565b6008918282040191900660040281819054906101000a900463ffffffff16610a9f9061124b565b91906101000a81548163ffffffff021916908363ffffffff1602179055505b8115610b33576000838152600460205260409020610add60018461120f565b60068110610aed57610aed611222565b6008918282040191900660040281819054906101000a900463ffffffff16610b149061126b565b91906101000a81548163ffffffff021916908363ffffffff1602179055505b600083815260056020908152604080832033808552908352928190208590555184815285917f33550d34d16f807fb7e0a8bd93b15b7ed76caf3ef22014c58eabbd2e58056dcf910160405180910390a3505050565b600060328211610b985781610b9b565b60325b905082811115610ba85750815b92915050565b6040518061012001604052806000815260200160006001600160a01b031681526020016000815260200160008152602001600081526020016000815260200160008019168152602001610bff610c0c565b8152602001606081525090565b6040518060c001604052806006906020820280368337509192915050565b60008060008060608587031215610c4057600080fd5b843567ffffffffffffffff811115610c5757600080fd5b8501601f81018713610c6857600080fd5b803567ffffffffffffffff811115610c7f57600080fd5b876020828401011115610c9157600080fd5b602091820198909750908601359560400135945092505050565b60008060408385031215610cbe57600080fd5b50508035926020909101359150565b8060005b6006811015610cf657815163ffffffff16845260209384019390910190600101610cd1565b50505050565b6000815180845260005b81811015610d2257602081850181015186830182015201610d06565b506000602082860101526020601f19601f83011685010191505092915050565b8051825260006020820151610d6260208501826001600160a01b03169052565b5060408201516040840152606082015160608401526080820151608084015260a082015160a084015260c082015160c084015260e0820151610da760e0850182610ccd565b506101008201516101c06101a0850152610dc56101c0850182610cfc565b949350505050565b6000602082016020835280845180835260408501915060408160051b86010192506020860160005b82811015610e2657603f19878603018452610e11858351610d42565b94506020938401939190910190600101610df5565b50929695505050505050565b80356001600160a01b0381168114610e4957600080fd5b919050565b60008083601f840112610e6057600080fd5b50813567ffffffffffffffff811115610e7857600080fd5b6020830191508360208260051b8501011115610e9357600080fd5b9250929050565b600080600060408486031215610eaf57600080fd5b610eb884610e32565b9250602084013567ffffffffffffffff811115610ed457600080fd5b610ee086828701610e4e565b9497909650939450505050565b602080825282518282018190526000918401906040840190835b81811015610f25578351835260209384019390920191600101610f07565b509095945050505050565b600060208284031215610f4257600080fd5b610f4b82610e32565b9392505050565b60008060408385031215610f6557600080fd5b82359150610f7560208401610e32565b90509250929050565b600080600060608486031215610f9357600080fd5b505081359360208301359350604090920135919050565b600060208284031215610fbc57600080fd5b5035919050565b602081526000610f4b6020830184610d42565b600080600060608486031215610feb57600080fd5b610ff484610e32565b95602085013595506040909401359392505050565b6000806020838503121561101c57600080fd5b823567ffffffffffffffff81111561103357600080fd5b61103f85828601610e4e565b90969095509350505050565b634e487b7160e01b600052601160045260246000fd5b6000600182016110735761107361104b565b5060010190565b634e487b7160e01b600052604160045260246000fd5b600181811c908216806110a457607f821691505b6020821081036110c457634e487b7160e01b600052602260045260246000fd5b50919050565b601f82111561111457806000526020600020601f840160051c810160208510156110f15750805b601f840160051c820191505b8181101561111157600081556001016110fd565b50505b505050565b67ffffffffffffffff8311156111315761113161107a565b6111458361113f8354611090565b836110ca565b6000601f84116001811461117957600085156111615750838201355b600019600387901b1c1916600186901b178355611111565b600083815260209020601f19861690835b828110156111aa578685013582556020948501946001909201910161118a565b50868210156111c75760001960f88860031b161c19848701351681555b505060018560011b0183555050505050565b83815260406020820152816040820152818360608301376000818301606090810191909152601f909201601f1916010192915050565b81810381811115610ba857610ba861104b565b634e487b7160e01b600052603260045260246000fd5b80820180821115610ba857610ba861104b565b600063ffffffff8216806112615761126161104b565b6000190192915050565b600063ffffffff821663ffffffff81036112875761128761104b565b6001019291505056fea2646970667358221220ee5db439f1333e0c50533bfc11ffc15340113e4f62e9885cd1217ef6dfd6a0d364736f6c634300081c0033"
+}

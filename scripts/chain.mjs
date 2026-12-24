@@ -1,10 +1,10 @@
-// A tiny in-memory chain with Zsocial on it, for the tests and the practice site. Nothing leaves this PC.
+// A tiny in-memory chain with Zocial on it, for the tests and the practice site. Nothing leaves this PC.
 import fs from 'node:fs';
 import { VM } from '@ethereumjs/vm';
 import { Address, hexToBytes, bytesToHex } from '@ethereumjs/util';
 import { decodeErrorResult, decodeFunctionResult, encodeFunctionData } from 'viem';
 
-export const art = JSON.parse(fs.readFileSync(new URL('../contract/Zsocial.json', import.meta.url), 'utf8'));
+export const art = JSON.parse(fs.readFileSync(new URL('../contract/Zocial.json', import.meta.url), 'utf8'));
 
 export async function makeChain() {
   const vm = await VM.create();
