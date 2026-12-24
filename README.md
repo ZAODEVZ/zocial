@@ -2,7 +2,7 @@
 
 Our own social app where every post is words written on Base, signed from your own wallet. Asked for by Zaal, 24 Dec 2026.
 
-**State: built and tested on one PC, in practice mode. The database is set up and locked down (24 Dec 2026), but the photo function waits for the contract. Not on Base yet, not a public site yet.**
+**State: the contract is live on Base at `0x81db723b6769aaf2380c45062580fc73ad050d99` (24 Dec 2026). The database is set up and locked down. Not a public site yet, and not tested with a real post yet.**
 
 | Part | What it is |
 | --- | --- |
