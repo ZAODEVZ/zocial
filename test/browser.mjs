@@ -27,13 +27,13 @@ try {
   const check = async (name, f) => { try { await f(); console.log('PASS', name); } catch (e) { failed++; console.log('FAIL', name, '-', e.message); } };
   for (const d of ['Page', 'Runtime', 'Log']) await cdp(d + '.enable');
   await size(1100, 1000); await cdp('Page.navigate', { url: SITE });
-  await until(() => js(`document.querySelectorAll('.post').length === 3`), 'feed');
+  await until(() => js(`document.querySelectorAll('.post').length === 6`), 'feed');
   await shot('1-feed.png');
 
   await check('newest first, line break kept, reply shows what it answers', async () => {
     const w = await js(`[...document.querySelectorAll('.words')].map(x=>x.textContent)`);
     assert.match(w[0], /answer someone/); assert.equal(w[1], 'Two lines work too.\nSo do emoji 🎵');
-    assert.match(await js(`document.querySelector('.post footer').textContent`), /answering No\. 1/);
+    assert.match(await js(`document.querySelector('.post .tags').textContent`), /answering No\. 1/);
   });
   await check('cannot post until the permanent box is ticked', async () => {
     await type('hello'); assert.equal(await js(`document.getElementById('send').disabled`), true);
@@ -43,14 +43,14 @@ try {
   const nasty = '<img src=x onerror="document.title=\'hacked\'"> My first words on chain 🎵';
   await check('posts with the wallet, and code in a post stays plain text', async () => {
     await type(nasty); await js(`document.getElementById('send').click()`);
-    await until(async () => /Done\. That is practice post No\. 4/.test(await status()), 'post: ' + await status());
+    await until(async () => /Done\. That is practice post No\. 7/.test(await status()), 'post: ' + await status());
     await until(() => js(`document.querySelector('.big .words')?.textContent === ${JSON.stringify(nasty)}`), 'own post page');
-    assert.equal(await js(`document.querySelectorAll('#feed img').length`), 0); assert.doesNotMatch(await js('document.title'), /hacked/);
+    assert.equal(await js(`document.querySelectorAll('#feed img').length`), 0); assert.ok(await js(`!document.querySelector('.words *')`)); assert.doesNotMatch(await js('document.title'), /hacked/);
     assert.equal(await js(`document.getElementById('text').value`), '');
   });
   await check('replies land under the post and are counted', async () => {
-    await js(`document.querySelector('.big footer button').click()`); await type('Answering myself'); await js(`document.getElementById('send').click()`);
-    await until(() => js(`document.querySelectorAll('.post').length === 2 && /Reply \\(1\\)/.test(document.querySelector('.big footer').textContent)`), 'reply');
+    await js(`document.querySelector('.big .reply').click()`); await type('Answering myself'); await js(`document.getElementById('send').click()`);
+    await until(() => js(`document.querySelectorAll('.post').length === 2 && /Reply \\(1\\)/.test(document.querySelector('.big .reply').textContent)`), 'reply');
     assert.equal(await js(`document.getElementById('replying').hidden`), true);
   });
   await shot('2-post.png');
@@ -65,15 +65,27 @@ try {
   await check('older posts load with none missed or repeated', async () => {
     const { encodeFunctionData } = await import('viem'); const { art } = await import('../scripts/chain.mjs');
     const { address } = await (await fetch(SITE + 'config.json')).json();
-    for (let i = 6; i <= 47; i++) await fetch(SITE + 'rpc', { method: 'POST', body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_sendTransaction', params: [{ from: '0x' + 'a1'.repeat(20), to: address, data: encodeFunctionData({ abi: art.abi, functionName: 'post', args: [`post ${i}`, 0n] }) }] }) });
+    for (let i = 9; i <= 47; i++) await fetch(SITE + 'rpc', { method: 'POST', body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_sendTransaction', params: [{ from: '0x' + 'a1'.repeat(20), to: address, data: encodeFunctionData({ abi: art.abi, functionName: 'post', args: [`post ${i}`, 0n] }) }] }) });
     await js(`location.hash='#/'`); await until(() => js(`document.querySelectorAll('.post').length === 20`), 'first page');
     for (const n of [40, 47]) { await js(`document.getElementById('more').click()`); await until(() => js(`document.querySelectorAll('.post').length === ${n}`), 'page to ' + n); }
     assert.deepEqual(await js(`[...document.querySelectorAll('.no')].map(x=>+x.textContent.slice(4))`), Array.from({ length: 47 }, (_, i) => 47 - i));
     assert.equal(await js(`document.getElementById('more').hidden`), true);
   });
+  await check('every wallet has a face, always the same one, and the next number is right', async () => {
+    assert.ok(await js(`[...document.querySelectorAll('.post')].every(p=>p.querySelector('.face svg'))`));
+    assert.equal(await js(`new Set([...document.querySelectorAll('.post')].filter(p=>/\\(you\\)/.test(p.textContent)).map(p=>p.querySelector('.face').innerHTML+p.className.match(/c\\d/)[0])).size`), 1);
+    await until(() => js(`document.querySelector('#next b').textContent === 'No. 48'`), 'next number');
+  });
+  await check('the font and pictures load under the page security rule', async () => {
+    await js('document.fonts.ready'); assert.ok(await js(`document.fonts.check('800 40px Gabarito') && [...document.fonts].some(f=>f.status==='loaded')`));
+    assert.ok(await js(`[...document.images].every(i=>i.complete && i.naturalWidth>0)`));
+  });
+  await js(`scrollTo(0,0)`); await type('New song out on Friday.'); await shot('4-connected.png'); await type('');
   await size(375, 812, true); await cdp('Page.navigate', { url: SITE + '?phone' }); await until(() => js(`document.querySelectorAll('.post').length > 0`), 'phone feed');
   await check('fits a phone with no sideways scroll', async () => assert.ok(await js(`document.documentElement.scrollWidth <= innerWidth`)));
-  await shot('3-phone.png');
+  await sleep(300); await shot('3-phone.png');
+  await js(`document.getElementById('connect').click()`); await until(() => js(`!document.getElementById('me').hidden`), 'connected'); await js(`document.querySelectorAll('.reply')[1].click()`); await type('Loud and clear'); await sleep(300); await js(`scrollTo(0,0)`); await shot('5-phone-reply.png');
+  await check('still fits the phone while replying', async () => assert.ok(await js(`document.documentElement.scrollWidth <= innerWidth`)));
   await check('no errors on the page', async () => assert.deepEqual(problems.filter((p) => !/favicon/.test(p)), []));
   await cdp('Browser.close').catch(() => {});
 } catch (e) { failed++; console.log('STOPPED', e.message); }

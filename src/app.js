@@ -1,5 +1,6 @@
 import { createPublicClient, decodeEventLog, decodeFunctionResult, encodeFunctionData, fallback, getAddress, http, parseAbi } from 'viem';
 import { ago, bytes, chars, clean, MAX_BYTES, MAX_CHARS, problem, route, short } from './text.js';
+import { colourOf, faceOf, sizeOf } from './faces.js';
 
 const ABI = parseAbi([
   'struct Post { uint256 id; address author; uint256 time; uint256 replyTo; uint256 replies; string text; }',
@@ -28,6 +29,9 @@ function el(tag, props = {}, ...kids) {
   return n;
 }
 
+// The one place HTML is used: faceOf only joins fixed shapes from faces.js, never anything a person wrote.
+function face(address, tag = 'span', props = {}) { const n = el(tag, { class: 'face', ...props }); n.innerHTML = faceOf(address); return n; }
+
 let cfg, chain, client, hidden = { posts: new Set(), people: new Set() };
 let wallet = null; // { provider, address, name }
 let replyTo = null; // the post being answered
@@ -47,16 +51,23 @@ function say(text, link) {
 
 // ---------- reading ----------
 function card(p, { big = false } = {}) {
-  if (isHidden(p)) return el('article', { class: 'post' }, el('p', { class: 'gone', textContent: 'This post is hidden in this app. It is still on Base.' }));
-  const words = clean(p.text);
-  return el('article', { class: big ? 'post big' : 'post' },
-    el('p', { class: 'words', dir: 'auto', textContent: words || '(no readable words)' }),
-    el('footer', {},
-      el('a', { class: 'no', href: `#/p/${p.id}`, textContent: `No. ${p.id}` }),
-      el('a', { href: `#/u/${p.author}`, textContent: mine(p.author) ? `${short(p.author)} (you)` : short(p.author), title: p.author }),
-      el('time', { textContent: ago(p.time), title: new Date(Number(p.time) * 1000).toLocaleString() }),
-      p.replyTo > 0n ? el('a', { href: `#/p/${p.replyTo}`, textContent: `answering No. ${p.replyTo}` }) : '',
-      el('button', { type: 'button', class: 'link', textContent: p.replies > 0n ? `Reply (${p.replies})` : 'Reply', onclick: () => startReply(p) })));
+  if (isHidden(p)) return el('article', { class: 'post gone' }, el('p', { textContent: 'This post is hidden in this app. It is still on Base.' }));
+  const words = clean(p.text) || '(no readable words)', person = `#/u/${p.author}`;
+  return el('article', { class: `post c${colourOf(p.author)} ${sizeOf(words)}${big ? ' big' : ''}` },
+    el('div', { class: 'tags' },
+      el('a', { class: 'no', href: `#/p/${p.id}` }, el('span', { textContent: `No. ${p.id}` })),
+      p.replyTo > 0n ? el('a', { class: 'to', href: `#/p/${p.replyTo}`, textContent: `answering No. ${p.replyTo}` }) : ''),
+    el('p', { class: 'words', dir: 'auto', textContent: words }),
+    face(p.author, 'a', { href: person, tabIndex: -1, 'aria-hidden': 'true' }),
+    el('div', { class: 'who' },
+      el('a', { href: person, textContent: mine(p.author) ? `${short(p.author)} (you)` : short(p.author), title: p.author }),
+      el('time', { textContent: ago(p.time), title: new Date(Number(p.time) * 1000).toLocaleString() })),
+    el('button', { type: 'button', class: 'reply', textContent: p.replies > 0n ? `Reply (${p.replies})` : 'Reply', onclick: () => startReply(p) }));
+}
+// The number the next post would take right now. Someone else can take it first, so only a finished post is told its number.
+async function paintNext() {
+  try { $('next').querySelector('b').textContent = `No. ${(await read('count')) + 1n}`; $('next').hidden = false; }
+  catch { $('next').hidden = true; }
 }
 
 async function show() {
@@ -67,6 +78,7 @@ async function show() {
   $('title').textContent = r.page === 'post' ? `Post No. ${r.id}` : r.page === 'person' ? `Posts by ${short(r.address)}` : 'Latest';
   document.title = r.page === 'feed' ? 'Zsocial: words on Base' : `${$('title').textContent} | Zsocial`;
   if (!cfg.address) { feed.replaceChildren(el('p', { class: 'note', textContent: 'Zsocial is not on Base yet. The feed opens as soon as it is.' })); return; }
+  paintNext();
   feed.replaceChildren(el('p', { class: 'note', textContent: 'Reading from the chain…' }));
   let next = 0n;
   const load = async () => {
@@ -95,7 +107,7 @@ async function show() {
     };
   } catch (e) {
     console.error(e);
-    if (!stale()) feed.replaceChildren(el('p', { class: 'note', textContent: `Could not read from ${chain.name} right now.` }), el('button', { type: 'button', textContent: 'Try again', onclick: show }));
+    if (!stale()) feed.replaceChildren(el('p', { class: 'note', textContent: `Could not read from ${chain.name} right now.` }), el('button', { type: 'button', class: 'pill', textContent: 'Try again', onclick: show }));
   }
 }
 
@@ -114,10 +126,10 @@ function pickWallet() {
     const finish = (w) => { box.close(); done(w); };
     box.replaceChildren(
       el('h2', { textContent: list.length ? 'Choose your wallet' : 'Open Zsocial in your wallet' }),
-      ...(list.length ? list.map((w) => el('button', { type: 'button', textContent: w.name, onclick: () => finish(w) })) : [
+      ...(list.length ? list.map((w) => el('button', { type: 'button', class: 'pill', textContent: w.name, onclick: () => finish(w) })) : [
         el('p', { textContent: 'No wallet was found in this browser. On a phone, open this page inside your wallet app. On a computer, add a wallet to your browser first.' }),
-        el('a', { class: 'button', href: `https://metamask.app.link/dapp/${here.replace(/^https?:\/\//, '')}`, textContent: 'Open in MetaMask' }),
-        el('a', { class: 'button', href: `https://go.cb-w.com/dapp?cb_url=${encodeURIComponent(here)}`, textContent: 'Open in Base App' }),
+        el('a', { class: 'pill', href: `https://metamask.app.link/dapp/${here.replace(/^https?:\/\//, '')}`, textContent: 'Open in MetaMask' }),
+        el('a', { class: 'pill', href: `https://go.cb-w.com/dapp?cb_url=${encodeURIComponent(here)}`, textContent: 'Open in Base App' }),
       ]),
       el('button', { type: 'button', class: 'link', textContent: 'Close', onclick: () => finish(null) }));
     box.oncancel = () => done(null);
@@ -135,9 +147,12 @@ async function connect() {
   return wallet;
 }
 function paintWallet() {
-  $('connect').textContent = wallet ? short(wallet.address) : 'Connect wallet';
-  $('me').hidden = !wallet;
-  if (wallet) $('me').href = `#/u/${wallet.address}`;
+  const me = $('me'), colour = wallet ? ` c${colourOf(wallet.address)}` : '';
+  $('connect').hidden = !!wallet;
+  $('composer').className = 'composer' + colour;
+  me.className = 'me' + colour;
+  me.hidden = !wallet;
+  if (wallet) { me.href = `#/u/${wallet.address}`; me.title = wallet.address; me.replaceChildren(face(wallet.address), 'My posts'); }
 }
 async function rightChain() {
   const id = '0x' + cfg.chainId.toString(16), p = wallet.provider;
@@ -158,7 +173,10 @@ function startReply(p) {
   $('text').focus();
 }
 function endReply() { replyTo = null; $('replying').hidden = true; }
+// Browsers that cannot grow the box by themselves get it done here.
+function grow() { const t = $('text'); if (CSS.supports('field-sizing', 'content')) return; t.style.height = 'auto'; t.style.height = `${t.scrollHeight}px`; }
 function count() {
+  grow();
   const t = clean($('text').value), left = MAX_CHARS - chars(t);
   $('count').textContent = bytes(t) > MAX_BYTES && left >= 0 ? 'too long' : String(left);
   $('count').classList.toggle('over', left < 0 || bytes(t) > MAX_BYTES);

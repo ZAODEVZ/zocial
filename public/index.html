@@ -5,29 +5,34 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Zsocial: words on Base</title>
 <meta name="description" content="Short posts written on Base, signed from your own wallet. By The ZAO.">
-<meta name="theme-color" content="#0b1624">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://mainnet.base.org https://base-rpc.publicnode.com https://sepolia.base.org https://base-sepolia-rpc.publicnode.com; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#ffffff">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://mainnet.base.org https://base-rpc.publicnode.com https://sepolia.base.org https://base-sepolia-rpc.publicnode.com; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="mark.svg">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="states.css">
 </head>
 <body>
 <p id="mode" hidden></p>
-<header>
-  <a class="name" href="#/">Zsocial</a>
-  <nav><a id="me" href="#/" hidden>My posts</a><button id="connect" type="button">Connect wallet</button></nav>
+<header class="top">
+  <a class="name" href="#/"><img src="mark.svg" alt="">Zsocial</a>
+  <nav><a id="me" class="me" href="#/" hidden></a><button id="connect" class="pill" type="button">Connect wallet</button></nav>
 </header>
 <main>
-  <form id="composer">
+  <form id="composer" class="composer">
+    <p id="next" class="next" hidden>Next up <b></b></p>
     <div id="replying" hidden><span id="replyText"></span> <button id="stopReply" class="link" type="button">Cancel reply</button></div>
-    <label for="text">Say something that stays</label>
-    <textarea id="text" rows="3" placeholder="Your words" aria-describedby="keep count"></textarea>
-    <label class="check" id="keep"><input id="forever" type="checkbox"> <span>I know this is public and permanent. Nobody can edit or delete it, not even The ZAO.</span></label>
-    <div class="row"><button id="send" type="submit" disabled>Write it on Base</button><span id="count" title="Characters left">280</span></div>
+    <label class="sr" for="text">Your words</label>
+    <textarea id="text" class="box" rows="1" placeholder="Say something that stays" aria-describedby="keep count"></textarea>
+    <div class="finish">
+      <label class="keep" id="keep"><input id="forever" type="checkbox"> <span>I know this is public and permanent. Nobody can edit or delete it, not even The&nbsp;ZAO.</span></label>
+      <div class="go"><button id="send" class="pill" type="submit" disabled>Write it on Base</button><span id="count" title="Characters left">280</span></div>
+    </div>
     <p id="status" role="status"></p>
   </form>
   <section>
-    <div class="head"><h1 id="title">Latest</h1><a id="back" href="#/" hidden>Back to latest</a></div>
+    <div class="feed-head"><h1 id="title">Latest</h1><a id="back" href="#/" hidden>Back to latest</a></div>
     <div id="feed"></div>
-    <button id="more" type="button" hidden>Older posts</button>
+    <div class="more"><button id="more" class="pill" type="button" hidden>Older posts</button></div>
   </section>
 </main>
 <footer class="end">
