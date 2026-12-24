@@ -12,7 +12,7 @@ try {
   const tab = await until(async () => (await (await fetch(`http://127.0.0.1:${CDP}/json`)).json()).find((t) => t.type === 'page'), 'chrome');
   const ws = new WebSocket(tab.webSocketDebuggerUrl); await new Promise((r) => (ws.onopen = r));
   let id = 0; const waiting = new Map(), said = [], went = [];
-  ws.onmessage = ({ data }) => { const m = JSON.parse(data); if (m.id) { waiting.get(m.id)?.(m); waiting.delete(m.id); } else if (m.method === 'Log.entryAdded') said.push(m.params.entry.text); else if (m.method === 'Runtime.exceptionThrown') said.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text); else if (m.method === 'Page.frameRequestedNavigation') went.push(m.params.url); };
+  ws.onmessage = ({ data }) => { const m = JSON.parse(data); if (m.id) { waiting.get(m.id)?.(m); waiting.delete(m.id); } else if (m.method === 'Log.entryAdded') said.push(m.params.entry.text + (m.params.entry.url ? ' ' + m.params.entry.url : '')); else if (m.method === 'Runtime.exceptionThrown') said.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text); else if (m.method === 'Page.frameRequestedNavigation') went.push(m.params.url); };
   const cdp = (method, params = {}) => new Promise((r, j) => { waiting.set(++id, (m) => (m.error ? j(new Error(m.error.message)) : r(m.result))); ws.send(JSON.stringify({ id, method, params })); });
   const js = async (expression, userGesture = false) => { const r = await cdp('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description); return r.result.value; };
   const shot = async (name) => fs.writeFileSync(path.join(out, name), Buffer.from((await cdp('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
@@ -26,6 +26,7 @@ try {
     const { installabilityErrors: e } = await cdp('Page.getInstallabilityErrors'); assert.deepEqual(e.map((x) => x.errorId).filter((x) => x !== 'in-incognito'), []);
     assert.ok(await js(`!!document.querySelector('.getcard') && document.documentElement.scrollWidth <= innerWidth`)); await shot('app-1-home.png');
   });
+  await check('a wallet with a name shows it', async () => { await js(`location.hash='#/p/1'`); await until(() => js(`document.querySelector('.main-post .who b')?.textContent === 'zaal.eth'`), 'zaal.eth'); await until(() => js(`!!document.querySelector('.main-post .shot img')`), 'photo'); await shot('app-4-no1.png'); await js(`location.hash='#/'`); await until(() => js(`document.querySelector('.post .who b')?.textContent === 'zaal.eth'`), 'name in the feed'); });
   await check('phone: the wallet list loads', async () => {
     await press('Connect'); await until(() => js(`document.querySelectorAll('dialog .pick:not(:disabled)').length === 2`), 'both wallets ready'); await shot('app-2-wallets.png');
   });

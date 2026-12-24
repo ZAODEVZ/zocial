@@ -70,3 +70,14 @@ export function songOf(text) {
   }
   return null;
 }
+/** A name we are willing to show: plain letters only, so nobody can dress up as someone else, and not too long. */
+export const fitName = (n) => (typeof n === 'string' && n.length <= 26 && /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(n) && !/^0x/.test(n) ? n : '');
+/** Words for a picture, where a link cannot be pressed: a song shows its title, any other link shows its site. */
+export function forPicture(text) {
+  const t = clean(text), song = songOf(t);
+  return pieces(t).map((p) => {
+    if (!p.url) return p.text;
+    if (song?.text === p.text) return `\n🎶 ${song.title || song.site}\n`;
+    return p.host.replace(/^www\./, '');
+  }).join('').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+}

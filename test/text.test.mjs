@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ago, bytes, chars, clean, pieces, problem, route, songOf, MAX_BYTES } from '../src/text.js';
+import { ago, bytes, chars, clean, fitName, forPicture, pieces, problem, route, songOf, MAX_BYTES } from '../src/text.js';
 
 test('cleans hidden characters but keeps the words, emoji and line breaks', () => {
   assert.equal(clean('  hi\r\nthere \u202Eevil\u202C\u0000\u200B  '), 'hi\nthere evil');
@@ -35,3 +35,13 @@ test('song cards only for music sites, with a title only when the link has one',
   for (const no of ['https://audius.co', 'https://audius.co.evil.com/a/b', 'https://example.com/audius.co/x', 'no link']) assert.equal(songOf(no), null, no);
 });
 test('a photo can go without words', () => { assert.equal(problem('', true), ''); assert.match(problem('a'.repeat(281), true), /too long/); });
+
+test('picture words: a song shows its title, other links show the site', () => {
+  assert.equal(forPicture('Zm from Zocial https://audius.co/IManAfrikah/iman-afrikah-zao-freestyle'), 'Zm from Zocial\n🎶 Iman afrikah zao freestyle');
+  assert.equal(forPicture('look https://www.example.com/a/b?c=1 now'), 'look example.com now');
+  assert.equal(forPicture('https://youtu.be/abc123 this'), '🎶 YouTube\nthis'); assert.equal(forPicture('two\nlines'), 'two\nlines');
+});
+test('names: only plain ones are shown', () => {
+  assert.equal(fitName('zaal.eth'), 'zaal.eth');
+  for (const no of [null, 'zааl.eth', 'zaal', 'Zaal.eth', '0x7234.eth', 'a'.repeat(30) + '.eth', 'za al.eth', 'zaal.eth\u202e']) assert.equal(fitName(no), '', String(no));
+});

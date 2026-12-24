@@ -1,8 +1,10 @@
-import { ago, bytes, chars, clean, MAX_BYTES, MAX_CHARS, pieces, problem, route, short, songOf } from './text.js';
+import { ago, bytes, chars, clean, forPicture, MAX_BYTES, MAX_CHARS, pieces, problem, route, short, songOf } from './text.js';
 import { $, btn, copy, el, hush, icon, option, round, seal, sealSvg, sheet, toast } from './ui.js';
 import * as base from './base.js';
+import { getAddress } from 'viem';
 import { known, NONE, read, why } from './base.js';
 import * as photo from './photo.js';
+import { named, start as startNames } from './names.js';
 import { all, has, note, toggle } from './device.js';
 
 const SMILES = ['🔥', '🎶', '👏', '😂', '💛', '🎧'], PAGE = 20n, SCAN = 300;
@@ -57,7 +59,7 @@ function acts(p) {
     el('button', { type: 'button', 'aria-label': 'React', onclick: (e) => openPicker(p, e.currentTarget) }, icon('face')), keep,
     el('button', { type: 'button', 'aria-label': 'Share', onclick: () => share(p.id) }, icon('send')));
 }
-const who = (a) => (same(a, me()) ? 'You' : short(a));
+const who = (a) => (same(a, me()) ? 'You' : named(a));
 function card(p, { quote = true } = {}) {
   const key = { 'data-post': String(p.id) }, person = `#/u/${p.author}`;
   if (hidden.posts.has(String(p.id)) || hidden.people.has(p.author.toLowerCase())) return el('div', { class: 'hid', ...key }, el('span', { textContent: `This post is hidden in this app. It is still on ${base.chain.name}.` }));
@@ -133,7 +135,7 @@ async function connect() {
   try { return await base.use(w); } catch (e) { toast('Not connected', e?.code === 4001 ? 'You can try again any time.' : why(e)); return null; }
 }
 const account = () => (me() ? sheet('Your wallet', (close) => [
-  el('div', { class: 'self' }, seal(me()), el('div', {}, el('h2', { textContent: short(me()) }), el('p', { textContent: `Connected on ${base.chain.name}` }))),
+  el('div', { class: 'self' }, seal(me()), el('div', {}, el('h2', { textContent: named(me()) }), el('p', { textContent: `Connected on ${base.chain.name}` }))),
   option('home', 'Your posts', 'Your page, as others see it', () => { close(); go(`#/u/${me()}`); }),
   option('link', 'Copy address', 'The full address of this wallet', () => { copy(me(), 'Address copied'); close(); }),
   option('out', 'Disconnect', `Your posts stay on ${base.chain.name}`, () => { close(); base.leave(); }),
@@ -186,7 +188,7 @@ function frame(r) {
   const get = canGet() && el('button', { type: 'button', class: 'getit', onclick: getApp }, icon('get'), 'Get the app');
   $('.side').replaceChildren(logo(), item('home', 'Home', '#/'), item('find', 'Find', '#/find'), item('bell', 'Answers to you', '#/answers'), item('keep', 'Saved', '#/saved'),
     me() ? el('a', { class: 'btn gold', href: '#/write', textContent: 'Write' }) : btn('Connect wallet', connect, 'gold'), get || '',
-    me() ? el('button', { type: 'button', class: 'meb', onclick: account }, seal(me()), el('span', {}, short(me()), el('small', { textContent: 'Your wallet' }))) : '');
+    me() ? el('button', { type: 'button', class: 'meb', onclick: account }, seal(me()), el('span', {}, named(me()), el('small', { textContent: 'Your wallet' }))) : '');
   const tab = (k, label, href, c = '') => el('a', { href, 'aria-label': label, class: `${c}${k === on ? ' on' : ''}`, 'aria-current': k === on ? 'page' : null }, icon(k));
   $('.dock').replaceChildren(tab('home', 'Home', '#/'), tab('find', 'Find', '#/find'), tab('plus', 'Write', '#/write', 'new'), tab('keep', 'Saved', '#/saved'),
     me() ? el('a', { href: `#/u/${me()}`, 'aria-label': 'You', class: on === 'me' ? 'on' : '' }, seal(me())) : el('button', { type: 'button', 'aria-label': 'Connect wallet', onclick: connect }, icon('face')));
@@ -296,7 +298,7 @@ const pages = {
     const follow = () => { const on = has('following', a); return btn(on ? 'Following' : 'Follow', (e) => { const now = toggle('following', a); e.currentTarget.replaceWith(follow()); toast(now ? 'Following' : 'Not following any more', 'Kept on this device only.'); }, on ? '' : 'white'); };
     const bar = el('nav', { class: 'tabs', 'aria-label': 'Their posts' });
     main.replaceChildren(el('div', { class: 'cover' }, sealSvg(a, true), round('back', 'Back', back, 'l'), round('more', 'More', () => sheet('This wallet', (close) => [option('link', 'Copy link', 'To this page', () => { close(); copy(location.href, 'Link copied'); }), option('link', 'Copy address', a, () => { close(); copy(a, 'Address copied'); }), !own && option('hide', has('muted', a) ? 'Show this person again' : 'Hide this person', 'Only for you, on this device', () => { close(); toggle('muted', a); show(); })]), 'r')),
-      el('section', { class: 'id' }, el('div', { class: 'row' }, seal(a), own ? btn('Wallet', account, 'white') : follow()), el('h1', { textContent: short(a), title: a }), facts, year), bar, box);
+      el('section', { class: 'id' }, el('div', { class: 'row' }, seal(a), own ? btn('Wallet', account, 'white') : follow()), el('h1', { textContent: named(a), title: a }), facts, year), bar, box);
     box.replaceChildren(...bones(2));
     try {
       const total = Number(await read('countBy', [a])), jobs = [];
@@ -332,7 +334,7 @@ const pages = {
       const counts = s.total > SCAN ? await Promise.all(people.map((a) => read('countBy', [a]))) : people.map((a) => BigInt(by.get(a)));
       if (stale()) return;
       const fresh = people.filter((a, i) => counts[i] === BigInt(by.get(a))), t = top(s.posts, 10);
-      rest.replaceChildren(...(fresh.length ? [el('h2', { class: 'h', textContent: 'New here' }), el('div', { class: 'faces' }, fresh.map((a) => el('a', { href: `#/u/${a}` }, seal(a), short(a))))] : []), ...(t.length ? [el('h2', { class: 'h', textContent: 'Most answered' }), some(s) || '', ...t.map(rank)] : []));
+      rest.replaceChildren(...(fresh.length ? [el('h2', { class: 'h', textContent: 'New here' }), el('div', { class: 'faces' }, fresh.map((a) => el('a', { href: `#/u/${a}` }, seal(a), named(a))))] : []), ...(t.length ? [el('h2', { class: 'h', textContent: 'Most answered' }), some(s) || '', ...t.map(rank)] : []));
       if (!rest.childElementCount) rest.append(none('Nobody here yet.', 'The first posts will show here.'));
     } catch (e) { if (!stale()) rest.replaceChildren(broken(e, show)); }
   },
@@ -349,7 +351,7 @@ const pages = {
     try {
       const l = await answers(); if (stale()) return;
       const last = Number(note('heard.' + me().toLowerCase()) || 0);
-      box.replaceChildren(...l.map((p) => el('a', { class: `ans${Number(p.id) > last ? ' new' : ''}`, href: `#/p/${p.id}` }, seal(p.author), el('div', {}, el('small', { textContent: `${short(p.author)} answered your No. ${p.replyTo}, ${ago(p.time)}` }), el('p', { class: 'words', dir: 'auto', textContent: clean(p.text) || 'A photo' }), Number(p.id) > last && el('span', { class: 'sr', textContent: 'New' })))));
+      box.replaceChildren(...l.map((p) => el('a', { class: `ans${Number(p.id) > last ? ' new' : ''}`, href: `#/p/${p.id}` }, seal(p.author), el('div', {}, el('small', { textContent: `${named(p.author)} answered your No. ${p.replyTo}, ${ago(p.time)}` }), el('p', { class: 'words', dir: 'auto', textContent: clean(p.text) || 'A photo' }), Number(p.id) > last && el('span', { class: 'sr', textContent: 'New' })))));
       if (!l.length) box.append(none('No answers yet.', 'When someone answers one of your posts, it shows here.', btn('Write something', () => go('#/write'), 'gold')));
       else note('heard.' + me().toLowerCase(), String(l[0].id));
       if (fresh) { fresh = false; frame(r); }
@@ -452,7 +454,7 @@ async function donePage(r, stale) {
   if (stale()) return; if (!same(p.author, me())) return go(`#/p/${r.id}`);
   const pic = photoOf(p) && (await photo.load(photoOf(p)).catch(() => null)); if (stale()) return;
   main.className = 'done';
-  main.replaceChildren(el('section', { class: `plate${pic ? ' pic' : ''}` }, pic ? el('img', { src: pic.url, width: pic.width, height: pic.height, alt: 'Your photo' }) : sealSvg(p.author, true, true), el('div', { class: 'hd' }, el('img', { src: 'zao-logo.png', alt: 'The ZAO', width: 46, height: 46 })), el('h1', { class: 'n', textContent: `No. ${p.id}` }), el('p', { class: 't', dir: 'auto', textContent: clean(p.text) }), el('div', { class: 'ft' }, seal(p.author), el('span', { class: 'grow', textContent: short(p.author) }), el('span', { textContent: `${where()}, ${day(p.time)}` }))),
+  main.replaceChildren(el('section', { class: `plate${pic ? ' pic' : ''}` }, pic ? el('img', { src: pic.url, width: pic.width, height: pic.height, alt: 'Your photo' }) : sealSvg(p.author, true, true), el('div', { class: 'hd' }, el('img', { src: 'zao-logo.png', alt: 'The ZAO', width: 46, height: 46 })), el('h1', { class: 'n', textContent: `No. ${p.id}` }), el('p', { class: 't', dir: 'auto', textContent: forPicture(p.text) }), el('div', { class: 'ft' }, seal(p.author), el('span', { class: 'grow', textContent: named(p.author) }), el('span', { textContent: `${where()}, ${day(p.time)}` }))),
     el('div', { class: 'two' }, el('button', { type: 'button', class: 'btn gold', onclick: () => picture(p, pic).catch((e) => { console.error(e); toast('The picture did not work', 'Take a screenshot instead.'); }) }, icon('send'), 'Share picture'), btn('See your post', () => go(`#/p/${p.id}`))));
 }
 const image = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
@@ -466,12 +468,12 @@ async function picture(p, pic) {
   const g = x.createLinearGradient(0, 330, 0, 850); g.addColorStop(0, '#14110a00'); g.addColorStop(1, '#14110a'); x.fillStyle = g; x.fillRect(0, 330, W, H);
   x.save(); x.beginPath(); x.roundRect(M, M, 120, 120, 28); x.clip(); x.drawImage(await image('zao-logo.png'), M, M, 120, 120); x.restore();
   // Words: as big as fits.
-  let size = 76, lines; const text = clean(p.text);
+  let size = 76, lines; const text = forPicture(p.text);
   for (; size >= 34; size -= 4) { x.font = `500 ${size}px ${show}`; lines = wrap(x, text, W - 2 * M); if (lines.length * size * 1.16 <= 430) break; }
   let y = H - 190 - lines.length * size * 1.16;
   x.fillStyle = '#fec107'; x.font = `600 170px ${show}`; x.fillText(`No. ${p.id}`, M - 6, y - 30, W - 2 * M);
   x.fillStyle = '#f5f5f5'; x.font = `500 ${size}px ${show}`; for (const l of lines) { y += size * 1.16; x.fillText(l, M, y); }
-  x.fillStyle = '#57471a'; x.fillRect(M, H - 140, W - 2 * M, 2); x.fillStyle = '#d8cda9'; x.font = '400 30px Inter'; x.fillText(short(p.author), M, H - 82); x.textAlign = 'right'; x.fillText(`${where()}, ${day(p.time)}`, W - M, H - 82);
+  x.fillStyle = '#57471a'; x.fillRect(M, H - 140, W - 2 * M, 2); x.fillStyle = '#d8cda9'; x.font = '400 30px Inter'; x.fillText(named(p.author), M, H - 82); x.textAlign = 'right'; x.fillText(`${where()}, ${day(p.time)}`, W - M, H - 82);
   const blob = await new Promise((ok) => c.toBlob(ok, 'image/png')), f = new File([blob], `zocial-${p.id}.png`, { type: 'image/png' });
   if (navigator.canShare?.({ files: [f] }) && !wide.matches) { try { await navigator.share({ files: [f] }); } catch { /* closed */ } return; }
   const u = URL.createObjectURL(blob); el('a', { href: u, download: f.name }).click(); setTimeout(() => URL.revokeObjectURL(u), 10_000); toast('Picture saved', 'Look in your downloads.');
@@ -487,7 +489,7 @@ async function show() {
   const at = ++view, r = route(location.hash), stale = () => at !== view;
   for (const f of tidy.splice(0)) f(); quickFor = null; $('.picker')?.remove();
   if (r.page !== 'find') looking = '';
-  document.title = { post: `No. ${r.id} | Zocial`, person: `${short(r.address ?? '')} | Zocial`, find: 'Find | Zocial', saved: 'Saved | Zocial', answers: 'Answers to you | Zocial', write: 'Write | Zocial', done: `No. ${r.id} | Zocial` }[r.page] ?? 'Zocial: words on Base';
+  document.title = { post: `No. ${r.id} | Zocial`, person: `${named(r.address ?? '')} | Zocial`, find: 'Find | Zocial', saved: 'Saved | Zocial', answers: 'Answers to you | Zocial', write: 'Write | Zocial', done: `No. ${r.id} | Zocial` }[r.page] ?? 'Zocial: words on Base';
   frame(r);
   if (!base.cfg.address) { main.replaceChildren(tabs('latest'), none('Zocial is not on Base yet.', 'The feed opens as soon as it is.')); return; }
   await pages[r.page](r, stale);
@@ -500,6 +502,11 @@ async function start() {
   if (base.chain.practice || base.chain.test) { $('#mode').hidden = false; $('#mode').textContent = base.chain.practice ? 'Practice mode. Nothing here goes on Base. It is wiped when practice closes.' : 'Test version, on Base Sepolia. Posts here use free test ETH.'; }
   base.onWallet(() => { mineOn.clear(); fresh = false; const r = route(location.hash); if (r.page !== 'write') show(); listen(); });
   base.onTap((name) => sheet(`Sign with ${name}`, (close) => [el('h2', { textContent: `Sign with ${name}` }), el('p', { textContent: 'Check that it says 0 ETH plus a small network fee, then confirm.' }), btn(`Open ${name}`, () => close(true), 'gold')]));
+  startNames(base.chain.practice, (a, name) => { // put the name where the short address is, but never inside someone's words
+    const from = short(a.length === 42 ? getAddress(a) : a), w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n; (n = w.nextNode());) if (n.data.includes(from) && !n.parentElement.closest('.words, .quote, .t, textarea, .rank p')) n.data = n.data.replaceAll(from, name);
+    if (route(location.hash).page === 'person') document.title = document.title.replace(from, name);
+  });
   base.askWallets(); base.again();
   if (base.chain.practice) base.add('practice', 'Practice wallet', { request: ({ method, params }) => base.client.request({ method, params }) });
   if (base.cfg.address) $('#contract').replaceChildren(base.chain.scan ? el('a', { href: `${base.chain.scan}/address/${base.cfg.address}`, target: '_blank', rel: 'noopener', textContent: 'See the contract' }) : '');

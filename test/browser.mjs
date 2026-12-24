@@ -54,7 +54,7 @@ try {
     await until(async () => /It counts/.test(await text('.toast')), 'done'); await click(first + ' .said .on'); await until(async () => /🔥 3 🎶 1/.test(await n()), 'taken back'); assert.ok(!(await has(first + ' .said .on')));
     assert.match(await text('.inline em'), /No\. 13/);
   });
-  const nasty = '<img src=x onerror="document.title=\'hacked\'"> 🎵';
+  const nasty = '<img src=x onerror="document.title=\'hacked\'"> 🎵 https://audius.co/practice/back-room-take-nine';
   await check('write page: counts, stops at 280, a short tap asks first', async () => {
     await open('#/write'); await until(() => has('#text'), 'write'); assert.equal(await js(`document.querySelector('.hold').disabled`), true);
     await type('a'.repeat(281)); assert.equal(await text('.left'), '-1'); assert.equal(await js(`document.querySelector('.hold').disabled`), true);
@@ -62,11 +62,11 @@ try {
     await mouse('.hold', 60); await until(() => has('dialog[open]'), 'question'); assert.match(await text('dialog'), /nobody can edit or delete/i); await press('Close', 'dialog button'); assert.ok(await has('#text'));
   });
   await check('cancelling in the wallet keeps the words', async () => {
-    await js(`(()=>{const f=window.fetch;window.__f=f;window.fetch=async(u,o)=>String(o?.body).includes('eth_sendTransaction')?new Response(JSON.stringify({jsonrpc:'2.0',id:JSON.parse(o.body).id,error:{code:4001,message:'User rejected'}}),{headers:{'content-type':'application/json'}}):f(u,o)})()`);
+    await js(`(()=>{const f=window.fetch;window.__f=f;window.fetch=async(u,o)=>String(o?.body).includes('eth_sendTransaction')?new Response(JSON.stringify([JSON.parse(o.body)].flat().map((q)=>({jsonrpc:'2.0',id:q.id,error:{code:4001,message:'User rejected'}}))),{headers:{'content-type':'application/json'}}):f(u,o)})()`);
     await mouse('.hold', 1100); await until(async () => /Cancelled/.test(await text('.toast')), 'cancelled'); assert.equal(await js(`document.getElementById('text').value`), nasty); await js(`window.fetch=window.__f`);
   });
   await check('hold to write: gold card with the number, and code in a post stays plain text', async () => {
-    await mouse('.hold', 1100); await until(() => has('.plate'), 'done card'); assert.equal(await text('.plate .n'), 'No. 13'); assert.equal(await js(`document.querySelector('.plate .t').textContent`), nasty); assert.match(await text('.plate'), /Practice post/);
+    await mouse('.hold', 1100); await until(() => has('.plate'), 'done card'); assert.equal(await text('.plate .n'), 'No. 13'); assert.equal(await js(`document.querySelector('.plate .t').textContent`), nasty.replace(/https.*/, '').trim() + '\n🎶 Back room take nine'); assert.match(await text('.plate'), /Practice post/);
     assert.doesNotMatch(await js('document.title'), /hacked/); assert.equal(await js(`localStorage.getItem('zocial.draft')`), null);
   });
   await check('share picture draws the card, 1080 by 1350', async () => {
@@ -103,7 +103,7 @@ try {
   });
   await check('save, music, find by words, number and wallet, and hide a person', async () => {
     await open('#/'); await until(async () => (await posts()) > 5, 'feed'); await click('main .post [aria-label=Save]'); assert.ok(await has('main .post .acts .on')); await open('#/saved'); await until(async () => (await posts()) === 1, 'saved');
-    await open('#/music'); await until(async () => (await posts()) === 1, 'music');
+    await open('#/music'); await until(async () => (await posts()) === 2, 'music');
     await open('#/find'); await until(async () => /New here/.test(await text()) && /Most answered/.test(await text()), 'find'); await sleep(200); await shot('8-find.png');
     const look = (q) => js(`(()=>{const f=document.querySelector('main form.find');f.querySelector('input').value=${JSON.stringify(q)};f.requestSubmit()})()`);
     await look('fader'); await until(async () => (await posts()) === 1 && /third fader/.test(await text()), 'words'); await look('zzzz'); await until(async () => /Nothing with those words/.test(await text()), 'nothing'); await look('No. 9'); await until(async () => /No\. 9/.test(await text('.bar h1')), 'number'); await until(() => has('.main-post'), 'post');

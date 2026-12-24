@@ -18,7 +18,7 @@ export const ABI = parseAbi([
 ]);
 export const NONE = '0x' + '0'.repeat(64);
 const CHAINS = {
-  8453: { name: 'Base', scan: 'https://basescan.org', rpc: ['https://mainnet.base.org', 'https://base-rpc.publicnode.com'] },
+  8453: { name: 'Base', scan: 'https://basescan.org', rpc: ['https://base-rpc.publicnode.com', 'https://mainnet.base.org'] },
   84532: { name: 'Base Sepolia', scan: 'https://sepolia.basescan.org', rpc: ['https://sepolia.base.org', 'https://base-sepolia-rpc.publicnode.com'], test: true },
   31337: { name: 'Practice', scan: '', rpc: [location.origin + '/rpc'], practice: true },
 };
@@ -26,7 +26,7 @@ export let cfg, chain, client;
 export function open(config) {
   cfg = config; chain = CHAINS[cfg.chainId];
   if (!chain || (cfg.address && !/^0x[0-9a-fA-F]{40}$/.test(cfg.address))) throw new Error('bad config');
-  client = createPublicClient({ transport: fallback(chain.rpc.map((u) => http(u, { timeout: 12_000 }))) });
+  client = createPublicClient({ transport: fallback(chain.rpc.map((u) => http(u, { timeout: 12_000, batch: { wait: 10 } }))) });
 }
 /** Posts read so far, by number, so a quote or a done card does not have to be read again. */
 export const known = new Map();

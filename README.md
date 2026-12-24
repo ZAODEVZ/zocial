@@ -2,7 +2,7 @@
 
 Our own social app where every post is words written on Base, signed from your own wallet. Asked for by Zaal, 24 Dec 2026.
 
-**State: live at https://zaodevz.github.io/zocial/ (24 Dec 2026).** Contract on Base: `0x81db723b6769aaf2380c45062580fc73ad050d99`. The first real post with a wallet has not been made yet.
+**State: live at https://zaodevz.github.io/zocial/ (24 Dec 2026).** Contract on Base: `0x81db723b6769aaf2380c45062580fc73ad050d99`.
 
 | Part | What it is |
 | --- | --- |
@@ -42,4 +42,4 @@ To take a photo down, in the database: delete the file from the `photos` bucket,
 - Search, Music, Most answered and New here look at the newest 300 posts.
 - Following and Saved stay on one device.
 - A photo needs our storage to show. The words do not.
-- Base Account and MetaMask on a phone open correctly in tests, but no real person has signed with them on a real phone or Safari yet. The contract has had no outside review.
+- The first real post (No. 1, with a photo) worked on 24 Dec 2026. Not every wallet and phone has been tried, and the contract has had no outside review.
