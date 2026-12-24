@@ -1,0 +1,6 @@
+{
+  "id": "./", "name": "Zocial", "short_name": "Zocial", "description": "Short posts written on Base, signed by you. By The ZAO.",
+  "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#0a0a0a", "theme_color": "#0a0a0a", "categories": ["social", "music"],
+  "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }, { "src": "zao-logo.png", "sizes": "512x512", "type": "image/png" }],
+  "shortcuts": [{ "name": "Write", "url": "./#/write" }, { "name": "Answers to you", "url": "./#/answers" }]
+}

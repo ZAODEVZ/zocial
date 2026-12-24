@@ -12,7 +12,7 @@ const PATHS = {
   bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4', talk: 'M4 5h16v11H11l-5 4v-4H4z', face: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M8.500 14.500q3.500 3.500 7 0M9 9.500v.1M15 9.500v.1',
   send: 'M12 15V4M7.500 8L12 3.500 16.500 8M5 13v7h14v-7', back: 'M15 5l-7 7 7 7', play: 'M8 5l11 7-11 7z', more: 'M5 12h.1M12 12h.1M19 12h.1', shut: 'M6 6l12 12M18 6L6 18',
   song: 'M9 18V6l11-2v12M9 18a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0M20 16a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0', dice: 'M5 5h14v14H5zM9 9v.1M15 15v.1M15 9v.1M9 15v.1',
-  photo: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.500 9v.1', off: 'M4 5h16v14H4zM4 4l16 16', link: 'M10 14l4-4M8 11l-3 3a3.500 3.500 0 0 0 5 5l3-3M16 13l3-3a3.500 3.500 0 0 0-5-5l-3 3',
+  get: 'M12 4v11M7.500 10.500L12 15l4.500-4.500M5 13v7h14v-7', photo: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.500 9v.1', off: 'M4 5h16v14H4zM4 4l16 16', link: 'M10 14l4-4M8 11l-3 3a3.500 3.500 0 0 0 5 5l3-3M16 13l3-3a3.500 3.500 0 0 0-5-5l-3 3',
   check: 'M4 12.500l5 5L20 6.500', hide: 'M3 12s3.500-6 9-6 9 6 9 6-3.500 6-9 6-9-6-9-6M4 4l16 16', flag: 'M6 21V4h12l-3 4 3 4H6', out: 'M14 4H5v16h9M10 12h11M17.500 8.500L21 12l-3.500 3.500',
 };
 // The only two places HTML is used: fixed icon shapes, and seals, which are fixed shapes worked out from an address.

@@ -5,11 +5,13 @@
   "type": "module",
   "scripts": {
     "contract": "node scripts/build-contract.mjs",
-    "build": "esbuild src/app.js --bundle --minify --format=esm --target=es2022 --outfile=public/app.js",
+    "build": "esbuild src/app.js src/wallet-base.js src/wallet-metamask.js --bundle --minify --format=esm --target=es2022 --outdir=public",
     "test": "node --test test/*.test.mjs",
     "practice": "node scripts/practice.mjs"
   },
   "dependencies": {
+    "@base-org/account": "2.6.0",
+    "@metamask/connect-evm": "2.1.1",
     "viem": "2.47.2"
   },
   "devDependencies": {

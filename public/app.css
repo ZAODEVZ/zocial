@@ -25,3 +25,8 @@ body:not(.app) .toast { top: 76px; bottom: auto; } .has-answer .toast { bottom: 
 .plate .t { white-space: pre-wrap; overflow-wrap: anywhere; } .plate .ft span:not(.seal) { white-space: nowrap; } @media (max-width: 400px) { .plate .ft { font-size: 13px; } }
 /* Three columns need 1200 px. On a smaller computer window, keep the menu and the feed. */
 @media (min-width: 1000px) and (max-width: 1239px) { body.app { grid-template-columns: 250px minmax(0, 620px); padding-left: 20px; } .aside { display: none !important; } }
+.pick small { display: block; margin-top: 2px; color: var(--soft); font: 400 14px Inter, sans-serif; } .pick:disabled { opacity: .55; } .pick .w { flex: none; }
+.getit { display: flex; align-items: center; gap: 16px; min-height: 48px; margin-top: 8px; padding: 0 12px; border-radius: 26px; color: var(--soft); font-size: 16px; } .getit:hover { background: var(--up); }
+.getcard { display: flex; align-items: center; gap: 12px; padding: 12px 8px 12px 16px; border-bottom: 1px solid var(--line); font-size: 14px; color: var(--soft); } .getcard img { border-radius: 10px; } .getcard > span { flex: 1; } .getcard b { display: block; color: var(--ink); font-size: 15px; } .getcard .btn { min-height: 44px; }
+.steps { margin: 14px 0 6px; padding-left: 24px; font-size: 17px; line-height: 1.5; } .steps li + li { margin-top: 8px; }
+.pick { padding: 10px 16px; }

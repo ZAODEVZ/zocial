@@ -55,18 +55,31 @@ export const onWallet = (f) => { changed = f; };
 const wallets = new Map(), KEY = 'zocial.wallet';
 addEventListener('eip6963:announceProvider', (e) => { const d = e.detail; if (d?.info?.uuid && d.provider) add(d.info.rdns || d.info.uuid, String(d.info.name).slice(0, 40), d.provider); });
 export function add(key, name, provider) { wallets.set(key, { key, name, provider }); if (!wallet && localStorage.getItem(KEY) === key) use(wallets.get(key), 'eth_accounts').catch(() => {}); }
+// Two wallets that need nothing in the browser. Their code is big, so it is only loaded when it is needed.
+// tap: they open a window or an app, which a browser only allows right after a tap.
+const KITS = { 'base-account': { name: 'Base Account', file: 'wallet-base.js' }, 'metamask-app': { name: 'MetaMask', file: 'wallet-metamask.js' } };
+export async function kit(key) {
+  if (wallets.has(key)) return wallets.get(key);
+  const { name, file } = KITS[key], at = (f) => new URL(f, document.baseURI).href;
+  const provider = await (await import(at(file))).make({ chainId: cfg.chainId, rpc: chain.rpc[0], logo: at('zao-logo.png') });
+  add(key, name, provider); wallets.get(key).tap = true; return wallets.get(key);
+}
+/** Brings back the wallet of last time, when it is one of those two. */
+export const again = () => { const k = localStorage.getItem(KEY); if (KITS[k] && !chain.practice) kit(k).catch(() => {}); };
+let askTap = async () => true;
+export const onTap = (f) => { askTap = f; };
 export const askWallets = () => dispatchEvent(new Event('eip6963:requestProvider'));
-export function choices() { const l = [...wallets.values()]; if (!l.length && window.ethereum) l.push({ key: 'browser', name: 'Browser wallet', provider: window.ethereum }); return l; }
+export function choices() { const l = [...wallets.values()].filter((w) => !KITS[w.key]); if (!l.length && window.ethereum) l.push({ key: 'browser', name: 'Browser wallet', provider: window.ethereum }); return l; }
 export async function use(w, method = 'eth_requestAccounts') {
   const [a] = await w.provider.request({ method });
   if (!a) return null;
-  wallet = { ...w, address: getAddress(a) };
+  wallet = { ...w, address: getAddress(a), tap: Boolean(KITS[w.key]) };
   localStorage.setItem(KEY, w.key);
   if (!w.heard) { w.heard = true; w.provider.on?.('accountsChanged', ([b]) => { if (wallet?.key !== w.key) return; wallet = b ? { ...w, address: getAddress(b) } : null; changed(); }); }
   changed();
   return wallet;
 }
-export function leave() { wallet = null; localStorage.removeItem(KEY); changed(); }
+export function leave() { if (wallet?.tap) Promise.resolve(wallet.provider.disconnect?.()).catch(() => {}); wallet = null; localStorage.removeItem(KEY); changed(); }
 async function rightChain() {
   const id = '0x' + cfg.chainId.toString(16), p = wallet.provider, now = async () => Number(await p.request({ method: 'eth_chainId' }));
   if ((await now()) === cfg.chainId) return;
@@ -81,12 +94,14 @@ async function rightChain() {
 export async function write(functionName, args, eventName, sent = () => {}) {
   await rightChain();
   if (!chain.practice && (await client.getBalance({ address: wallet.address })) === 0n) throw new Error(`This wallet has no ETH on ${chain.name}. You need a little for the network fee.`);
-  const hash = await wallet.provider.request({ method: 'eth_sendTransaction', params: [{ from: wallet.address, to: cfg.address, value: '0x0', data: encodeFunctionData({ abi: ABI, functionName, args }) }] });
+  const from = wallet.address;
+  if (wallet.tap && !(await askTap(wallet.name))) throw Object.assign(new Error('Cancelled'), { code: 4001 });
+  const hash = await wallet.provider.request({ method: 'eth_sendTransaction', params: [{ from, to: cfg.address, value: '0x0', data: encodeFunctionData({ abi: ABI, functionName, args }) }] });
   sent();
   let r;
   try { r = await client.waitForTransactionReceipt({ hash, timeout: 90_000 }); }
   catch { throw Object.assign(new Error(`Sent, but ${chain.name} has not confirmed it yet. Check your wallet before you try again.`), { sent: true }); }
-  const event = r.logs.filter((l) => l.address.toLowerCase() === cfg.address.toLowerCase()).map((l) => { try { return decodeEventLog({ abi: ABI, ...l }); } catch { return null; } }).find((l) => l?.eventName === eventName);
+  const event = r.logs.filter((l) => l.address.toLowerCase() === cfg.address.toLowerCase()).map((l) => { try { return decodeEventLog({ abi: ABI, ...l }); } catch { return null; } }).find((l) => l?.eventName === eventName && (l.args.author ?? l.args.who).toLowerCase() === from.toLowerCase()); // one transaction can carry other people's posts too
   if (r.status !== 'success' || !event) throw new Error('That did not go through. Nothing was written.');
   return event.args;
 }

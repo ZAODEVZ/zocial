@@ -20,6 +20,7 @@ npm run build
 npm run practice        # http://127.0.0.1:3420, pretend wallet, no money, wiped on close
 npm test                # contract, database and text rules
 node test/browser.mjs   # uses the practice site in a real Chrome
+node test/app.mjs       # acts like a phone: install, wallet list, both wallets open
 ```
 
 ## How photos work
@@ -41,4 +42,4 @@ To take a photo down, in the database: delete the file from the `photos` bucket,
 - Search, Music, Most answered and New here look at the newest 300 posts.
 - Following and Saved stay on one device.
 - A photo needs our storage to show. The words do not.
-- Not tested with a real wallet, a real phone or Safari yet, and the contract has had no outside review.
+- Base Account and MetaMask on a phone open correctly in tests, but no real person has signed with them on a real phone or Safari yet. The contract has had no outside review.

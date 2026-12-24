@@ -6,7 +6,7 @@ import * as photo from './photo.js';
 import { all, has, note, toggle } from './device.js';
 
 const SMILES = ['🔥', '🎶', '👏', '😂', '💛', '🎧'], PAGE = 20n, SCAN = 300;
-const main = $('main'), wide = matchMedia('(min-width: 1000px)');
+const main = $('main'), phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent)), wide = matchMedia('(min-width: 1000px)');
 const me = () => base.wallet?.address, same = (a, b) => Boolean(a && b) && a.toLowerCase() === b.toLowerCase();
 let hidden = { posts: new Set(), people: new Set() }, view = 0, tidy = [];
 const mineOn = new Map(); // post number -> the reaction this wallet has on it
@@ -118,14 +118,17 @@ async function react(p, kind) {
 // ---------- sheets ----------
 async function connect() {
   const l = base.choices();
-  const w = l.length === 1 ? l[0] : await sheet('Connect a wallet', (close) => (l.length ? [
+  const kit = (key, name, small) => {
+    const b = el('button', { type: 'button', class: 'pick', disabled: true, onclick: () => ready && close(ready) }, el('span', { class: 'w', textContent: name[0] }), el('span', {}, name, el('small', { textContent: 'Getting ready' })));
+    let ready, close; const say = (t) => { $('small', b).textContent = t; };
+    base.kit(key).then((w) => { ready = w; b.disabled = false; say(small); }, (e) => { console.error(e); say('Not available right now'); });
+    return (c) => { close = c; return b; };
+  };
+  const kits = base.chain.practice ? [] : [kit('base-account', 'Base Account', 'Your face, finger or passkey. No app needed'), phone && !l.length && kit('metamask-app', 'MetaMask', 'Opens the app to sign, then comes back')].filter(Boolean);
+  const w = l.length === 1 && !kits.length ? l[0] : await sheet('Connect a wallet', (close) => [
     el('h2', { textContent: 'Choose your wallet' }), el('p', { textContent: 'It signs your posts. Zocial never sees your key.' }),
-    ...l.map((x) => el('button', { type: 'button', class: 'pick', onclick: () => close(x) }, el('span', { class: 'w', textContent: x.name[0] }), x.name)),
-  ] : [
-    el('h2', { textContent: 'Open Zocial in your wallet' }), el('p', { textContent: 'No wallet was found in this browser. On a phone, open this page inside your wallet app. On a computer, add a wallet to your browser first.' }),
-    el('a', { class: 'btn gold', href: `https://metamask.app.link/dapp/${location.href.replace(/^https?:\/\//, '')}`, textContent: 'Open in MetaMask' }),
-    el('a', { class: 'btn white', href: `https://go.cb-w.com/dapp?cb_url=${encodeURIComponent(location.href)}`, textContent: 'Open in Base App' }),
-  ]));
+    ...l.map((x) => el('button', { type: 'button', class: 'pick', onclick: () => close(x) }, el('span', { class: 'w', textContent: x.name[0] }), x.name)), ...kits.map((k) => k(close)),
+  ]);
   if (!w) return null;
   try { return await base.use(w); } catch (e) { toast('Not connected', e?.code === 4001 ? 'You can try again any time.' : why(e)); return null; }
 }
@@ -152,6 +155,19 @@ async function share(id) {
   if (navigator.share && !wide.matches) { try { await navigator.share({ title: `Zocial No. ${id}`, url }); } catch { /* closed */ } } else copy(url, 'Link copied');
 }
 
+// ---------- the app on your device ----------
+let offer = null; // the browser's own install question, when it has one
+const canGet = () => !matchMedia('(display-mode: standalone)').matches && !navigator.standalone && !(phone && window.ethereum);
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); offer = e; });
+addEventListener('appinstalled', () => { offer = null; toast('Zocial is on your device', 'Open it like any other app.'); show(); });
+async function getApp() {
+  if (offer) { const o = offer; offer = null; return o.prompt(); }
+  const ios = phone && !/Android/i.test(navigator.userAgent);
+  const steps = ios ? ['Tap the Share button of your browser.', 'Choose Add to Home Screen.', 'Tap Add.'] : phone ? ['Open the menu of your browser, the three dots.', 'Choose Install app, or Add to Home screen.'] : ['In Chrome or Edge, press the install icon at the right end of the address bar.', 'In Safari on a Mac, open File, then Add to Dock.'];
+  await sheet('Get the app', () => [el('h2', { textContent: 'Get the Zocial app' }), el('p', { textContent: 'It opens in its own window, with its own icon. No app store.' }), el('ol', { class: 'steps' }, steps.map((t) => el('li', { textContent: t })))]);
+}
+const appCard = () => !wide.matches && canGet() && !note('noapp') && el('div', { class: 'getcard' }, el('img', { src: 'icon-192.png', alt: '', width: 40, height: 40 }), el('span', {}, el('b', { textContent: 'Zocial is an app too' }), 'Put it on your home screen'), btn('Get it', getApp, 'gold'), round('shut', 'Not now', (e) => { note('noapp', '1'); e.currentTarget.closest('.getcard').remove(); }));
+
 // ---------- frame ----------
 const bones = (n = 4) => [el('p', { class: 'sr', role: 'status', textContent: `Reading from ${base.chain.name}` }), ...Array.from({ length: n }, (_, k) => el('div', { class: 'post bone' }, el('span', { class: 'seal' }), el('div', { class: 'body' }, el('i'), el('i'), el('i'), k === 1 && el('i', { class: 'p' }))))];
 const none = (title, text, button, art) => el('section', { class: 'none-yet' }, art && el('div', { class: 'art' }, sealSvg(art, true)), el('h2', { textContent: title }), el('p', { textContent: text }), button);
@@ -167,8 +183,9 @@ function frame(r) {
   main.className = '';
   for (const q of ['.side', '.aside', '.dock']) $(q).hidden = full;
   const item = (k, label, href) => el('a', { href, class: k === on ? 'on' : '', 'aria-current': k === on ? 'page' : null }, icon(k), label, k === 'bell' && fresh ? el('span', { class: 'sr', textContent: ', new' }) : '', k === 'bell' && fresh && el('span', { class: 'news' }));
+  const get = canGet() && el('button', { type: 'button', class: 'getit', onclick: getApp }, icon('get'), 'Get the app');
   $('.side').replaceChildren(logo(), item('home', 'Home', '#/'), item('find', 'Find', '#/find'), item('bell', 'Answers to you', '#/answers'), item('keep', 'Saved', '#/saved'),
-    me() ? el('a', { class: 'btn gold', href: '#/write', textContent: 'Write' }) : btn('Connect wallet', connect, 'gold'),
+    me() ? el('a', { class: 'btn gold', href: '#/write', textContent: 'Write' }) : btn('Connect wallet', connect, 'gold'), get || '',
     me() ? el('button', { type: 'button', class: 'meb', onclick: account }, seal(me()), el('span', {}, short(me()), el('small', { textContent: 'Your wallet' }))) : '');
   const tab = (k, label, href, c = '') => el('a', { href, 'aria-label': label, class: `${c}${k === on ? ' on' : ''}`, 'aria-current': k === on ? 'page' : null }, icon(k));
   $('.dock').replaceChildren(tab('home', 'Home', '#/'), tab('find', 'Find', '#/find'), tab('plus', 'Write', '#/write', 'new'), tab('keep', 'Saved', '#/saved'),
@@ -233,7 +250,7 @@ const pages = {
   async latest(r, stale) {
     const box = el('section'), pill = el('div', { class: 'fresh', hidden: true }, btn('', () => { scrollTo(0, 0); show(); }, 'gold'));
     const inline = me() && el('a', { class: 'inline', href: '#/write' }, seal(me()), el('span', { textContent: 'Say something that stays' }), el('em'));
-    main.replaceChildren(tabs('latest'), pill, ...(inline ? [inline] : []), box);
+    main.replaceChildren(...[tabs('latest'), appCard(), pill, inline, box].filter(Boolean));
     let next = 0n, seen = null;
     await list(box, async () => { if (next === 1n) return { posts: [], end: true }; const posts = await read('latest', [next, PAGE]); if (posts.length) { next = posts.at(-1).id; seen ??= posts[0].id; } return { posts, end: posts.length < Number(PAGE) || next === 1n }; }, stale,
       { empty: () => none('No posts yet. Yours can be No. 1.', 'Write a few words. They stay for ever.', btn('Write the first one', () => go('#/write'), 'gold'), '0x' + '4'.repeat(40)) });
@@ -482,7 +499,8 @@ async function start() {
   await Promise.all([json('hidden.json').then(hide).catch(() => {}), photo.canPhoto() && Promise.race([json(`${base.cfg.api}/hidden`).then(hide).catch(() => {}), new Promise((r) => setTimeout(r, 2500))])]);
   if (base.chain.practice || base.chain.test) { $('#mode').hidden = false; $('#mode').textContent = base.chain.practice ? 'Practice mode. Nothing here goes on Base. It is wiped when practice closes.' : 'Test version, on Base Sepolia. Posts here use free test ETH.'; }
   base.onWallet(() => { mineOn.clear(); fresh = false; const r = route(location.hash); if (r.page !== 'write') show(); listen(); });
-  base.askWallets();
+  base.onTap((name) => sheet(`Sign with ${name}`, (close) => [el('h2', { textContent: `Sign with ${name}` }), el('p', { textContent: 'Check that it says 0 ETH plus a small network fee, then confirm.' }), btn(`Open ${name}`, () => close(true), 'gold')]));
+  base.askWallets(); base.again();
   if (base.chain.practice) base.add('practice', 'Practice wallet', { request: ({ method, params }) => base.client.request({ method, params }) });
   if (base.cfg.address) $('#contract').replaceChildren(base.chain.scan ? el('a', { href: `${base.chain.scan}/address/${base.cfg.address}`, target: '_blank', rel: 'noopener', textContent: 'See the contract' }) : '');
   addEventListener('hashchange', () => { hush(); scrollTo(0, 0); show(); });

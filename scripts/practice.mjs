@@ -8,7 +8,7 @@ import { makeChain } from './chain.mjs';
 
 const PORT = Number(process.env.PORT || 3420), ROOT = path.resolve(import.meta.dirname, '../public');
 const YOU = '0x' + 'a1'.repeat(20), pal = (n) => '0x' + keccak256(toHex('practice person ' + n)).slice(2, 42);
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg' };
 const chain = await makeChain();
 const receipts = new Map();
 let height = 100;
