@@ -1,0 +1,25 @@
+/* Parts the app adds around the drawn screens. Load last. */
+[hidden] { display: none !important; }
+.bar a.logo { margin-right: auto; } .top .btn { min-height: 44px; }
+.who a:hover b { text-decoration: underline; } .words .out { color: var(--gold); text-decoration: underline; text-underline-offset: 3px; }
+button:disabled { cursor: not-allowed; } .btn:disabled { opacity: .6; }
+.tabs button { flex: 1; min-height: 46px; color: var(--soft); font-weight: 600; font-size: 15px; } .tabs button.on { color: var(--ink); box-shadow: inset 0 -3px var(--gold); }
+.dock button { display: grid; place-items: center; width: 52px; height: 52px; color: var(--soft); }
+.older { display: grid; padding: 18px 16px; } .fresh { position: sticky; z-index: 3; top: 118px; display: grid; justify-content: center; height: 0; } .fresh .btn { margin-top: 12px; box-shadow: 0 8px 24px #000a; }
+.answer .ask { text-decoration: none; } .askbox { flex: 1; display: flex; align-items: center; height: 48px; padding: 0 18px; border-radius: 24px; background: var(--up2); color: var(--soft); } .quick button { border-radius: 22px; } .quick .on { background: #4b3c0a; box-shadow: inset 0 0 0 2px var(--gold); }
+.toast a { display: inline-block; margin-left: 6px; font-weight: 600; text-decoration: underline; }
+.field { width: 100%; height: 54px; padding: 0 18px; border: 0; border-radius: 18px; background: var(--up2); font-size: 17px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 4px; padding-top: 6px; } .grid button { height: 48px; border-radius: 14px; font-size: 26px; } .grid button:hover { background: var(--up2); }
+.tools .left.over { color: #ff9d8a; font-weight: 600; } .write .quote { flex: none; margin-top: 12px; } .hold { flex: none; touch-action: none; user-select: none; -webkit-user-select: none; } .write textarea { min-height: 96px; } .write .preview { display: grid; }
+.preview.busy { min-height: 200px; } .write > div:empty { display: none; } .write.pic > div:has(.preview) { flex: 1; display: grid; }
+.meb { display: flex; align-items: center; gap: 14px; margin-top: auto; padding: 8px 12px; border-radius: 30px; text-align: left; font-weight: 600; } .meb:hover { background: var(--up); } .news { width: 9px; height: 9px; border-radius: 50%; background: var(--gold); margin-left: auto; }
+.end { padding: 22px 16px 110px; color: var(--soft); font-size: 14px; } .end p + p { margin-top: 6px; } .end a { text-decoration: underline; text-underline-offset: 3px; } body:not(.app) .end { display: none; } main { padding-bottom: 0; } .has-answer .end { padding-bottom: 150px; }
+.find input { outline: 0; height: 100%; } .find input::-webkit-search-cancel-button { display: none; }
+@media (max-width: 999px) { .side, .aside { display: none !important; } }
+@media (min-width: 1000px) { .end { grid-column: 2; padding: 22px; border: solid var(--line); border-width: 1px 1px 0; } .app main { padding-bottom: 0; } .fresh { top: 60px; } .has-answer .end { display: none; } .tabs button { min-height: 58px; font-size: 16px; } .dock { display: none; } .older { padding: 20px 22px; } }
+/* Full screen pages share the height with the bar at the top, so the main button is always on screen. */
+body:not(.app) { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; } body:not(.app) main { flex: 1; min-height: 0; width: 100%; } main:has(> .write) { display: flex; } .write { flex: 1; width: 100%; min-height: 0; } body:has(.viewer) { height: 100vh; height: 100dvh; } .viewer { height: auto; }
+.has-answer .dock { display: none; }
+/* A message must never sit on the button you need next. */
+body:not(.app) .toast { top: 76px; bottom: auto; } .has-answer .toast { bottom: 146px; }
+.plate .t { white-space: pre-wrap; overflow-wrap: anywhere; } .plate .ft span:not(.seal) { white-space: nowrap; } @media (max-width: 400px) { .plate .ft { font-size: 13px; } }
