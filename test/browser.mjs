@@ -120,6 +120,13 @@ try {
   });
   await check('a post that does not exist says so', async () => { await open('#/p/999'); await until(async () => /There is no No\. 999 yet/.test(await text()), 'missing'); });
   await check('fonts and pictures load under the page security rule', async () => { await js('document.fonts.ready'); assert.ok(await js(`['Inter','Space Grotesk'].every(n=>[...document.fonts].some(f=>f.family.replaceAll('"','')===n&&f.status==='loaded'))`)); });
+  await check('computer windows of every size: nothing cut off', async () => {
+    for (const w of [1000, 1015, 1100, 1239, 1240, 1366, 1920]) for (const p of ['#/', '#/find', '#/post/5']) {
+      await size(w, 600); await open(p); await sleep(60);
+      assert.ok(await js(`document.documentElement.scrollWidth <= innerWidth && document.querySelector('.side .logo').getBoundingClientRect().left >= 0`), w + ' wide, ' + p);
+    }
+    await size(1015, 543); await open('#/'); await shot('10-small-window.png');
+  });
   await size(375, 812, true); await cdp('Page.navigate', { url: SITE + '?phone#/' }); await until(async () => (await posts()) > 5, 'phone'); await until(async () => { await js(`scrollBy(0,300)`); return has('.shot img'); }, 'photo loads when scrolled near'); await js(`scrollTo(0,0)`); await js(`document.querySelector('.dock button').click()`); await until(() => has('.dock .seal'), 'connected');
   for (const [name, h, q] of [['home', '#/', '.post'], ['post', '#/p/5', '.thread .post'], ['person', '#/u/' + 'YOU', '.facts b'], ['write', '#/write', '#text'], ['done', '#/done/13', '.plate'], ['find', '#/find', '.rank'], ['photo', '#/photo/10', 'figure img']]) await check('phone ' + name + ': no sideways scroll, buttons big enough', async () => {
     await open(h.replace('YOU', '0x' + 'a1'.repeat(20))); await until(() => has(q), name); await until(async () => !(await has('.bone')), 'loaded'); await sleep(250); await shot('p-' + name + '.png');
