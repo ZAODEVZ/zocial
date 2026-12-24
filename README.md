@@ -2,7 +2,7 @@
 
 Our own social app where every post is words written on Base, signed from your own wallet. Asked for by Zaal, 24 Dec 2026.
 
-**State: built and tested on one PC, in practice mode. Not on Base yet, no database online yet, not a public site yet.**
+**State: built and tested on one PC, in practice mode. The database is set up and locked down (24 Dec 2026), but the photo function waits for the contract. Not on Base yet, not a public site yet.**
 
 | Part | What it is |
 | --- | --- |
@@ -31,8 +31,8 @@ To take a photo down, in the database: delete the file from the `photos` bucket,
 ## Putting it online, in this order
 
 1. Launch `contract/Zocial.json` on Base from a person's own wallet, and verify the source.
-2. Make the Supabase project, `supabase db push`, set `ZOCIAL_CONTRACT` and `ZOCIAL_CHAIN`, `supabase functions deploy zocial`.
-3. Fill in `public/config.json`, and add the project's address to `connect-src` in `public/index.html`.
+2. The Supabase project and its tables are done (free org "Zocial", project "zocial"). Set `ZOCIAL_CONTRACT` and `ZOCIAL_CHAIN`, `supabase functions deploy zocial`.
+3. Put the contract address and chain in `public/config.json`. The database address is already there and in `connect-src`.
 4. Publish `public/`, then test one real post with a photo and one reaction.
 
 ## Known limits
