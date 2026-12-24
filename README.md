@@ -31,7 +31,7 @@ To take a photo down, in the database: delete the file from the `photos` bucket,
 ## Putting it online, in this order
 
 1. `node scripts/launch.mjs` opens a page on this PC that launches the contract from your own wallet and fills in `public/config.json`. Then `node scripts/verify-source.mjs <address>`.
-2. The Supabase project and its tables are done (free org "Zocial", project "zocial"). Set `ZOCIAL_CONTRACT` and `ZOCIAL_CHAIN`, `supabase functions deploy zocial`.
+2. The Supabase project and its tables are done (free org "Zocial", project "zocial"). Put the contract address in `supabase/functions/zocial/index.ts`, then deploy that function.
 3. The database address is already in `public/config.json` and in `connect-src`.
 4. Publish `public/`, then test one real post with a photo and one reaction.
 

@@ -1,17 +1,14 @@
 // Zocial's server on Supabase. The rules are in core.mjs, this file only joins them to Base and the database.
-// Settings it needs: ZOCIAL_CONTRACT and ZOCIAL_CHAIN (8453 or 84532). Supabase fills in the other two by itself.
+// Supabase fills in the two settings it needs by itself.
 import { createClient } from 'npm:@supabase/supabase-js@2.58.0';
 import { createPublicClient, fallback, http, parseAbi } from 'npm:viem@2.47.2';
 import { handle } from './core.mjs';
 
-const RPC: Record<string, string[]> = {
-  '8453': ['https://mainnet.base.org', 'https://base-rpc.publicnode.com'],
-  '84532': ['https://sepolia.base.org', 'https://base-sepolia-rpc.publicnode.com'],
-};
+const RPC = ['https://mainnet.base.org', 'https://base-rpc.publicnode.com'];
+const address = '0x81db723b6769aaf2380c45062580fc73ad050d99'; // the same as in public/config.json
 const need = (name: string) => { const v = Deno.env.get(name); if (!v) throw new Error('missing setting ' + name); return v; };
 const db = createClient(need('SUPABASE_URL'), need('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
-const base = createPublicClient({ transport: fallback(RPC[need('ZOCIAL_CHAIN')].map((u) => http(u, { timeout: 8000 }))) });
-const address = need('ZOCIAL_CONTRACT') as `0x${string}`;
+const base = createPublicClient({ transport: fallback(RPC.map((u) => http(u, { timeout: 8000 }))) });
 const abi = parseAbi([
   'struct Post { uint256 id; address author; uint256 time; uint256 blockNumber; uint256 replyTo; uint256 replies; bytes32 photo; uint32[6] reactions; string text; }',
   'function count() view returns (uint256)', 'function get(uint256 id) view returns (Post)',
