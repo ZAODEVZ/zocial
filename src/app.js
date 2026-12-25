@@ -4,6 +4,7 @@ import * as base from './base.js';
 import { getAddress } from 'viem';
 import { known, NONE, read, why } from './base.js';
 import * as photo from './photo.js';
+import * as auto from './auto.js';
 import { named, start as startNames } from './names.js';
 import { all, has, note, toggle } from './device.js';
 
@@ -12,6 +13,7 @@ const main = $('main'), phone = /Android|iPhone|iPad|iPod/i.test(navigator.userA
 const me = () => base.wallet?.address, same = (a, b) => Boolean(a && b) && a.toLowerCase() === b.toLowerCase();
 let hidden = { posts: new Set(), people: new Set() }, view = 0, tidy = [];
 const mineOn = new Map(); // post number -> the reaction this wallet has on it
+const mine = (id) => mineOn.get(id) || auto.mine(id); // on Base, or one of the likes that do not ask
 const photoOf = (p) => (p.photo === NONE ? '' : p.photo.slice(2));
 const day = (t) => new Date(Number(t) * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const where = () => (base.chain.practice ? 'Practice post' : `Written on ${base.chain.name}`);
@@ -45,9 +47,9 @@ function shot(p) {
   return box;
 }
 function chips(p) {
-  const l = p.reactions.map((n, i) => [i + 1, Number(n)]).filter(([, n]) => n > 0);
+  const l = p.reactions.map((n, i) => [i + 1, Number(n) + auto.extra(p.id, i)]).filter(([, n]) => n > 0);
   return l.length > 0 && el('div', { class: 'said' }, l.map(([k, n]) => {
-    const on = mineOn.get(p.id) === k;
+    const on = mine(p.id) === k;
     return el('button', { type: 'button', class: on ? 'on' : '', 'aria-pressed': String(on), 'aria-label': `${SMILES[k - 1]} ${n}. ${on ? 'Take yours back' : 'React the same'}`, textContent: `${SMILES[k - 1]} ${n}`, onclick: () => react(p, on ? 0 : k) });
   }));
 }
@@ -80,7 +82,7 @@ const isGone = (p) => hidden.posts.has(String(p.id)) || hidden.people.has(p.auth
 async function ready(posts) {
   const missing = [...new Set(posts.map((p) => p.replyTo).filter((id) => id > 0n && !known.has(id)))];
   const ids = posts.map((p) => p.id);
-  await Promise.all([missing.length && read('getMany', [missing]).catch(() => {}), me() && ids.length && read('reactionsOf', [me(), ids]).then((k) => ids.forEach((id, i) => mineOn.set(id, Number(k[i])))).catch(() => {})]);
+  await Promise.all([missing.length && read('getMany', [missing]).catch(() => {}), me() && ids.length && read('reactionsOf', [me(), ids]).then((k) => ids.forEach((id, i) => mineOn.set(id, Number(k[i])))).catch(() => {}), auto.load(ids, me())]);
   return posts;
 }
 function repaint(id) {
@@ -95,14 +97,15 @@ function repaint(id) {
 function openPicker(p, from) {
   const open = $('.picker'); open?.remove();
   if (open?.post === p.id) return;
-  const on = mineOn.get(p.id) || 0;
-  const box = el('div', { class: 'picker', role: 'group', 'aria-label': 'React' }, el('div', {}, smiles(p)), el('p', { textContent: `${on ? 'Pick another to change it, or tap yours to take it back. ' : ''}Your wallet asks you to confirm. Small network fee.` }));
+  const on = mine(p.id) || 0, free = isFree(p);
+  const box = el('div', { class: 'picker', role: 'group', 'aria-label': 'React' }, el('div', {}, smiles(p)), el('p', { textContent: `${on ? 'Pick another to change it, or tap yours to take it back. ' : ''}${!free ? 'Your wallet asks you to confirm. Small network fee.' : me() && auto.may(me(), p.author) ? 'No fee.' : 'No fee. Your wallet asks once.'}` }));
   box.post = p.id;
   const shut = (e) => { if (e.type === 'keydown' ? e.key === 'Escape' : !box.contains(e.target) && !from.contains(e.target)) { box.remove(); removeEventListener('pointerdown', shut); removeEventListener('keydown', shut); if (e.type === 'keydown') from.focus(); } };
   addEventListener('pointerdown', shut); addEventListener('keydown', shut);
   from.closest('.acts').before(box); $('button', box).focus({ preventScroll: true });
 }
-const smiles = (p) => SMILES.map((s, i) => { const on = mineOn.get(p.id) === i + 1; return el('button', { type: 'button', class: on ? 'on' : '', 'aria-pressed': String(on), 'aria-label': `React ${s}`, textContent: s, onclick: () => react(p, on ? 0 : i + 1) }); });
+const isFree = (p) => auto.works() && auto.mode() !== 'base' && !mineOn.get(p.id);
+const smiles = (p) => SMILES.map((s, i) => { const on = mine(p.id) === i + 1; return el('button', { type: 'button', class: on ? 'on' : '', 'aria-pressed': String(on), 'aria-label': `React ${s}`, textContent: s, onclick: () => react(p, on ? 0 : i + 1) }); });
 let busy = false;
 async function react(p, kind) {
   $('.picker')?.remove();
@@ -110,12 +113,41 @@ async function react(p, kind) {
   busy = true;
   try {
     if (!me() && !(await connect())) return;
+    if (!mineOn.has(p.id)) await ready([p]);
+    if (isFree(p) && (await likeFree(p, kind))) return;
+    if (auto.mine(p.id)) return toast('Likes are set to Base now', 'This one was made without asking. Change that under Your wallet, Likes.');
     toast('Waiting for your wallet', `Open it and confirm ${kind ? `the ${SMILES[kind - 1]}` : 'taking yours back'}. Small network fee.`, { busy: true });
     await base.write('react', [p.id, BigInt(kind)], 'Reacted', () => toast(base.chain.practice ? 'Writing it' : `Writing it on ${base.chain.name}`, '', { busy: true }));
     mineOn.set(p.id, kind); await read('get', [p.id]); repaint(p.id); paintQuick();
     toast(kind ? `${SMILES[kind - 1]} It counts` : 'Taken back');
   } catch (e) { console.error(e); toast('Not done', why(e)); } finally { busy = false; }
 }
+/** A like that does not open the wallet, or only the first time for this person. Gives false when it should go on Base instead. */
+async function likeFree(p, kind) {
+  if (!auto.may(me(), p.author)) {
+    const name = same(p.author, me()) ? 'your own posts' : named(p.author);
+    const pick = auto.mode() === 'all' ? auto.EVERYONE : await sheet('Like without asking', (close) => [
+      el('h2', { textContent: 'Like without asking each time?' }), el('p', { textContent: 'Your wallet signs once, for free. This device can then like for you. It cannot post or pay.' }),
+      option('face', `Yes, for ${name}`, 'Asks again when you like someone new', () => close(p.author)),
+      option('check', 'Yes, for everyone', 'Lasts 90 days on this device', () => close(auto.EVERYONE)),
+      option('link', 'No, write this one on Base', 'Your wallet confirms it. Small network fee', () => close('base'))]);
+    if (!pick) return true;
+    if (pick === 'base') return false;
+    toast('Waiting for your wallet', 'Read it, then sign. It is free.', { busy: true });
+    await auto.approve(me(), pick);
+    if (pick === auto.EVERYONE) note('likes', 'all');
+    hush();
+  }
+  const undo = auto.show(p.id, kind), paint = () => { repaint(p.id); paintQuick(); };
+  paint();
+  try { await auto.like(me(), p.id, kind); } catch (e) { undo(); paint(); throw e; }
+  return true;
+}
+const LIKES = { ask: 'Asks once for each new person', all: 'Asks once for everyone', base: 'Each one is written on Base' };
+const likes = () => sheet('Likes', (close) => [el('h2', { textContent: 'Likes' }), el('p', { textContent: `Now: ${LIKES[auto.mode()].toLowerCase()}.` }), ...[['ask', 'face', 'Ask once for each new person', 'After that, liking them is one tap. No fee'], ['all', 'check', 'Ask once for everyone', 'Your wallet signs once, for 90 days. No fee'], ['base', 'link', 'Write each like on Base', 'Your wallet confirms every one. Small network fee']].map(([k, i, t, small]) => option(i, t, small, async () => {
+  close();
+  try { if (k !== 'all') await auto.stop(me()); note('likes', k); toast('Saved', LIKES[k]); show(); } catch (e) { console.error(e); toast('Not changed', why(e)); }
+}))]);
 
 // ---------- sheets ----------
 async function connect() {
@@ -137,6 +169,7 @@ async function connect() {
 const account = () => (me() ? sheet('Your wallet', (close) => [
   el('div', { class: 'self' }, seal(me()), el('div', {}, el('h2', { textContent: named(me()) }), el('p', { textContent: `Connected on ${base.chain.name}` }))),
   option('home', 'Your posts', 'Your page, as others see it', () => { close(); go(`#/u/${me()}`); }),
+  auto.works() && option('face', 'Likes', LIKES[auto.mode()], () => { close(); likes(); }),
   option('link', 'Copy address', 'The full address of this wallet', () => { copy(me(), 'Address copied'); close(); }),
   option('out', 'Disconnect', `Your posts stay on ${base.chain.name}`, () => { close(); base.leave(); }),
 ]) : connect());
@@ -500,7 +533,7 @@ async function start() {
   const hide = (h) => { for (const p of h.posts) hidden.posts.add(String(p)); for (const a of h.people) hidden.people.add(a.toLowerCase()); };
   await Promise.all([json('hidden.json').then(hide).catch(() => {}), photo.canPhoto() && Promise.race([json(`${base.cfg.api}/hidden`).then(hide).catch(() => {}), new Promise((r) => setTimeout(r, 2500))])]);
   if (base.chain.practice || base.chain.test) { $('#mode').hidden = false; $('#mode').textContent = base.chain.practice ? 'Practice mode. Nothing here goes on Base. It is wiped when practice closes.' : 'Test version, on Base Sepolia. Posts here use free test ETH.'; }
-  base.onWallet(() => { mineOn.clear(); fresh = false; const r = route(location.hash); if (r.page !== 'write') show(); listen(); });
+  base.onWallet(() => { mineOn.clear(); auto.forget(); fresh = false; const r = route(location.hash); if (r.page !== 'write') show(); listen(); });
   base.onTap((name) => sheet(`Sign with ${name}`, (close) => [el('h2', { textContent: `Sign with ${name}` }), el('p', { textContent: 'Check that it says 0 ETH plus a small network fee, then confirm.' }), btn(`Open ${name}`, () => close(true), 'gold')]));
   startNames(base.chain.practice, (a, name) => { // put the name where the short address is, but never inside someone's words
     const from = short(a.length === 42 ? getAddress(a) : a), w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);

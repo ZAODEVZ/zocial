@@ -29,6 +29,14 @@ The photo is made smaller on the writer's device, which also removes the hidden 
 
 To take a photo down, in the database: delete the file from the `photos` bucket, then `update photos set taken_down_at = now() where hash = '...'`. It can never be sent again. To hide a post or person in the app: add a row to `hidden`. Reports are in `reports`.
 
+## Likes that do not ask each time
+
+The first time you like someone, your wallet signs one free message: this device may like that person's posts for 90 days. After that a like is one tap. Under Your wallet, Likes, you can pick once for each new person, once for everyone, or every like on Base.
+
+The device signs each like with its own key. The browser made that key and does not give it out, and all it can do is like. These likes are kept in our database with their signatures (`allowed` and `likes`), not on Base, so they cost nothing. The rules are in `supabase/functions/zocial/likes.mjs`. If the server does not answer, likes go on Base as before.
+
+To put it online: run the new migration, deploy the function, then publish the site, in that order.
+
 ## Putting it online, in this order
 
 1. `node scripts/launch.mjs` opens a page on this PC that launches the contract from your own wallet and fills in `public/config.json`. Then `node scripts/verify-source.mjs <address>`.
@@ -40,6 +48,7 @@ To take a photo down, in the database: delete the file from the `photos` bucket,
 
 - Anyone can post, so spam can only be hidden, not stopped.
 - Search, Music, Most answered and New here look at the newest 300 posts.
-- Following and Saved stay on one device.
+- Following and Saved stay on one device. So does the approval to like without asking.
+- If someone likes without asking, then writes a like on Base outside this app, it counts twice.
 - A photo needs our storage to show. The words do not.
 - The first real post (No. 1, with a photo) worked on 24 Dec 2026. Not every wallet and phone has been tried, and the contract has had no outside review.

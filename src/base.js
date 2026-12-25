@@ -1,5 +1,5 @@
 // Everything that talks to Base: reading posts, and asking the writer's own wallet to sign. No key is ever seen here.
-import { createPublicClient, decodeEventLog, decodeFunctionResult, encodeEventTopics, encodeFunctionData, fallback, getAddress, http, parseAbi } from 'viem';
+import { createPublicClient, decodeEventLog, decodeFunctionResult, encodeEventTopics, encodeFunctionData, fallback, getAddress, http, parseAbi, stringToHex } from 'viem';
 export const ABI = parseAbi([
   'struct Post { uint256 id; address author; uint256 time; uint256 blockNumber; uint256 replyTo; uint256 replies; bytes32 photo; uint32[6] reactions; string text; }',
   'event Posted(uint256 indexed id, address indexed author, uint256 indexed replyTo, bytes32 photo, string text)',
@@ -90,6 +90,8 @@ async function rightChain() {
   }
   if ((await now()) !== cfg.chainId) throw new Error(`Please switch your wallet to ${chain.name}.`);
 }
+/** Asks the wallet to sign plain words. Costs nothing and sends nothing. */
+export const signText = (text) => wallet.provider.request({ method: 'personal_sign', params: [stringToHex(text), wallet.address] });
 /** Signs and sends one call to the contract. Gives the matching event back, so the caller knows it really happened. */
 export async function write(functionName, args, eventName, sent = () => {}) {
   await rightChain();

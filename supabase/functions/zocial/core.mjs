@@ -3,7 +3,9 @@
 //   GET  /photo?hash=...  is that photo up, taken down, or not here
 //   POST /report          {"post": 12, "reason": "spam"}
 //   GET  /hidden          what this app hides
+//   POST /allow /like /off, GET /likes?ids=1,2&who=0x...   likes without asking each time, see likes.mjs
 // There is no password or key to steal: the proof is the post itself, which its writer signed and paid for.
+import * as likes from './likes.mjs';
 export const MAX_PHOTO = 600_000;
 export const REASONS = ['illegal', 'private', 'hate', 'spam', 'stolen'];
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'content-type' };
@@ -75,6 +77,12 @@ export async function handle(request, deps) {
       if ((await deps.photoOf(post)) === null) return reply(404, { error: 'There is no such post.' });
       await deps.report(post, ask.reason);
       return reply(201, { ok: true });
+    }
+    if (what === 'likes' && request.method === 'GET') { const r = await likes.counts(url.searchParams.get('ids'), url.searchParams.get('who'), deps); return reply(r.status, r.body); }
+    if (['allow', 'like', 'off'].includes(what) && request.method === 'POST') {
+      const raw = await read(request, 12_000);
+      let ask = null; try { ask = JSON.parse(new TextDecoder().decode(raw)); } catch { /* the rules refuse it */ }
+      const r = await likes[what](ask, deps); return reply(r.status, r.body);
     }
     return reply(404, { error: 'Nothing here.' });
   } catch (e) {

@@ -12,10 +12,29 @@ const base = createPublicClient({ transport: fallback(RPC.map((u) => http(u, { t
 const abi = parseAbi([
   'struct Post { uint256 id; address author; uint256 time; uint256 blockNumber; uint256 replyTo; uint256 replies; bytes32 photo; uint32[6] reactions; string text; }',
   'function count() view returns (uint256)', 'function get(uint256 id) view returns (Post)',
+  'function countBy(address author) view returns (uint256)', 'function reactionOf(uint256 id, address who) view returns (uint256)',
 ]);
+type Allow = { who: string; person: string; device: string; until: number; signature: string };
+type Like = { who: string; post: number; kind: number; at: number; device: string; signature: string };
 const ok = <T>({ data, error }: { data: T; error: unknown }) => { if (error) throw error; return data; };
 
 const deps = {
+  contract: address,
+  now: () => Date.now(),
+  // Also takes the signatures of smart wallets, such as Base Account.
+  signed: (who: `0x${string}`, message: string, signature: `0x${string}`) => base.verifyMessage({ address: who, message, signature }),
+  // The same bar as a like on Base: a wallet with a little ETH, or one that has posted.
+  async canLike(who: `0x${string}`) { return (await base.getBalance({ address: who })) > 0n || (await base.readContract({ address, abi, functionName: 'countBy', args: [who] })) > 0n; },
+  async authorOf(post: number) {
+    if (BigInt(post) > await base.readContract({ address, abi, functionName: 'count' })) return null;
+    return (await base.readContract({ address, abi, functionName: 'get', args: [BigInt(post)] })).author;
+  },
+  async onBase(post: number, who: `0x${string}`) { return Number(await base.readContract({ address, abi, functionName: 'reactionOf', args: [BigInt(post), who] })); },
+  async allow(a: Allow) { return ok(await db.rpc('allow_likes', { p_who: a.who, p_person: a.person, p_device: a.device, p_until: a.until, p_signature: a.signature })) as boolean; },
+  async allowed(who: string, device: string) { return (ok(await db.from('allowed').select('person, until_ms').eq('who', who).eq('device', device).is('off_at', null)) as { person: string; until_ms: number }[]).map((r) => ({ person: r.person, until: r.until_ms })); },
+  async like(l: Like) { return ok(await db.rpc('like_post', { p_post: l.post, p_who: l.who, p_kind: l.kind, p_at: l.at, p_device: l.device, p_signature: l.signature })) as string; },
+  async off(who: string, device: string) { ok(await db.rpc('stop_likes', { p_who: who, p_device: device })); },
+  async counts(posts: number[], who: string | null) { return ok(await db.rpc('like_counts', { p_posts: posts, p_who: who })); },
   async photoOf(post: string) {
     if (BigInt(post) > await base.readContract({ address, abi, functionName: 'count' })) return null;
     const { photo } = await base.readContract({ address, abi, functionName: 'get', args: [BigInt(post)] });

@@ -15,13 +15,22 @@ let height = 100;
 
 const now = Math.floor(Date.now() / 1000);
 // The same rules as the real server, with the photos kept in memory.
-const NONE = '0x' + '0'.repeat(64), photos = new Map(), reports = [];
+const NONE = '0x' + '0'.repeat(64), photos = new Map(), reports = [], signedWords = new Set(), allowed = [], likes = new Map();
 const deps = {
   photoOf: async (post) => { if (BigInt(post) > (await chain.call(YOU, 'count')).value) return null; const { photo } = (await chain.call(YOU, 'get', [BigInt(post)])).value; return photo === NONE ? '' : photo; },
   find: async (hash) => (photos.has(hash) ? { down: photos.get(hash) === null } : null),
   save: async (hash, bytes) => { photos.set(hash, bytes); },
   report: async (post, reason) => { reports.push({ post, reason }); },
   hidden: async () => ({ posts: [], people: [] }),
+  contract: chain.address, now: () => Date.now(), canLike: async () => true,
+  signed: async (who, words, signature) => who === YOU && signedWords.has(words) && signature === keccak256(toHex(words)),
+  authorOf: async (post) => (BigInt(post) > (await chain.call(YOU, 'count')).value ? null : (await chain.call(YOU, 'get', [BigInt(post)])).value.author),
+  onBase: async (post, who) => Number((await chain.call(YOU, 'reactionOf', [BigInt(post), who])).value),
+  allow: async (a) => { if (allowed.some((x) => x.device === a.device && x.off)) return false; allowed.push(a); return true; },
+  allowed: async (who, device) => allowed.filter((x) => x.who === who && x.device === device && !x.off),
+  off: async (who, device) => { for (const x of allowed) if (x.who === who && x.device === device) x.off = true; },
+  like: async (l) => { const k = l.post + l.who; if (likes.get(k)?.at >= l.at) return 'old'; likes.set(k, l); return 'ok'; },
+  counts: async (posts, who) => { const all = {}; for (const l of likes.values()) if (l.kind && posts.includes(l.post)) { const c = (all[l.post] ??= { n: [0, 0, 0, 0, 0, 0], mine: 0 }); c.n[l.kind - 1]++; if (l.who === who) c.mine = l.kind; } return all; },
 };
 const picture = async (name) => { const bytes = fs.readFileSync(new URL('../practice/' + name, import.meta.url)); const hash = await fingerprint(bytes); photos.set(hash, bytes); return '0x' + hash; };
 // [person, words, answers, minutes ago, photo]
@@ -47,6 +56,7 @@ const methods = {
   eth_blockNumber: () => toHex(height),
   eth_accounts: () => [YOU],
   eth_requestAccounts: () => [YOU],
+  personal_sign: ([words]) => { const w = Buffer.from(words.slice(2), 'hex').toString('utf8'); signedWords.add(w); return keccak256(toHex(w)); },
   eth_getBalance: () => '0xde0b6b3a7640000',
   eth_getTransactionByHash: () => null,
   eth_getTransactionReceipt: ([hash]) => receipts.get(hash) ?? null,

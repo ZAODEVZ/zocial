@@ -31,7 +31,8 @@ try {
   const open = async (hash) => { await js(`location.hash=${JSON.stringify(hash)}`); await sleep(60); };
   const posts = () => js(`document.querySelectorAll('main .post:not(.bone)').length`);
   const mouse = async (q, ms) => { const [x, y] = await js(`(()=>{const r=document.querySelector(${JSON.stringify(q)}).getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`); const e = { x, y, button: 'left', clickCount: 1 }; await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', ...e }); await sleep(ms); await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', ...e }); };
-  const check = async (name, f) => { try { await f(); console.log('PASS', name); } catch (e) { failed++; console.log('FAIL', name, '-', e.message); } };
+  const only = process.env.ONLY; // part of a name, to run just that check. Connecting always runs.
+  const check = async (name, f) => { if (only && !name.includes(only) && !name.includes('connecting')) return; try { await f(); console.log('PASS', name); } catch (e) { failed++; console.log('FAIL', name, '-', e.message, '| on screen:', await text('.toast').catch(() => ''), '|', problems.at(-1) ?? ''); } };
   for (const d of ['Page', 'Runtime', 'Log']) await cdp(d + '.enable');
   await size(1280, 900); await cdp('Page.navigate', { url: SITE });
   await until(async () => (await posts()) === 12, 'feed');
@@ -45,6 +46,23 @@ try {
   });
   await check('nobody can post without a wallet, and connecting shows the address', async () => {
     assert.ok(!(await has('.inline'))); await press('Connect wallet'); await until(() => has('.meb'), 'connected'); assert.match(await text('.meb'), /0xa1a1…a1a1/i); await until(() => has('.inline'), 'inline');
+  });
+  await check('likes: the wallet is asked once for a new person, then never for them', async () => {
+    const first = `main .post:not(.bone)`, n = () => js(`document.querySelector('${first} .said')?.innerText.replace(/\\s+/g,' ')`);
+    await js(`window.asked=0; const f=window.fetch; window.fetch=(u,o)=>{ if(String(o?.body).includes('personal_sign')||String(o?.body).includes('eth_sendTransaction')) window.asked++; return f(u,o); }; 0`);
+    await click(first + ' [aria-label=React]'); await sleep(80); assert.match(await text('.picker'), /asks once/); await click('.picker button');
+    await until(() => has('dialog'), 'asks'); await sleep(500); await shot('2-like-first-time.png'); await press('Yes, for 0x');
+    await until(async () => /🔥 4/.test(await n()), 'liked'); assert.ok(await has(first + ' .said .on')); assert.equal(await js('window.asked'), 1);
+    await click(first + ' [aria-label=React]'); await sleep(50); assert.match(await text('.picker'), /No fee\.$/); await click('.picker button:nth-child(2)'); await until(async () => /🔥 3 🎶 2/.test(await n()), 'changed');
+    assert.equal(await js('window.asked'), 1); assert.ok(!(await has('dialog')));
+    await sleep(200); await open('#/you-do-not-exist'); await open('#/'); await until(async () => /🔥 3 🎶 2/.test(await n()), 'still there after reading again');
+    await click(first + ' .said .on'); await until(async () => /🔥 3 🎶 1/.test(await n()), 'taken back');
+    const next = `[data-post="11"]`; await click(next + ' [aria-label=React]'); await sleep(50); await click('.picker button'); await until(() => has('dialog'), 'someone new asks'); assert.match(await text('dialog'), /Like without asking/);
+    await press('Close'); assert.ok(!(await has(next + ' .said')));
+  });
+  await check('likes: the choice can be changed, and off means every like goes on Base', async () => {
+    await click('.meb'); await until(() => has('dialog'), 'wallet'); await press('Likes'); await until(async () => /Now: asks once/.test(await text('dialog')), 'likes'); await sleep(500); await shot('2-like-choices.png');
+    await press('Write each like on Base'); await until(async () => /Saved/.test(await text('.toast')), 'saved'); await until(async () => (await posts()) === 12, 'feed again');
   });
   await check('react, change it, take it back: counted once, and no post number used', async () => {
     const first = `main .post:not(.bone)`, n = () => js(`document.querySelector('${first} .said')?.innerText.replace(/\\s+/g,' ')`);
