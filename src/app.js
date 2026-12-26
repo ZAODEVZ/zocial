@@ -38,10 +38,10 @@ function songCard(s) {
   box.paint = () => {
     const on = tune.url === s.url, going = on && tune.state !== 'paused', long = on ? sound.duration : 0;
     key.replaceChildren(on && tune.state === 'getting' ? el('span', { class: 'spin' }) : icon(going ? 'pause' : 'play', !going)); key.setAttribute('aria-label', `${going ? 'Pause' : 'Play'} ${name.textContent}`);
-    at.hidden = time.hidden = !on; if (!on) return;
+    time.hidden = !on; at.hidden = !on || !Number.isFinite(long); if (!on) return;
     if (tune.song) box.name(tune.song);
     if (Number.isFinite(long)) { at.value = String(Math.round((sound.currentTime / long) * 1000)); at.setAttribute('aria-valuetext', `${music.clock(sound.currentTime)} of ${music.clock(long)}`); }
-    time.textContent = `${music.clock(sound.currentTime)} of ${music.clock(long)}`;
+    time.textContent = Number.isFinite(long) ? `${music.clock(sound.currentTime)} of ${music.clock(long)}` : 'Getting the song';
   };
   box.paint(); if (can.kind === 'SONGCHAINN') near.observe(box);
   return box;
@@ -484,7 +484,7 @@ async function writePage(r, stale) {
   const keepNote = el('p', { class: 'forever' });
   const song = () => sheet('Add a song', (close) => {
     const add = (u, name = '') => { close(); put(`${text.value && !/\s$/.test(text.value) ? ' ' : ''}${name}${u}`); };
-    const i = el('input', { type: 'search', class: 'field', placeholder: 'Song or artist, or paste a link', 'aria-label': 'Song or artist, or a link', autocomplete: 'off' });
+    const i = el('input', { type: 'search', class: 'field', placeholder: 'Song or artist, or paste a link', 'aria-label': 'Song or artist, or a link', autofocus: true, autocomplete: 'off' });
     const list = el('div', { class: 'songs', 'aria-live': 'polite' }), sites = ['All', 'SONGCHAINN', 'Audius']; let site = 'All', turn = 0, wait;
     const say = (t) => list.replaceChildren(el('p', { textContent: t }));
     const look = async () => {
