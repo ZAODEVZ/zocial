@@ -54,9 +54,9 @@ export const MT = {
   CAST_ADD: 1, CAST_REMOVE: 2, REACTION_ADD: 3, REACTION_REMOVE: 4,
   LINK_ADD: 5, LINK_REMOVE: 6, USER_DATA_ADD: 11, KEY_ADD: 16, KEY_REMOVE: 17,
 };
-// What the browser's key may sign: casts, reactions, follows and profile edits. Never
+// What the browser's key may sign: casts, reactions and follows. Never profile edits,
 // KEY_ADD/KEY_REMOVE for other keys, verifications, username proofs or storage.
-export const SCOPES= [MT.CAST_ADD, MT.CAST_REMOVE, MT.REACTION_ADD, MT.REACTION_REMOVE, MT.LINK_ADD, MT.LINK_REMOVE, MT.USER_DATA_ADD];
+export const SCOPES= [MT.CAST_ADD, MT.CAST_REMOVE, MT.REACTION_ADD, MT.REACTION_REMOVE, MT.LINK_ADD, MT.LINK_REMOVE];
 const BODY_FIELD= { 1: 5, 2: 6, 3: 7, 4: 7, 5: 14, 6: 14, 11: 12, 16: 19, 17: 20 };
 
 // Farcaster time: seconds since 2021-01-01T00:00:00Z.

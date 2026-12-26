@@ -23,7 +23,7 @@ export function make(app) {
   const fresh = new Map(), gone = new Set(); // posts written here that a node may not list yet, and ones deleted here
   const why = (e) => (/65 bytes/.test(e?.message) ? 'This wallet signs in a way Hypersnap does not take. Use the one that holds your Farcaster account.' : e?.code === 4001 ? 'You said no in your wallet. Nothing was sent.' : app.why(e));
   async function failed(e, title) {
-    console.error(e); const m = self();
+    console.error(e); const m = self(); if (e?.unsure) return toast('Hypersnap did not answer', 'It may still have gone through. Look in the channel before you try again.');
     if (m && /signer|key|turn on/i.test(String(e?.message)) && (await hs.state(m.fid).catch(() => 'on')) !== 'on') { keep(me(), null); toast('Hypersnap is off in this browser', 'The approval ended. Turn it on again.'); return app.show(); }
     toast(title, why(e));
   }
@@ -36,7 +36,7 @@ export function make(app) {
     if (pick) go('#/snapon');
   }
   const react = (kind) => (c, node) => need(async (fid) => {
-    const m = await loadMine(), on = !m[kind].has(c.key), paint = (v) => { v ? m[kind].add(c.key) : m[kind].delete(c.key); node.classList.toggle(kind === 'like' ? 'loved' : 'did', v); node.setAttribute('aria-pressed', String(v)); };
+    const on = node.getAttribute('aria-pressed') !== 'true', m = await loadMine(), paint = (v) => { v ? m[kind].add(c.key) : m[kind].delete(c.key); node.classList.toggle(kind === 'like' ? 'loved' : 'did', v); node.setAttribute('aria-pressed', String(v)); };
     paint(on); try { await hs.react(fid, kind, snap.keyParts(c.key), on); if (kind === 'repost') toast(on ? 'Reposted, under your name' : 'Repost taken back'); } catch (e) { paint(!on); failed(e, 'Not done'); }
   }, snap.pageOf(c), kind === 'like' ? 'Like this post' : 'Repost this');
   const like = react('like'), repost = react('repost');
@@ -61,7 +61,7 @@ export function make(app) {
     inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); open1(); } };
     return [el('h2', { textContent: 'Pick a channel' }), el('div', { class: 'picks' }, known('').map((c) => el('button', { type: 'button', textContent: `/${c}`, onclick: () => { close(); use(c); } }))), el('label', { class: 'field' }, '/', inp), err, btn('Open it', open1, 'white')];
   });
-  const known = (ch) => [...new Set([...CHANNELS, ...all('schannels'), ch].filter(Boolean))].slice(0, 14);
+  const known = (ch) => [...new Set([ch, ...CHANNELS, ...all('schannels')].filter(Boolean))].slice(0, 14);
   async function settings() {
     const m = self(); if (!m) return go('#/snapon'); const who = await snap.person(m.fid).catch(() => ({ name: `No. ${m.fid}`, face: '', handle: '' })), left = Math.max(1, Math.round((m.until - Date.now()) / 864e5));
     sheet('Hypersnap settings', (close) => [el('h2', { textContent: 'On in this browser' }), el('div', { class: 'meis' }, app.face(who), el('span', {}, who.name, el('small', { textContent: `Your Farcaster account, for ${left} more ${left === 1 ? 'day' : 'days'}` }))),
@@ -141,7 +141,7 @@ export function make(app) {
       el('p', { class: 'fine' }, who, ' Anyone on Farcaster or Hypersnap can read it. You can delete it, but copies may stay in other apps.'), send));
     t.oninput = check; face(); check(); t.focus({ preventScroll: true });
     snap.person(m.fid).then((p) => { if (p.handle) who.textContent = `Public, as @${p.handle}.`; }, () => {});
-    if (to) { try { const c = fresh.get(to) ?? (await snap.one(to)); if (stale()) return; if (!c) return go('#/snap'); const [p, w] = await Promise.all([snap.person(c.fid), snap.withNames(c)]); ask.replaceChildren(el('small', { textContent: `You are answering ${p.name}` }), clean(w).slice(0, 280) || 'A picture'); } catch { ask.replaceChildren(el('small', { textContent: 'You are answering a post' })); } }
+    if (to) { try { const c = fresh.get(to) ?? (await snap.one(to)); if (stale()) return; if (!c) return go('#/snap'); if (app.hidden(c)) return ask.replaceChildren(el('small', { textContent: 'You are answering a post you hid' })); const [p, w] = await Promise.all([snap.person(c.fid), snap.withNames(c)]); ask.replaceChildren(el('small', { textContent: `You are answering ${p.name}` }), clean(w).slice(0, 280) || 'A picture'); } catch { ask.replaceChildren(el('small', { textContent: 'You are answering a post' })); } }
   }
-  return { read, one, turnOn, write, self, like, repost, isMine, remove, person, loadMine, mineOn: () => (self() ? mineOn : null) };
+  return { read, one, turnOn, write, self, like, repost, isMine, remove, person, loadMine, mineOn: () => (self() ? (loadMine(), mineOn) : null) };
 }

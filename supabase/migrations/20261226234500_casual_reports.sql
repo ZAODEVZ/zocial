@@ -20,7 +20,7 @@ begin
   insert into public.casual_reports (post_id, reason)
   select p.id, p_reason from public.casual_posts p where p.id = p_id and (p.seen_by in ('everyone', 'channel')
     or (p.seen_by = 'friends' and exists (select 1 from public.casual_friends f where f.who = p.who and f.friend = p_who and f.on_list)))
-  on conflict (post_id, reason) do update set times = least(public.casual_reports.times + 1, 1000000), last_at = now();
+  on conflict (post_id, reason) do update set times = least(public.casual_reports.times + 1, 1000000), last_at = now(), handled_at = null;
   return found;
 end $$;
 revoke all on function public.casual_report(text, bigint, text) from public, anon, authenticated;

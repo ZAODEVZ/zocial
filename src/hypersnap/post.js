@@ -14,7 +14,7 @@ const castId = ({ fid, hash }) => { if (!isFid(fid) || !HASH.test(hash)) throw n
  * cleaned before the names come out: tidying them after would move every place. */
 export function castBody({ text = '', links = [], names = [], answers, channel }) {
   const words = names.length ? text : clean(text), size = bytes(words);
-  if (!words && !links.length) throw new Error('Write something first.');
+  if (!words && !links.length && !names.length) throw new Error('Write something first.');
   if (size > LONG) throw new Error('That is too long for Hypersnap.');
   if (links.length > 2) throw new Error('Two links at most.');
   return pb([2, names.map((n) => n.fid)], [3, answers && castId(answers)], [4, words], [5, names.map((n) => n.at)], ...links.map((u) => [6, pb([1, u])]),
@@ -25,10 +25,13 @@ export const reactBody = (kind, target) => pb([1, { like: 1, repost: 2 }[kind]],
 export const followBody = (fid) => { if (!isFid(fid)) throw new Error('Who?'); return pb([1, 'follow'], [3, fid]); };
 
 // ---------- the node ----------
-async function send(msg) {
-  const r = await fetch(`${NODES.Hypersnap}/v1/submitMessage`, { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: msg, signal: AbortSignal.timeout(15_000) });
+const put = (msg) => fetch(`${NODES.Hypersnap}/v1/submitMessage`, { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: msg, signal: AbortSignal.timeout(15_000) });
+/** The same message can go twice: it has one hash, so the network keeps one. No answer at all is marked unsure, as it may have arrived. */
+async function send(msg, again = true) {
+  let r; try { r = await put(msg); } catch { if (again) return send(msg, false); throw Object.assign(new Error('Hypersnap did not answer.'), { unsure: true }); }
   if (r.ok) return;
-  const said = await r.json().catch(() => null); throw new Error(String(said?.details || said?.message || `Hypersnap answered ${r.status}`).slice(0, 160));
+  const said = await r.json().catch(() => null), why = String(said?.details || said?.message || `Hypersnap answered ${r.status}`).slice(0, 160);
+  if (again || !/duplicate|already/i.test(why)) throw new Error(why);
 }
 async function look(path) { const r = await fetch(NODES.Hypersnap + path, { cache: 'no-store', signal: AbortSignal.timeout(12_000) }); return r.ok ? r.json() : null; }
 /** The Farcaster account this wallet holds, or 0. An account made in the Farcaster app is held by a wallet inside that app.

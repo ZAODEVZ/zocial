@@ -48,3 +48,6 @@ test('the pretend node takes a real key and refuses a stranger, a wrong hash and
   assert.equal(await put(await cast('yes')), 200); assert.equal(await put(await cast('no', await signer())), 400); const bad = await cast('yes'); bad[bad.length - 3] ^= 1; assert.equal(await put(bad), 400);
   assert.equal(node.seen().casts.length, 1);
 });
+test('the key may not edit a profile, a post can be only a name, and an empty one is refused', async () => {
+  assert.deepEqual(SCOPES, [1, 2, 3, 4, 5, 6]); assert.ok(castBody({ text: '', names: [{ fid: 5, at: 0 }] }).length); assert.throws(() => castBody({ text: '' }), /Write something/);
+});
