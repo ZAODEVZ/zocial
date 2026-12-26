@@ -16,7 +16,7 @@ The contract never holds money. It has no owner, no admin and no fee. If one par
 
 ```
 node contract/tips/build.mjs           # TipSplit.sol to TipSplit.json
-node --test contract/tips/             # 11 tests on a small chain on this PC
+node --test contract/tips/tips.test.mjs   # 11 tests on a small chain on this PC
 node contract/tips/simulate-base.mjs   # dry run on live Base, real USDC and treasuries, sends nothing
 ```
 
