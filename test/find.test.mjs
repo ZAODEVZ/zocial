@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import { beforeEach, test } from 'node:test';
+import { find, forget, hearths, songs, tools } from '../supabase/functions/zocial/find.mjs';
+const S = { title: 'SPARK', artist: 'IMan Afrikah', embedUrl: 'https://www.songchainn.com/embed/iman-afrikah/spark', audioUrl: 'https://x.r2.dev/IMAN%20-%20SPARK.mp3' };
+let asked, at; const deps = (f) => ({ now: () => at, look: async (u) => { asked.push(u); return f(u); } }), get = (q, d) => find(new URLSearchParams(q), d);
+const sparkz = deps((u) => ({ ok: true, data: u.includes('listen') ? [{ name: 'IMan', songs: [S] }] : [{ slug: 'dj-zao', name: 'DJ ZAO', bio: 'Two decks.' }, { slug: '../x', name: 'Bad' }] }));
+beforeEach(() => { forget(); asked = []; at = 1e12; });
+test('finds songs and Hearths, asks Sparkz once in five minutes', async () => {
+  assert.equal((await get('in=songs&q=iman spark', sparkz)).body.found[0].url, 'https://www.songchainn.com/iman-afrikah/spark'); assert.equal((await get('song=iman-afrikah/spark', sparkz)).body.found[0].title, 'SPARK');
+  assert.equal((await get('song=nope/nope', sparkz)).status, 404); assert.deepEqual((await get('in=songs&q=zzz', sparkz)).body.found, []); assert.equal(asked.length, 1);
+  assert.deepEqual((await get('in=hearths&q=decks', sparkz)).body.found, [{ title: 'DJ ZAO', about: 'Two decks.', url: 'https://trysparkz.com/c/dj-zao' }]);
+  at += 6 * 60_000; await get('in=songs&q=spark', sparkz); assert.equal(asked.length, 3);
+  at += 6 * 60_000; assert.equal((await get('in=songs&q=spark', deps(() => { throw new Error('down'); }))).body.found.length, 1); // the older list still works
+});
+test('tools: only ones with a page to open, and what is typed cannot change the question', async () => {
+  const d = deps(() => ({ servers: [{ server: { name: 'a/b', title: 'Music', description: 'x', websiteUrl: 'https://a.example/' } }, { server: { name: 'c/d', repository: { url: 'https://github.com/c/d' } } }, { server: { name: 'e' } }, { server: { name: 'f', websiteUrl: 'javascript:alert(1)' } }, {}] }));
+  assert.deepEqual((await get({ in: 'tools', q: 'mu&limit=9 #x' }, d)).body.found.map((t) => t.url), ['https://a.example/', 'https://github.com/c/d']); assert.ok(asked[0].includes('search=mu%20limit%209%20x&limit=30'));
+});
+test('refuses nonsense and says when it is down', async () => {
+  for (const q of ['in=songs&q=a', 'in=passwords&q=abc', '']) assert.equal((await get(q, sparkz)).status, 400, q); assert.equal((await get('in=tools&q=abc', deps(() => { throw new Error('down'); }))).status, 502);
+  for (const f of [songs, hearths, tools]) for (const bad of [null, {}, 'x', [null], [{ songs: [null, {}] }]]) assert.deepEqual(f(bad), []);
+});

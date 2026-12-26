@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import * as music from '../src/music.js';
 import { clock, fromAudius, fromSongchainn, lookup, plain, playable, search } from '../src/music.js';
 import { songOf } from '../src/text.js';
 const ID = '94e4377c-bb84-4bea-8b3f-324e1aded3e5';
@@ -34,3 +35,9 @@ test('a failed lookup can be tried again, a good one is kept', async () => {
   assert.equal((await lookup(url)).title, 'Designer'); await lookup(url); assert.equal(n, 2);
 });
 test('time reads as minutes and seconds', () => { assert.equal(clock(79), '1:19'); assert.equal(clock(5), '0:05'); assert.equal(clock(NaN), '0:00'); });
+test('Sparkz songs come through our server, play by their named link, and show once', async () => {
+  const s = { site: 'Sparkz', title: 'SPARK', artist: 'IMan Afrikah', url: 'https://www.songchainn.com/iman-afrikah/spark', audio: 'https://x.r2.dev/s.mp3' }, asked = [];
+  music.use('https://api.test'); answer((u) => { asked.push(u); return u.startsWith('https://api.test') ? { found: [s] } : u.includes('audius') ? { data: [] } : [{ ...row, title: 'Spark', artist_name: 'IMAN AFRIKAH' }]; });
+  assert.deepEqual((await search('spark')).songs, [s]); assert.equal(playable(s.url).key, 'iman-afrikah/spark'); assert.equal(playable('https://songchainn.com/artist/1'), null);
+  assert.equal((await lookup('https://songchainn.com/iman-afrikah/big-moves')).title, 'SPARK'); assert.ok(asked.at(-1).endsWith('/find?song=iman-afrikah%2Fbig-moves')); music.use('');
+});

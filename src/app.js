@@ -488,7 +488,7 @@ async function writePage(r, stale) {
   const song = () => sheet('Add a song', (close) => {
     const add = (u, name = '') => { close(); put(`${text.value && !/\s$/.test(text.value) ? ' ' : ''}${name}${u}`); };
     const i = el('input', { type: 'search', class: 'field', placeholder: 'Song or artist, or paste a link', 'aria-label': 'Song or artist, or a link', autofocus: true, autocomplete: 'off' });
-    const list = el('div', { class: 'songs', 'aria-live': 'polite' }), sites = ['All', 'SONGCHAINN', 'Audius']; let site = 'All', turn = 0, wait;
+    const list = el('div', { class: 'songs', 'aria-live': 'polite' }), sites = ['All', 'Sparkz', 'SONGCHAINN', 'Audius']; let site = 'All', turn = 0, wait;
     const say = (t) => list.replaceChildren(el('p', { textContent: t }));
     const look = async () => {
       clearTimeout(wait); const q = i.value.trim(), mine = ++turn;
@@ -589,7 +589,7 @@ async function show() {
 }
 async function start() {
   const json = async (f) => { const r = await fetch(f, { cache: 'no-store' }); if (!r.ok) throw new Error(f); return r.json(); };
-  base.open(await json('config.json'));
+  base.open(await json('config.json')); music.use(base.cfg.api);
   const hide = (h) => { for (const p of h.posts) hidden.posts.add(String(p)); for (const a of h.people) hidden.people.add(a.toLowerCase()); };
   await Promise.all([json('hidden.json').then(hide).catch(() => {}), photo.canPhoto() && Promise.race([json(`${base.cfg.api}/hidden`).then(hide).catch(() => {}), new Promise((r) => setTimeout(r, 2500))])]);
   if (base.chain.practice || base.chain.test) { $('#mode').hidden = false; $('#mode').textContent = base.chain.practice ? 'Practice mode. Nothing here goes on Base. It is wiped when practice closes.' : 'Test version, on Base Sepolia. Posts here use free test ETH.'; }
