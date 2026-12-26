@@ -92,17 +92,20 @@ async function rightChain() {
 }
 /** Asks the wallet to sign plain words. Costs nothing and sends nothing. */
 export const signText = (text) => wallet.provider.request({ method: 'personal_sign', params: [stringToHex(text), wallet.address] });
-/** Signs and sends one call to the contract. Gives the matching event back, so the caller knows it really happened. */
-export async function write(functionName, args, eventName, sent = () => {}) {
+/** Signs and sends one call to any contract, and waits until it is in a block. Gives the receipt. */
+export async function send(to, data, sent = () => {}) {
   await rightChain();
   if (!chain.practice && (await client.getBalance({ address: wallet.address })) === 0n) throw new Error(`This wallet has no ETH on ${chain.name}. You need a little for the network fee.`);
   const from = wallet.address;
   if (wallet.tap && !(await askTap(wallet.name))) throw Object.assign(new Error('Cancelled'), { code: 4001 });
-  const hash = await wallet.provider.request({ method: 'eth_sendTransaction', params: [{ from, to: cfg.address, value: '0x0', data: encodeFunctionData({ abi: ABI, functionName, args }) }] });
-  sent();
-  let r;
-  try { r = await client.waitForTransactionReceipt({ hash, timeout: 90_000 }); }
-  catch { throw Object.assign(new Error(`Sent, but ${chain.name} has not confirmed it yet. Check your wallet before you try again.`), { sent: true }); }
+  const hash = await wallet.provider.request({ method: 'eth_sendTransaction', params: [{ from, to, value: '0x0', data }] });
+  sent(hash);
+  try { return { ...(await client.waitForTransactionReceipt({ hash, timeout: 90_000 })), hash, sender: from }; }
+  catch { throw Object.assign(new Error(`Sent, but ${chain.name} has not confirmed it yet. Check your wallet before you try again.`), { sent: true, hash }); }
+}
+/** One call to the Zocial contract. Gives the matching event back, so the caller knows it really happened. */
+export async function write(functionName, args, eventName, sent = () => {}) {
+  const r = await send(cfg.address, encodeFunctionData({ abi: ABI, functionName, args }), sent), from = r.sender;
   const event = r.logs.filter((l) => l.address.toLowerCase() === cfg.address.toLowerCase()).map((l) => { try { return decodeEventLog({ abi: ABI, ...l }); } catch { return null; } }).find((l) => l?.eventName === eventName && (l.args.author ?? l.args.who).toLowerCase() === from.toLowerCase()); // one transaction can carry other people's posts too
   if (r.status !== 'success' || !event) throw new Error('That did not go through. Nothing was written.');
   return event.args;
