@@ -55,13 +55,15 @@ export function make(app) {
     if (ch && !has('channels', ch)) toggle('channels', ch);
     main.replaceChildren(bar(), modes(true), el('div', { class: 'saysrow' }, says('Free, and you can delete it.', 'Kept by The ZAO, not on Base.'), tools()), !on() && none('Casual is off on this device.', 'Turn it on to write small things for free. Your wallet asks you once, then not again for 90 days.', btn('Turn on casual', () => start(), 'white')) || '', chan, list); chips();
     const more = el('div', { class: 'older' }, btn('Older posts', () => step())); let before, shown = 0;
-    const empty = () => { if (!list.querySelector('.post')) list.replaceChildren(...(on() ? [none(ch ? `Nothing in # ${ch} yet.` : 'Nothing casual yet.', 'Say the first small thing. You can delete it later.', btn('Write something', () => go('#/small'), 'white'))] : [])); };
+    const empty = () => { if (!list.querySelector('.post') && !more.isConnected) list.replaceChildren(...(on() ? [none(ch ? `Nothing in # ${ch} yet.` : 'Nothing casual yet.', 'Say the first small thing. You can delete it later.', btn('Write something', () => go('#/small'), 'white'))] : [])); };
     const step = async () => {
       if (!shown) { list.setAttribute('aria-busy', 'true'); list.replaceChildren(el('span', { class: 'sr', role: 'status', textContent: 'Getting casual posts' }), ...bones()); } else $('button', more).disabled = true;
       try {
-        const posts = await casual.feed(me(), { before, channel: ch || undefined }); if (stale()) return;
+        // A page can be all from people you hid: keep reading, up to five pages for one press.
+        let posts, seen = [];
+        for (let i = 0; i < 5 && !seen.length; i++) { posts = await casual.feed(me(), { before, channel: ch || undefined }); if (stale()) return; before = posts.at(-1)?.id ?? before; seen = posts.filter((p) => !app.hidden(p.who)); if (posts.length < 20) break; }
         if (!shown) list.replaceChildren(); more.remove(); list.removeAttribute('aria-busy');
-        list.append(...posts.filter((p) => !app.hidden(p.who)).map((p) => post(p, empty))); shown += posts.length; before = posts.at(-1)?.id;
+        list.append(...seen.map((p) => post(p, empty))); shown += posts.length;
         if (posts.length === 20) { list.append(more); $('button', more).disabled = false; } empty();
       } catch (e) {
         if (stale()) return; console.error(e); if (e.status === 403) return app.show(); // the approval ran out

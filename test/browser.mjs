@@ -145,6 +145,13 @@ try {
     await until(async () => /Friends/.test(await text('.pen .row')), 'picked'); await sleep(100); await shot('11-casual-write.png'); await press('Post', '.pen .act'); await until(async () => (await posts()) === 4, 'posted'); assert.match(await text('main .post'), /You[\s\S]*Small thing <b>one<\/b>[\s\S]*Friends/); await sleep(200); await shot('12-casual.png');
     await press('Delete', 'main .post button'); await until(() => has('dialog'), 'sure'); await press('Delete it', 'dialog button'); await until(async () => (await posts()) === 3, 'gone'); await cdp('Page.navigate', { url: SITE + '?d#/casual' }); await until(async () => (await posts()) === 3, 'still gone, still on');
   });
+  await check('casual: a page that is all from someone you hid does not hide everyone else', async () => {
+    const X = '0x' + 'ab'.repeat(20), Y = '0x' + 'cd'.repeat(20), one = (id, who, text) => ({ id, who, text, to: 'everyone', channel: null, at: 1 });
+    const pages = [Array.from({ length: 20 }, (_, i) => one(100 - i, X, 'noise')), [one(50, Y, 'Still here')]];
+    await js(`(()=>{localStorage.setItem('was',localStorage.getItem('zocial.muted')??'');localStorage.setItem('zocial.muted',${JSON.stringify(JSON.stringify([X]))});window.realFetch=fetch;const pages=${JSON.stringify(pages)};window.fetch=(u,o)=>/\\/casual(\\?|$)/.test(String(u))?Promise.resolve(new Response(JSON.stringify({posts:pages[/before/.test(o?.body??u)?1:0]}))):realFetch(u,o)})()`);
+    await open('#/casual/none1'); await open('#/casual'); await until(async () => /Still here/.test(await text()), 'the next page is read'); assert.doesNotMatch(await text(), /noise/);
+    await js(`(()=>{window.fetch=realFetch;const w=localStorage.getItem('was');localStorage.removeItem('was');w?localStorage.setItem('zocial.muted',w):localStorage.removeItem('zocial.muted')})()`);
+  });
   await check('casual: a channel, too long, and the friends list', async () => {
     await open('#/casual/beats'); await until(async () => (await posts()) === 1 && /drum pack/.test(await text()), 'channel'); await open('#/casual'); await until(() => has('.chan a'), 'chips'); assert.match(await text('.chan'), /# beats/);
     await open('#/small'); await until(() => has('.pen textarea'), 'pen'); await js(`(()=>{const t=document.querySelector('.pen textarea');t.value='x'.repeat(1003);t.dispatchEvent(new Event('input'))})()`); assert.match(await text('.pen'), /3 too many[\s\S]*Cut 3 characters/); assert.ok(await js(`document.querySelector('.pen .act').disabled`)); await js(`(()=>{const t=document.querySelector('.pen textarea');t.value='';t.dispatchEvent(new Event('input'))})()`);

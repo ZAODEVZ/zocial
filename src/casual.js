@@ -35,10 +35,11 @@ async function send(path, body) {
 /** The one time the wallet is asked, for 90 days. */
 export async function start(address) {
   const who = low(address);
-  let key = await keyOf(who);
-  if (!key) { key = await newKey(); await store('readwrite', (s) => s.put(key, who)); }
-  const a = { who, device: await deviceOf(key), until: Date.now() + DAYS * 864e5 };
-  await send('casual-open', { ...a, signature: await signText(openText({ ...a, contract: cfg.address })) });
+  const make = async () => { const k = await newKey(); await store('readwrite', (s) => s.put(k, who)); return k; };
+  let key = (await keyOf(who)) ?? (await make()), a;
+  const open = async () => { a = { who, device: await deviceOf(key), until: Date.now() + DAYS * 864e5 }; await send('casual-open', { ...a, signature: await signText(openText({ ...a, contract: cfg.address })) }); };
+  // The server never takes back a key that was turned off. If this one was, and the answer got lost, a new key asks once more.
+  try { await open(); } catch (e) { if (e.status !== 410) throw e; key = await make(); await open(); }
   remember(who, a.until);
 }
 let last = 0;
@@ -65,6 +66,6 @@ export async function feed(address, { before, channel, author } = {}) {
 /** Turns it off here and on the server. Posts stay until they are deleted. */
 export async function stop(address) {
   const who = low(address);
-  if (await keyOf(who)) { await ask(address, 'off'); await store('readwrite', (s) => s.delete(who)); }
+  if (await keyOf(who)) { try { await ask(address, 'off'); } catch (e) { if (e.status !== 403) throw e; } /* 403: it is off there already */ await store('readwrite', (s) => s.delete(who)); }
   remember(who, 0);
 }

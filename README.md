@@ -35,7 +35,7 @@ The first time you like someone, your wallet signs one free message: this device
 
 The device signs each like with its own key. The browser made that key and does not give it out, and all it can do is like. These likes are kept in our database with their signatures (`allowed` and `likes`), not on Base, so they cost nothing. The rules are in `supabase/functions/zocial/likes.mjs`. If the server does not answer, likes go on Base as before.
 
-To put it online: run the new migration, deploy the function, then publish the site, in that order.
+To put casual mode and the new feed online: merge to `main`, run `supabase/migrations/20261226140000_casual.sql`, deploy the function, then publish the site, in that order. The publish script stops on any other branch.
 
 ## Putting it online, in this order
 

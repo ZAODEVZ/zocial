@@ -16,6 +16,10 @@ test('tools: only ones with a page to open, and what is typed cannot change the 
   const d = deps(() => ({ servers: [{ server: { name: 'a/b', title: 'Music', description: 'x', websiteUrl: 'https://a.example/' } }, { server: { name: 'c/d', repository: { url: 'https://github.com/c/d' } } }, { server: { name: 'e' } }, { server: { name: 'f', websiteUrl: 'javascript:alert(1)' } }, {}] }));
   assert.deepEqual((await get({ in: 'tools', q: 'mu&limit=9 #x' }, d)).body.found.map((t) => t.url), ['https://a.example/', 'https://github.com/c/d']); assert.ok(asked[0].includes('search=mu%20limit%209%20x&limit=30'));
 });
+test('a name from somewhere else never brings its own link', () => {
+  const [t] = tools({ servers: [{ server: { name: 'a/b', title: 'Free ETH https://evil.example/claim now WWW.evil.example/x', websiteUrl: 'https://a.example/' } }] }); assert.equal(t.title, 'Free ETH now');
+  assert.deepEqual(tools({ servers: [{ server: { name: 'https://evil.example/', websiteUrl: 'https://a.example/' } }] }), []);
+});
 test('refuses nonsense and says when it is down', async () => {
   for (const q of ['in=songs&q=a', 'in=passwords&q=abc', '']) assert.equal((await get(q, sparkz)).status, 400, q); assert.equal((await get('in=tools&q=abc', deps(() => { throw new Error('down'); }))).status, 502);
   for (const f of [songs, hearths, tools]) for (const bad of [null, {}, 'x', [null], [{ songs: [null, {}] }]]) assert.deepEqual(f(bad), []);

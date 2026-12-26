@@ -5,7 +5,8 @@
 const SPARKZ = 'https://trysparkz.com', TOOLS = 'https://registry.modelcontextprotocol.io/v0/servers', KEEP = 5 * 60_000, MOST = 12;
 const BATTLES = 'https://wavewarz.info/api/public/battles?limit=40', EACH = 4, SONGS = 40, FIGHTS = 10; // songs from one artist, songs in all, battles in all
 const SLUG = /^[a-z0-9][a-z0-9-]{0,80}$/, SONG = /^https:\/\/(?:www\.)?songchainn\.com\/embed\/([a-z0-9-]{1,80})\/([a-z0-9-]{1,120})$/;
-const line = (v, most = 80) => (typeof v === 'string' ? v.replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, most) : '');
+// A name from somewhere else never brings a link of its own: it goes into posts that cannot be deleted.
+const line = (v, most = 80) => (typeof v === 'string' ? v.replace(/[\p{C}\s]+/gu, ' ').replace(/(?:[a-z][a-z\d+.-]*:\/\/|www\.)\S*/gi, '').replace(/ +/g, ' ').trim().slice(0, most) : '');
 const https = (v) => { try { const u = new URL(v); return u.protocol === 'https:' && !u.username && !u.password ? u.href : ''; } catch { return ''; } };
 export const plain = (q) => String(q ?? '').normalize('NFC').replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim().toLowerCase().slice(0, 60);
 

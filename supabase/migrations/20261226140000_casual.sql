@@ -30,12 +30,16 @@ create table public.casual_friends (
   at_ms bigint not null,
   primary key (who, friend)
 );
+-- When each person wrote, for the hourly limit only. Deleting a post does not take it out. Rows go after an hour.
+create table public.casual_writes (who text not null, at timestamptz not null default now());
+create index casual_writes_by_person on public.casual_writes (who, at);
 
+alter table public.casual_writes enable row level security;
 alter table public.casual_devices enable row level security;
 alter table public.casual_posts enable row level security;
 alter table public.casual_friends enable row level security;
-revoke all on public.casual_devices, public.casual_posts, public.casual_friends from public, anon, authenticated;
-grant select, insert, update, delete on public.casual_devices, public.casual_posts, public.casual_friends to service_role;
+revoke all on public.casual_writes, public.casual_devices, public.casual_posts, public.casual_friends from public, anon, authenticated;
+grant select, insert, update, delete on public.casual_writes, public.casual_devices, public.casual_posts, public.casual_friends to service_role;
 
 create function public.casual_open(p_who text, p_device text, p_until bigint, p_signature text) returns boolean
 language plpgsql set search_path = '' as $$
@@ -52,9 +56,11 @@ language plpgsql set search_path = '' as $$
 declare n bigint;
 begin
   perform pg_advisory_xact_lock(hashtext('casual' || p_who));
-  if (select count(*) from public.casual_posts where who = p_who and created_at > now() - interval '1 hour') >= 60 then return -1; end if;
+  delete from public.casual_writes where who = p_who and at <= now() - interval '1 hour';
+  if (select count(*) from public.casual_writes where who = p_who) >= 60 then return -1; end if;
   insert into public.casual_posts (who, body, seen_by, channel, at_ms) values (p_who, p_body, p_seen_by, p_channel, p_at)
   on conflict (who, at_ms) do nothing returning id into n;
+  if n is not null then insert into public.casual_writes (who) values (p_who); end if;
   return coalesce(n, 0);
 end $$;
 

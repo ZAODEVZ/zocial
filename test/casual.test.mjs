@@ -74,8 +74,11 @@ test('refuses what is not a post, and too many of them', async () => {
   for (let i = 0; i < 59; i++) assert.equal((await a.ask('write', { text: 'n' + i, to: 'me' }))[0], 201);
   assert.equal((await a.ask('write', { text: 'more', to: 'me' }))[0], 429); assert.equal((await a.ask('hasOwnProperty'))[0], 400); assert.equal((await call('GET', '/casual?before=x'))[0], 400);
   const first = (await a.ask('feed'))[1].posts; assert.equal(first.length, 20); assert.equal((await a.ask('feed', { before: first.at(-1).id }))[1].posts[0].id, first.at(-1).id - 1);
+  for (const p of first.slice(0, 10)) assert.equal((await a.ask('remove', { id: p.id }))[0], 200);
+  assert.equal((await a.ask('write', { text: 'again', to: 'me' }))[0], 429, 'deleting does not make room for more');
+  await q("update casual_writes set at = at - interval '61 minutes' where who = $1", [a.who]); assert.equal((await a.ask('write', { text: 'an hour later', to: 'me' }))[0], 201);
 });
 test('the public cannot reach the tables', async () => {
-  for (const t of ['casual_posts', 'casual_friends', 'casual_devices']) for (const r of ['anon', 'authenticated']) assert.equal((await q('select has_table_privilege($1,$2,$3) v', [r, 'public.' + t, 'select']))[0].v, false);
+  for (const t of ['casual_writes', 'casual_posts', 'casual_friends', 'casual_devices']) for (const r of ['anon', 'authenticated']) assert.equal((await q('select has_table_privilege($1,$2,$3) v', [r, 'public.' + t, 'select']))[0].v, false);
   assert.equal((await q("select has_function_privilege('anon','casual_feed(text,bigint,text,text,integer)','execute') v"))[0].v, false);
 });
