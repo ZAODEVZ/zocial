@@ -3,10 +3,12 @@
 import * as base from './base.js';
 import { attached } from './attach.js';
 import { all, has, note, toggle } from './device.js';
-import { beat, room, sealLight, shine, whole } from './light.js';
+import { beat, from, room, sealLight, shine } from './light.js';
+import * as music from './music.js';
 import { forToday, mix, takeTurns } from './mix.js';
 import * as player from './player.js';
 import * as snap from './snap.js';
+import { small } from './snap.js';
 import { songCard, stage } from './songcard.js';
 import { ago, clean, pieces, songOf } from './text.js';
 import { named } from './names.js';
@@ -18,15 +20,14 @@ const near = new IntersectionObserver((l) => { for (const e of l) if (e.isInters
 
 /** app: { main, go, me, card, ready, share, none, broken, tabs, bones, isGone, hidden } from app.js */
 export function make(app) {
-  const { main } = app; let songs = [], battles = [], got = null, gotAt = 0, side = null; room();
-  const face = (p, c = '') => { const n = el('span', { class: `face ${c}` }, el('b', { 'aria-hidden': 'true', textContent: [...(p?.name || '?')][0] })); if (p?.face) { const i = el('img', { alt: '', decoding: 'async', loading: 'lazy', src: p.face }); i.onerror = () => i.remove(); n.append(i); } return n; };
+  const { main } = app; let songs = [], battles = [], got = null, gotAt = 0, side = null, tell = () => {}; room();
+  const face = (p, c = '') => { const n = el('span', { class: `face ${c}` }, el('b', { 'aria-hidden': 'true', textContent: [...(p?.name || '?')][0] })); if (p?.face) { const i = el('img', { alt: '', decoding: 'async', loading: 'lazy', src: p.face }); i.onerror = () => i.remove(); n.append(i); } return n; }; // a letter stands in when there is no picture
   const hiddenOne = (c) => app.hidden.people.has(`fid:${c.fid}`) || app.hidden.posts.has(c.key) || has('muted', `fid:${c.fid}`);
 
   // ---------- one thing in the list ----------
   function frame(src, name) {
-    const img = el('img', { alt: `Picture from ${name}`, decoding: 'async' }), box = el('a', { class: 'pic2 coming', href: src, target: '_blank', rel: 'noopener noreferrer nofollow', 'aria-label': 'Open the picture' }, whole(img));
-    img.onload = () => { box.style.setProperty('--r', (img.naturalWidth / img.naturalHeight).toFixed(4)); box.classList.remove('coming'); };
-    img.onerror = () => box.remove(); box.start = () => { img.src = src; }; near.observe(box); box.img = img; return box;
+    const pic = from(src, { wide: 1100, wait: true, alt: `Picture from ${name}`, gone: () => box.remove() }), img = pic.lastChild, box = el('a', { class: 'pic2 coming', href: src, target: '_blank', rel: 'noopener noreferrer nofollow', 'aria-label': 'Open the picture' }, pic);
+    img.addEventListener('load', () => { box.style.setProperty('--r', (img.naturalWidth / img.naturalHeight).toFixed(4)); box.classList.remove('coming'); }); box.start = pic.start; box.lamp = pic.lamp; near.observe(box); return box;
   }
   const tag = (t, c) => el('span', { class: `tag ${c}`, textContent: t });
   const by = (pic, name, sub, right) => el('header', { class: 'by' }, pic, el('div', {}, el('b', { dir: 'auto', textContent: name }), el('small', { textContent: sub })), right);
@@ -58,34 +59,44 @@ export function make(app) {
     const big = !pic && !inside && text.length < 130, link = !inside && links.find((l) => !text.includes(bare(l)) && !/^https:\/\/(farcaster\.xyz|warpcast\.com)\//.test(l));
     const f = face(who), n = el('article', { class: `post2 cast ${big && text ? 'loud2' : pic || inside ? '' : 'talk2'}`, 'data-cast': c.key }, by(f, who.name, `${who.handle ? `@${who.handle}, ` : ''}${when(c.at)}`, tag('Farcaster', 'far')),
       pic && frame(pic, who.name), inside?.node, text && says(text, big), link && el('a', { class: 'lnk', href: link, target: '_blank', rel: 'noopener noreferrer nofollow ugc' }, icon('up'), el('span', { textContent: bare(link) })), castActs(c));
-    n.light = () => { const i = $('.pic2 img, .zs img, .sp-art img', n) || $('.face img', n); return i?.naturalWidth ? i : null; }; n.kind = 'cast'; n.fid = c.fid; return n;
+    n.light = () => { const p = $('.pic2', n)?.lamp(); if (p) return p; const i = $('.sp-art img', n) || $('.face img', n); return i?.naturalWidth ? i : null; }; n.kind = 'cast'; n.fid = c.fid; return n;
   }
   function battleCard(b) {
-    const [x, y] = b.sides, all2 = x.sol + y.sol, half = (s, c) => { const i = el('img', { alt: '', decoding: 'async', src: s.cover }); i.onerror = () => i.remove(); return el('div', { class: `half ${c}` }, i); };
+    const [x, y] = b.sides, all2 = x.sol + y.sol, half = (s, c) => { const pic = from(s.cover, { wide: 480, more: [() => s.link && music.lookup(s.link).then((t) => small(t?.cover, 480)), () => small(s.face, 480)] }), h = el('div', { class: `half ${c}` }, pic); h.lamp = pic.lamp; return h; }; // Audius moves its covers about, so ask it again, then show the artist
     const name = (s, i) => el('div', { class: b.won === i ? 'won' : '' }, el('b', { dir: 'auto', textContent: s.artist }), b.won === i && el('strong', { textContent: b.votes ? `Won, fans ${b.votes[i - 1]} to ${b.votes[2 - i]}` : 'Won' }), el('small', { textContent: `${s.sol.toFixed(3)} SOL traded` }));
     const ring = el('div', { class: 'ring' }, half(x, 'a'), half(y, 'b'), el('div', { class: 'names' }, name(x, 1), name(y, 2))); ring.style.setProperty('--to', all2 ? Math.round(44 + x.sol / all2 * 12) : 50);
     const n = el('article', { class: 'post2 fight' }, by('', `${x.song} against ${y.song}`, b.live ? 'Battle, live now' : `Battle, ${when(b.at)}`, tag('WaveWarZ', 'ww')), ring,
       el('div', { class: 'acts' }, el('a', { class: 'lnk', href: b.url, target: '_blank', rel: 'noopener noreferrer' }, icon('up'), el('span', { textContent: b.live ? 'Watch the battle' : 'See the battle' })), el('button', { type: 'button', 'aria-label': 'Share', onclick: () => app.share({ words: `${x.song} by ${x.artist} against ${y.song} by ${y.artist} on WaveWarZ`, url: b.url }) }, icon('send'))));
-    n.light = () => { const i = $(b.won === 2 ? '.b img' : '.a img', n); return i?.naturalWidth ? i : null; }; n.kind = 'battle'; return n;
+    n.light = () => $(b.won === 2 ? '.half.b' : '.half.a', n).lamp(); n.kind = 'battle'; return n;
   }
   const songPost = (s) => songCard(s, { foot: el('div', { class: 'acts' }, el('button', { type: 'button', 'aria-label': 'Say something about it', onclick: () => { note('draft', `${s.title} by ${s.artist} ${s.url}`.slice(0, 270)); app.go('#/write'); } }, icon('talk')), el('button', { type: 'button', 'aria-label': 'Share', onclick: () => app.share({ words: `${s.title} by ${s.artist}`, url: s.url }) }, icon('send'))) });
   function baseCard(p) { const n = app.card(p); n.kind = 'base'; n.light = () => $('.shot img', n) || sealLight(p.author); return n; }
-  const put = (it) => (it.cast ? castCard(it.cast, it.who) : it.post ? baseCard(it.post) : it.song ? songPost(it.song) : battleCard(it.battle));
+  /** A Farcaster post whose writer is still being asked for keeps its place with bones. */
+  function castSoon(it) {
+    if (it.who) return castCard(it.cast, it.who);
+    const n = el('article', { class: 'post2 cast bone', 'data-cast': it.cast.key }, el('div', { class: 'by' }, el('span', { class: 'face' }), el('div', {}, el('i'))), el('i'), el('i')); n.light = () => null; n.kind = 'cast';
+    dressed([it.cast]).then(([d]) => { if (!d) return n.remove(); Object.assign(it, d); const c = castCard(it.cast, it.who); c.className += ` ${n.classList.contains('go') ? 'go' : ''}`; n.now = c; n.replaceWith(c); soon(); }); return n;
+  }
+  const put = (it) => (it.cast ? castSoon(it) : it.post ? baseCard(it.post) : it.song ? songPost(it.song) : battleCard(it.battle));
 
   // ---------- where it comes from ----------
   const quiet = () => base.chain.practice && !base.cfg.real; // practice asks nobody outside this computer
-  async function lists() { if (!base.cfg.api) return; const r = await fetch(`${base.cfg.api}/feed`, { signal: AbortSignal.timeout(20_000) }); if (!r.ok) throw new Error('feed'); const x = await r.json(); songs = forToday(x.songs); battles = x.battles; }
+  const kept = (() => { try { const k = JSON.parse(note('feed')); return Array.isArray(k?.songs) && Array.isArray(k?.battles) && Array.isArray(k?.casts) ? k : null; } catch { return null; } })(); // what was here last time, to open with at once
+  async function lists() { if (!base.cfg.api) return null; const r = await fetch(`${base.cfg.api}/feed`, { signal: AbortSignal.timeout(20_000) }); if (!r.ok) throw new Error('feed'); return r.json(); }
   async function dressed(casts) { return (await Promise.all(casts.map(async (c) => { const who = await snap.person(c.fid).catch(() => null); return who && { at: c.at, cast: { ...c, words: await snap.withNames(c) }, who }; }))).filter(Boolean); }
-  /** Everything for one visit, kept for two minutes. Any part may fail: the others still show. */
+  const setLists = (x) => { if (!x) return; songs = forToday(x.songs); battles = x.battles; };
+  /** Everything for one visit, kept for two minutes. Each part shows as soon as it is here, and any part may fail. */
   function gather() {
     if (got && Date.now() - gotAt < 120_000) return got; gotAt = Date.now();
-    const parts = { base: base.cfg.address ? base.read('latest', [0n, 20n]).then(app.ready) : Promise.resolve([]), casts: quiet() ? Promise.resolve([]) : snap.newest(CHANNELS), lists: lists() };
-    got = Promise.allSettled(Object.values(parts)).then(([b, c, l]) => { const down = [b, c, l].filter((x) => x.status === 'rejected'); for (const d of down) console.warn(d.reason); if (down.length === 3) throw b.reason; if (down.length) gotAt = 0; return { posts: b.value ?? [], casts: c.value ?? [], down: { base: b.status === 'rejected', casts: c.status === 'rejected', lists: l.status === 'rejected' } }; });
-    got.catch(() => { got = null; }); return got;
+    const g = { posts: got?.posts ?? [], casts: got?.casts ?? (quiet() ? [] : kept?.casts ?? []), down: 0, left: 3 }; if (!songs.length && !quiet() && kept) setLists(kept);
+    const part = (p, use) => p.then(use, (e) => { console.warn(e); g.down++; gotAt = 0; }).then(() => { g.left--; tell(g); });
+    g.all = Promise.all([part(base.cfg.address ? base.read('latest', [0n, 20n]).then(app.ready) : Promise.resolve([]), (x) => { g.posts = x; }), part(quiet() ? Promise.resolve([]) : snap.newest(CHANNELS), (x) => { g.casts = x; }), part(lists(), setLists)])
+      .then(() => { if (!quiet() && !g.down) try { note('feed', JSON.stringify({ casts: g.casts.slice(0, 40), songs, battles })); } catch { /* no room on this device */ } });
+    return (got = g);
   }
 
   // ---------- the list on the page ----------
-  let cur = null, due = false, y0 = 0;
+  let cur = null, due = false, y0 = 0; const ones = new Map(); // one object for each Farcaster post, so its writer is asked for once
   function look() {
     due = false; const l = $('.list2'); if (!l) return; const mid = innerHeight * .46; let best = null, far = 1e9;
     for (const n of l.children) { if (!n.light) continue; const r = n.getBoundingClientRect(); if (r.bottom < -600) continue; if (r.top > innerHeight + 200) break; if (r.top < innerHeight * .82 && r.bottom > 60) n.classList.add('go'); const d = r.top > mid ? r.top - mid : r.bottom < mid ? mid - r.bottom : 0; if (d < far) { far = d; best = n; } }
@@ -99,15 +110,28 @@ export function make(app) {
   player.onChange((s) => side?.follow(s));
   const asSong = (s) => { const it = player.songAt(s); for (const k of ['title', 'artist', 'cover', 'audio']) it[k] ||= s[k]; return it; };
 
-  function fill(box, items, stale, end) {
-    let at = 0; const more = el('div', { class: 'more2' });
-    const step = () => { if (stale()) return; const next = items.slice(at, at += 7).map(put); more.before(...next); if (at >= items.length) { more.replaceWith(end); watch.disconnect(); } else later(() => { watch.unobserve(more); watch.observe(more); }); look(); };
-    const watch = new IntersectionObserver((l) => { if (l.some((e) => e.isIntersecting)) step(); }, { rootMargin: '1200px' });
-    box.replaceChildren(more); step(); return { all: () => { while (at < items.length) step(); } };
+  const keyOf = (it) => (it.cast ? it.cast.key : it.post ? `b${it.post.id}` : it.song ? it.song.url : it.battle.url);
+  /** Puts things on the page a few at a time, as someone gets near the end. set() takes a newer list: at the top it takes over, further down only what comes next changes. */
+  function filler(box, stale) {
+    const made = new Map(), more = el('div', { class: 'more2' }); let items = [], at = 0, done = false, last = null;
+    const node = (it) => { const k = keyOf(it); let n = made.get(k); if (n?.now) n = n.now; if (!n) n = put(it); made.set(k, n); return n; };
+    const step = () => { if (stale()) return; const next = items.slice(at, at += 7).map(node); more.before(...next); if (at >= items.length && done) { last ??= el('p', { class: 'end2', textContent: 'That is everything for now.' }); more.after(last); more.hidden = true; } else later(() => { watch.unobserve(more); watch.observe(more); }); look(); };
+    const watch = new IntersectionObserver((l) => { if (at < items.length && l.some((e) => e.isIntersecting)) step(); }, { rootMargin: '1200px' });
+    const show = new Set(), current = () => [...box.children].filter((n) => n !== more && n !== last);
+    return { all: () => { while (at < items.length) step(); }, set(list, finished) {
+      done = finished; const first = !more.isConnected; if (first) box.replaceChildren(more);
+      if (first || scrollY < 160) { const count = Math.max(7, at); items = list; const want = items.slice(0, count).map(node); for (const n of current()) if (!want.includes(n)) n.remove(); let spot = box.firstChild; for (const n of want) { if (n === spot) spot = spot.nextSibling; else box.insertBefore(n, spot); } at = want.length; }
+      else { const here = new Set(current()), old = items.slice(0, at).filter((it) => here.has(node(it))); show.clear(); for (const it of old) show.add(keyOf(it)); items = [...old, ...list.filter((it) => !show.has(keyOf(it)))]; at = old.length; }
+      more.hidden = false; last?.remove(); if (at >= items.length) step(); else later(() => { watch.unobserve(more); watch.observe(more); }); look();
+    } };
   }
   function people(posts, jump) {
     const l = [], had = new Set(), me = app.me(); for (const p of posts) { const k = p.cast ? `f${p.cast.fid}` : p.post.author.toLowerCase(); if (!had.has(k) && k !== me?.toLowerCase()) { had.add(k); l.push(p); } }
-    const row = el('div', { class: 'faces2', role: 'group', 'aria-label': 'People here' }, l.slice(0, 16).map((p) => el('button', { type: 'button', onclick: () => jump(p) }, el('span', { class: `f ${Date.now() / 1000 - p.at < 172_800 ? 'new' : ''}` }, p.cast ? face(p.who) : seal(p.post.author)), el('b', { textContent: p.cast ? p.who.name.split(/[ |]/)[0] : named(p.post.author) }))));
+    const row = el('div', { class: 'faces2', role: 'group', 'aria-label': 'People here' }, l.slice(0, 16).map((p) => {
+      const f = el('span', { class: `f ${Date.now() / 1000 - p.at < 172_800 ? 'new' : ''}` }, p.cast ? face(p.who) : seal(p.post.author)), b = el('b', { textContent: p.cast ? p.who?.name.split(/[ |]/)[0] ?? '' : named(p.post.author) });
+      if (p.cast && !p.who) snap.person(p.cast.fid).then((w) => { f.replaceChildren(face(w)); b.textContent = w.name.split(/[ |]/)[0]; }, () => {});
+      return el('button', { type: 'button', onclick: () => jump(p) }, f, b);
+    }));
     let by1 = !calm.matches, x = 0, d = 1; for (const e of ['pointerdown', 'wheel', 'focusin']) row.addEventListener(e, () => { by1 = false; }, { passive: true });
     const t = setInterval(() => { if (!row.isConnected && x) return clearInterval(t); if (!by1 || document.hidden || scrollY > 140) return; const m = row.scrollWidth - row.clientWidth; if (m < 4) return; x += d * .6; if (x > m || x < 0) d *= -1; row.scrollLeft = x; }, 33);
     return el('div', { class: 'people2' }, el('a', { class: 'mine2', href: '#/write' }, el('span', { class: 'f' }, me ? seal(me) : face({ name: 'Z', face: 'icon-192.png' }), el('i', {}, icon('plus'))), el('b', { textContent: 'Write' })), row);
@@ -115,15 +139,20 @@ export function make(app) {
   async function page(r, stale) {
     const kind = r.page, box = el('section', { class: 'list2', 'aria-label': 'Posts' }), top = el('div'); cur = null;
     main.replaceChildren(app.tabs(kind, top), box); box.replaceChildren(...app.bones());
-    let g; try { g = await gather(); } catch (e) { if (!stale()) box.replaceChildren(app.broken(e, () => app.show())); return; } if (stale()) return;
-    const casts = kind === 'music' ? g.casts.filter((c) => c.links.some((l) => songOf(l))) : kind === 'battles' ? [] : g.casts, mineOnly = kind === 'music' ? g.posts.filter((p) => songOf(p.text)) : kind === 'battles' ? [] : g.posts;
-    const posts = takeTurns([...(await dressed(casts.filter((c) => !hiddenOne(c)))), ...mineOnly.filter((p) => !app.isGone(p)).map((p) => ({ at: Number(p.time), post: p }))].sort((a, b) => b.at - a.at), (p) => (p.cast ? p.cast.fid : p.post.author)); if (stale()) return;
-    const S = songs.map((song) => ({ song })), B = battles.map((battle) => ({ battle })), items = kind === 'music' ? mix(posts, S, [], { song: true }) : kind === 'people' ? posts : kind === 'battles' ? B : mix(posts, S.slice(wide.matches ? 1 : 0), B, { song: !wide.matches });
-    if (!items.length) return box.replaceChildren(Object.values(g.down).some(Boolean) ? app.broken(new Error('nothing came'), () => app.show()) : app.none(kind === 'battles' ? 'No battles right now.' : 'Nothing here yet.', kind === 'battles' ? 'When artists go head to head on WaveWarZ, it shows here.' : 'The first posts will show here.', btn('Write something', () => app.go('#/write'), 'gold')));
-    const l = fill(box, items, stale, el('p', { class: 'end2', textContent: 'That is everything for now.' }));
+    centre();
+    const l = filler(box, stale); let posts = [], listening = false, faces = '';
     const jump = (p) => { const find = () => (p.cast ? $(`[data-cast="${p.cast.key}"]`, box) : $(`[data-post="${p.post.id}"]`, box)); if (!find()) l.all(); find()?.scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth', block: 'center' }); };
-    if (['latest', 'people'].includes(kind) && posts.length) top.replaceChildren(people(posts, jump));
-    if (kind === 'latest' || kind === 'people') listen(box, posts, stale);
+    const paint = (g) => {
+      if (stale()) return; const music1 = kind === 'music', none = kind === 'battles';
+      const casts = none ? [] : g.casts.filter((c) => !hiddenOne(c) && (!music1 || c.links.some((x) => songOf(x)))), own = none ? [] : g.posts.filter((p) => !app.isGone(p) && (!music1 || songOf(p.text)));
+      posts = takeTurns([...casts.map((c) => (ones.get(c.key) ?? ones.set(c.key, { at: c.at, cast: c }).get(c.key))), ...own.map((p) => ({ at: Number(p.time), post: p }))].sort((a, b) => b.at - a.at), (p) => (p.cast ? p.cast.fid : p.post.author));
+      const S = songs.map((song) => ({ song })), B = battles.map((battle) => ({ battle })), items = music1 ? mix(posts, S, [], { song: true }) : kind === 'people' ? posts : none ? B : mix(posts, S.slice(wide.matches ? 1 : 0), B, { song: !wide.matches });
+      if (!items.length) { if (g.left) return; return box.replaceChildren(g.down ? app.broken(new Error('nothing came'), () => app.show()) : app.none(none ? 'No battles right now.' : 'Nothing here yet.', none ? 'When artists go head to head on WaveWarZ, it shows here.' : 'The first posts will show here.', btn('Write something', () => app.go('#/write'), 'gold'))); }
+      l.set(items, !g.left);
+      const who = posts.map((p) => (p.cast ? p.cast.fid : p.post.author)).join(); if (['latest', 'people'].includes(kind) && posts.length && who !== faces && scrollY < 160) { faces = who; top.replaceChildren(people(posts, jump)); }
+      if (!listening && !g.left && (kind === 'latest' || kind === 'people')) { listening = true; listen(box, posts, stale); }
+    };
+    tell = paint; const g = gather(); if (g.casts.length || g.posts.length || songs.length) paint(g);
   }
   /** Someone posted while you were reading: a small face comes down. Nothing moves until you tap it. */
   function listen(box, posts, stale) {
@@ -135,11 +164,13 @@ export function make(app) {
     }, 60_000);
   }
   /** The big player at the side, on a wide screen. */
-  async function aside(node) { await gather().catch(() => {}); if (!songs.length) return false; side = stage(songs); if (player.tune.song) side.follow(player.tune.song); node.replaceChildren(side); return true; }
+  async function aside(node) { const g = gather(); if (!songs.length) { node.replaceChildren(el('div', { class: 'stage' }, el('div', { class: 'whole wait' }))); await g.all; } if (!songs.length) return false; side = stage(songs); if (player.tune.song) side.follow(player.tune.song); node.replaceChildren(side); return true; }
   /** Farcaster posts saved on this device. */
   async function saved(stale) {
     const keys = all('saved').filter((k) => k.startsWith('c:')).map((k) => k.slice(2)); if (!keys.length || quiet()) return [];
     const l = (await Promise.all(keys.slice(0, 40).map((k) => snap.one(k).catch(() => null)))).filter(Boolean), d = await dressed(l); return stale() ? [] : d.map(put);
   }
-  return { page, aside, saved, look };
+  /** Brings the chosen kind into sight on a phone. */
+  const centre = () => { const row = $('.kinds'), on = $('.kinds .on'); if (row && on) row.scrollLeft += on.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - on.offsetWidth) / 2; };
+  return { page, aside, saved, look, centre };
 }

@@ -312,6 +312,7 @@ const pages = {
     const inline = me() && el('a', { class: 'inline', href: '#/write' }, seal(me()), el('span', { textContent: 'Say something that stays' }), el('em'));
     casualSide.setMode('base');
     main.replaceChildren(...[tabs('base'), casual.modes(false), casual.says('Public, and there for good.', 'Written on Base for a small network fee. Nobody can delete it, not even you.'), appCard(), pill, inline, box].filter(Boolean));
+    feed.centre();
     let next = 0n, seen = null;
     await list(box, async () => { if (next === 1n) return { posts: [], end: true }; const posts = await read('latest', [next, PAGE]); if (posts.length) { next = posts.at(-1).id; seen ??= posts[0].id; } return { posts, end: posts.length < Number(PAGE) || next === 1n }; }, stale,
       { empty: () => none('No posts yet. Yours can be No. 1.', 'Write a few words. They stay for ever.', btn('Write the first one', () => go('#/write'), 'gold'), '0x' + '4'.repeat(40)) });

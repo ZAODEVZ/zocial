@@ -25,14 +25,18 @@ export function castOf(m) {
   const links = (b.embeds ?? []).map((e) => e?.url).filter((u) => { try { return new URL(u).protocol === 'https:'; } catch { return false; } });
   return text || links.length ? { key: `${d.fid}:${m.hash}`, fid: d.fid, hash: m.hash, at: d.timestamp + EPOCH, text, links, names } : null;
 }
-/** A picture address we are willing to load. Farcaster keeps most of them on one host that can send a small one: 7 KB in place of 160. */
+/** A picture address we are willing to load, as a small copy. Farcaster's own host can send one. For the rest images.weserv.nl makes it:
+ * 40 KB in place of 2 MB for most covers. It only ever gets the address of a picture that is already public. */
 export function small(url, wide = 168) {
-  try { const u = new URL(url); if (u.protocol !== 'https:' || u.username) return ''; if (u.hostname === 'imagedelivery.net') { const p = u.pathname.split('/'); if (p.length > 3) return `${u.origin}/${p[1]}/${p[2]}/w=${wide}`; } return u.href; } catch { return ''; }
+  try { const u = new URL(url); if (u.protocol !== 'https:' || u.username) return ''; if (u.hostname === 'imagedelivery.net') { const p = u.pathname.split('/'); if (p.length > 3) return `${u.origin}/${p[1]}/${p[2]}/w=${wide}`; } return `https://wsrv.nl/?url=${encodeURIComponent(u.href)}&w=${wide}&we&output=webp&q=80`; } catch { return ''; }
 }
 const PICTURE = /\.(png|jpe?g|webp|gif|avif)$/i;
-/** The first picture among the links of a post, big enough for a screen, or ''. */
-export const pictureOf = (c) => { const u = c.links.find(isPicture); return u ? small(u, 1200) : ''; };
+/** The first picture among the links of a post, or ''. */
+export const pictureOf = (c) => c.links.find(isPicture) ?? '';
 export const isPicture = (l) => { const x = new URL(l); return x.hostname === 'imagedelivery.net' || PICTURE.test(x.pathname); };
+// Names and faces are kept on this device for a day, so the feed does not ask for the same people every time.
+const BOOK = 'zocial.people', book = (() => { try { return new Map(JSON.parse(localStorage.getItem(BOOK)).filter(([, , at]) => Date.now() - at < 864e5).map(([f, p, at]) => [f, [p, at]])); } catch { return new Map(); } })();
+let later; const write = () => { clearTimeout(later); later = setTimeout(() => { try { localStorage.setItem(BOOK, JSON.stringify([...book].slice(-300).map(([f, [p, at]]) => [f, p, at]))); } catch { /* full, or not in a browser */ } }, 1500); later.unref?.(); };
 const people = new Map();
 /** The name and picture of an account. An account with no name shows its number. */
 export function person(fid) {
@@ -48,7 +52,7 @@ export function person(fid) {
       }
       if (down) throw down; return { fid, handle: '', name: `No. ${fid}`, face: '' };
     };
-    const p = get(); people.set(fid, p); p.catch(() => people.delete(fid));
+    const had = book.get(fid), p = had ? Promise.resolve(had[0]) : get().then((x) => { book.set(fid, [x, Date.now()]); write(); return x; }); people.set(fid, p); p.catch(() => people.delete(fid));
   }
   return people.get(fid);
 }

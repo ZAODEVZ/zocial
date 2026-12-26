@@ -1,5 +1,6 @@
 // The room lights up with whatever you are looking at. Two tiny drawings of the picture, blown up and cross faded, slowly turning.
 // Nothing is blurred live, so an old phone can do it. The same trick fills the space beside a picture, so no picture has to be cut.
+import { small } from './snap.js';
 import { el, sealSvg } from './ui.js';
 const SIZE = 28;
 function paint(c, img, filter, lift) {
@@ -13,6 +14,18 @@ export function whole(img, c = '') {
   const draw = () => { if (img.naturalWidth) { paint(glow, img, 'blur(1.5px) saturate(1.5) brightness(.7)'); box.classList.add('in'); } };
   img.addEventListener('load', draw); if (img.complete) draw();
   return box;
+}
+/** Shows a public picture from somewhere else, whole: a tiny one at once as a glow, then a small copy, then the original if the small one fails.
+ * more: functions that find another address when all of that fails. gone() is called when nothing works. */
+export function from(url, { wide: w = 900, more = [], gone = () => {}, wait = false, ...props } = {}) {
+  const img = el('img', { alt: '', decoding: 'async', ...props }), box = whole(img), glow = box.firstChild; box.classList.add('wait');
+  const tries = [() => small(url, w), () => url, ...more]; let at = 0, up = false;
+  const next = async () => { while (at < tries.length) { const src = await Promise.resolve(tries[at++]()).catch(() => ''); if (src && src !== img.src) { img.src = src; return; } } img.remove(); box.classList.remove('wait'); gone(); };
+  img.addEventListener('load', () => { up = true; box.classList.remove('wait'); }); img.onerror = next;
+  box.start = () => { if (at) return; next(); picture(small(url, 24)).then((t) => { if (!up && paint(glow, t, 'saturate(1.5) brightness(.7)')) box.classList.add('in'); box.dim = t; }, () => {}); };
+  /** Something to light the room with: the picture, or its tiny one while it comes. */
+  box.lamp = () => (img.naturalWidth ? img : box.dim ?? null);
+  if (!wait) box.start(); return box;
 }
 let two, at = 0, now = null, last = 0;
 export function room() { two = [el('canvas'), el('canvas')]; document.body.prepend(el('div', { id: 'light', 'aria-hidden': 'true' }, two)); }

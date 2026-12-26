@@ -1,6 +1,6 @@
 // The big song card of the home feed: the whole cover, the song's own shape running past, and one gold button.
 import * as player from './player.js';
-import { whole } from './light.js';
+import { from } from './light.js';
 import { el, icon } from './ui.js';
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), DIGITS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
 // Ten loudness readings a second, measured once from the real song by scripts/shapes.mjs. A song without them draws its line while it plays.
@@ -35,8 +35,8 @@ const again = (b) => { b.once = b.still = false; tick(); };
 export function songCard(s, { foot = '', tag = 'article' } = {}) {
   const it = player.songAt({ url: s.url, title: s.title, site: s.site }); for (const k of ['title', 'artist', 'cover', 'audio', 'long']) it[k] ||= s[k];
   const line = el('canvas', { 'aria-hidden': 'true' }), key = el('button', { type: 'button', class: 'play2', onclick: () => player.tune.press(it) }), note = el('small', { role: 'status' }), time = el('time');
-  const at = el('input', { type: 'range', min: 0, max: 1000, value: 0, step: 5, 'aria-label': `Place in ${s.title}` }), img = el('img', { alt: '', decoding: 'async', src: s.cover });
-  const box = el('div', { class: 'sp zs' }, el('div', { class: 'art' }, whole(img)), el('span', { class: 'tag song2', textContent: s.site }), el('h2', { dir: 'auto', textContent: s.title }), el('div', { class: 'wave' }, line, at), el('div', { class: 'deck' }, key, el('p', {}, el('b', { dir: 'auto', textContent: s.artist }), note), time));
+  const at = el('input', { type: 'range', min: 0, max: 1000, value: 0, step: 5, 'aria-label': `Place in ${s.title}` }), art = from(s.cover, { wide: 720 });
+  const box = el('div', { class: 'sp zs' }, el('div', { class: 'art' }, art), el('span', { class: 'tag song2', textContent: s.site }), el('h2', { dir: 'auto', textContent: s.title }), el('div', { class: 'wave' }, line, at), el('div', { class: 'deck' }, key, el('p', {}, el('b', { dir: 'auto', textContent: s.artist }), note), time));
   const long = s.title.length; box.classList.add(long > 26 ? 'xl' : long > 14 ? 'l' : 's');
   Object.assign(box, { song: it, line, drift: 0, dress() { key.is = ''; box.paint(); } });
   box.paint = () => {
@@ -51,14 +51,14 @@ export function songCard(s, { foot = '', tag = 'article' } = {}) {
   at.onpointerdown = () => { at.held = true; }; at.onpointerup = at.onpointercancel = () => { at.held = false; }; at.oninput = () => { player.tune.seek(at.value / 1000); again(box); };
   load().then((all) => { const got = all[keyOf(s.url)]; if (!got) return; box.sec = got[0]; box.shape = [...got[1]].map((c) => DIGITS.indexOf(c) / 61); box.drift = box.shape.length * .18; box.paint(); again(box); });
   player.watch(box); eye.observe(box); box.paint();
-  const n = el(tag, { class: 'post2 song3', 'aria-label': `${s.title} by ${s.artist}` }, box, foot); n.light = () => (img.naturalWidth ? img : null); n.box = box; n.kind = 'song'; return n;
+  const n = el(tag, { class: 'post2 song3', 'aria-label': `${s.title} by ${s.artist}` }, box, foot); n.light = art.lamp; n.box = box; n.kind = 'song'; return n;
 }
 
 /** The player at the side on a computer: one song big, and what comes next. */
 export function stage(songs) {
   const node = el('div', { class: 'stage' }); let now;
   const set = (s) => { if (now === s) return; now = s; const at = songs.indexOf(s), next = [0, 1, 2, 3].map((i) => songs[(Math.floor(at / 4) * 4 + i) % songs.length]).filter((x, i, l) => x && l.indexOf(x) === i);
-    node.replaceChildren(songCard(s, { tag: 'section' }), el('div', { class: 'next4' }, next.map((x) => el('button', { type: 'button', 'aria-label': `${x.title} by ${x.artist}`, 'aria-current': x === s ? 'true' : null, onclick: () => { set(x); player.tune.press(player.songAt(x)); } }, whole(el('img', { alt: '', decoding: 'async', src: x.cover })))))); };
+    node.replaceChildren(songCard(s, { tag: 'section' }), el('div', { class: 'next4' }, next.map((x) => el('button', { type: 'button', 'aria-label': `${x.title} by ${x.artist}`, 'aria-current': x === s ? 'true' : null, onclick: () => { set(x); player.tune.press(player.songAt(x)); } }, from(x.cover, { wide: 200 }))))); };
   set(songs[0]);
   node.follow = (it) => { const s = songs.find((x) => x.url === it?.url); if (s) set(s); }; return node;
 }

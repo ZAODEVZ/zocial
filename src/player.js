@@ -1,7 +1,8 @@
 // The player inside a post, and the bar that keeps the song going on every page. One sound for the whole app. The line is written from the sound itself: each stroke is the loudness measured
 // at that moment while it plays. Parts nobody has played stay a thin thread, so jumping ahead leaves an honest gap.
 import{lookup}from'./music.js';
-import{whole}from'./light.js';
+import{from}from'./light.js';
+import{small}from'./snap.js';
 const NS='http://www.w3.org/2000/svg',N=96,calm=matchMedia('(prefers-reduced-motion: reduce)');
 const P={play:'M8 5.2v13.6a1 1 0 0 0 1.5.86l11-6.8a1 1 0 0 0 0-1.72l-11-6.8A1 1 0 0 0 8 5.2z',pause:'M7 4.5h3.2v15H7zM13.8 4.5H17v15h-3.2z',again:'M12 5a7 7 0 1 1-6.7 9h2.6A4.6 4.6 0 1 0 12 7.4V11L6.4 6.2 12 1.5z',x:'M6 6l12 12M18 6L6 18'};
 const svg=(d)=>{const s=document.createElementNS(NS,'svg'),p=document.createElementNS(NS,'path');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');p.setAttribute('d',d);s.append(p);return s};
@@ -40,7 +41,7 @@ export function card(s,post){
     el('div',{className:'sp-low'},el('div',{className:'sp-line'},c,at),el('div',{className:'sp-foot'},t,side))));
   const say=el('span',{className:'sr',role:'status'});box.append(say);
   box.song=s;if(post)s.post=post;
-  box.dress=()=>{name.textContent=s.title;by.textContent=s.artist;at.setAttribute('aria-label',`Place in ${s.title}`);if(s.cover&&!art.firstChild){const i=el('img',{alt:'',decoding:'async'});const w=whole(i);i.onerror=()=>w.remove();i.src=s.cover;art.append(w)}key.is='';box.paint()};
+  box.dress=()=>{name.textContent=s.title;by.textContent=s.artist;at.setAttribute('aria-label',`Place in ${s.title}`);if(s.cover&&!art.firstChild)art.append(from(s.cover,{wide:640}));key.is='';box.paint()};
   box.paint=()=>{
     const v=tune.view(s),long=v.long||s.long||0,p=long?v.now/long:0;box.dataset.s=v.state;
     if(key.is!==v.state){key.is=v.state;const go=v.state==='playing'||v.state==='getting';key.replaceChildren(svg(P[go?'pause':v.state==='ended'||v.state==='failed'?'again':'play']));
@@ -94,6 +95,6 @@ function bar(){const s=tune.song;if(!dock){if(!s)return;const img=el('img',{alt:
     const go=el('button',{type:'button',className:'go','aria-label':'Go to the post',onclick:()=>{const n=[...document.querySelectorAll('.sp')].find((x)=>x.song===tune.song);if(n)n.scrollIntoView({behavior:calm.matches?'auto':'smooth',block:'center'});else home(tune.song)}},b,sp);
     dock=el('div',{className:'keep',role:'region','aria-label':'Playing now'},el('i'),el('div',{className:'keep-r'},img,go,k,x));dock.p={img,b,sp,k};document.body.append(dock)}
   const up=!!s&&tune.state!=='ended'&&![...seen].some((n)=>n.song===s&&n.isConnected);dock.classList.toggle('up',up);document.body.classList.toggle('playing',up);if(!s)return;const{img,b,sp,k}=dock.p,go=tune.state==='playing'||tune.state==='getting';
-  if(img.of!==s.cover){img.of=s.cover;if(s.cover)img.src=s.cover;else img.removeAttribute('src')}b.textContent=s.title;sp.textContent=tune.state==='getting'?'Getting the song':tune.state==='failed'?'It would not play':s.artist;
+  if(img.of!==s.cover){img.of=s.cover;if(s.cover)img.src=small(s.cover,120);else img.removeAttribute('src')}b.textContent=s.title;sp.textContent=tune.state==='getting'?'Getting the song':tune.state==='failed'?'It would not play':s.artist;
   if(k.is!==tune.state){k.is=tune.state;k.replaceChildren(svg(P[go?'pause':tune.state==='failed'?'again':'play']));k.setAttribute('aria-label',`${go?'Pause':'Play'} ${s.title}`)}
   dock.style.setProperty('--p',sound.duration?sound.currentTime/sound.duration:0)}

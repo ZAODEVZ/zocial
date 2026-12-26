@@ -71,7 +71,7 @@ html{background:#0a0a0a}body.app{background:none}
 .app .dock{left:50%;right:auto;bottom:calc(12px + env(safe-area-inset-bottom));width:min(400px,calc(100% - 20px));height:64px;padding:0;border:0;border-radius:32px;background:#121114f2;box-shadow:0 14px 40px #000c,inset 0 0 0 1px #ffffff1c;transform:translateX(-50%)}.app .dock a,.app .dock button{color:#ffffffc4}.app .dock .on{color:#fff}.app .dock .new{width:52px;border-radius:50%;background:#fff;color:#0a0a0a}
 .keep{bottom:calc(86px + env(safe-area-inset-bottom));width:min(400px,calc(100% - 20px));border-radius:26px;background:#121114f7}.keep .whole{width:48px;height:48px;border-radius:11px}
 .fresh2{position:fixed;z-index:9;top:64px;left:50%;display:flex;align-items:center;gap:10px;min-height:50px;max-width:calc(100% - 24px);padding:0 20px 0 7px;border-radius:25px;background:#fff;color:#0a0a0a;font-weight:650;white-space:nowrap;transform:translate(-50%,-150px);visibility:hidden;transition:transform .6s var(--ease),visibility 0s .6s;box-shadow:0 10px 34px #0009}.fresh2.in{transform:translate(-50%,0);visibility:visible;transition:transform .6s var(--ease)}.fresh2 .face{width:36px;height:36px}.fresh2 span:last-child{overflow:hidden;text-overflow:ellipsis}.born{animation:born .9s var(--ease)}@keyframes born{from{opacity:0;transform:translateY(-60px) scale(.9)}}
-.app .answer{background:#0a0a0ae6}
+.app .answer{background:#0a0a0a}
 
 /* posts settle as you scroll */
 @media(prefers-reduced-motion:no-preference){@supports(animation-timeline:view()){.list2>:not(.born){animation:settle linear both;animation-timeline:view();animation-range:entry 0% entry 55%}@keyframes settle{from{opacity:.25;transform:translateY(46px) scale(.95)}}}}
@@ -83,3 +83,8 @@ html{background:#0a0a0a}body.app{background:none}
  .app .post{padding:20px 4px 8px}.app .list2>.post{padding-block:0}.app .post.loud .words{font-size:54px}.keep{bottom:14px}.end{border:0}.app .end{padding-inline:4px}}
 @media(min-width:1000px) and (max-width:1239px){body.app{grid-template-columns:210px minmax(0,600px);padding-left:28px}}
 @media(prefers-reduced-motion:reduce){#light canvas,.post2,.post2 *,.stage *,.people2 *,.born,.kinds a:after{animation:none!important;transition:none!important}}
+/* a picture on its way breathes instead of leaving a black hole */
+.whole.wait{background:linear-gradient(140deg,#4a2a63,#241b33 50%,#5a3f10)}.whole.wait>img{opacity:0}.whole>img{transition:opacity .45s}
+@media(prefers-reduced-motion:no-preference){.whole.wait:after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,#fff0 30%,#ffffff1f 50%,#fff0 70%);animation:pass 1.6s linear infinite}@keyframes pass{from{transform:translateX(-100%)}to{transform:translateX(100%)}}}
+.half .whole{position:absolute;top:0;height:100%;width:auto;aspect-ratio:1}.half.b .whole{right:0}.half .whole>img{position:relative;width:100%}.half.a{background:linear-gradient(160deg,#6b3fa0,#2a1640)}.half.b{background:linear-gradient(200deg,#b3541e,#3d1a08)}
+.stage>.whole.wait{aspect-ratio:.86;border-radius:26px}.cast.bone>i{margin:12px 14px 0;height:22px}.cast.bone .by i{width:120px}

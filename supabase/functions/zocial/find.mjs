@@ -21,7 +21,7 @@ export function forFeed(all) {
 /** Battles between two different people that are live, or that WaveWarZ itself says somebody won. winnerSide is its final word: trading alone does not decide it. */
 export const battles = (list) => (Array.isArray(list) ? list : []).flatMap((b) => {
   const url = https(b?.url), won = { artist1: 1, artist2: 2 }[b?.winnerSide] ?? 0, at = Math.floor(Date.parse(b?.createdAt) / 1000), f = b?.factors, votes = [f?.pollVotesArtist1, f?.pollVotesArtist2];
-  const sides = [b?.artist1, b?.artist2].map((a) => ({ song: line(a?.name), artist: line(a?.artistName, 40), cover: https(a?.albumArtUrl), sol: Number(a?.volumeSol) > 0 ? Number(a.volumeSol) : 0 }));
+  const sides = [b?.artist1, b?.artist2].map((a) => ({ song: line(a?.name), artist: line(a?.artistName, 40), cover: https(a?.albumArtUrl), link: https(a?.musicLink), face: https(a?.profilePictureUrl), sol: Number(a?.volumeSol) > 0 ? Number(a.volumeSol) : 0 }));
   if (!url.startsWith('https://wavewarz.info/') || !at || !(won || b.live === true) || sides.some((s) => !s.song || !s.artist || !s.cover) || sides[0].artist === sides[1].artist) return [];
   return [{ url, at, live: b.live === true, won, votes: votes.every((n) => Number.isSafeInteger(n) && n >= 0) ? votes : null, sides }];
 }).slice(0, FIGHTS);

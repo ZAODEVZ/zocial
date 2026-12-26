@@ -27,6 +27,6 @@ test('feed: at most four songs from one artist, and one list may be down', async
   assert.equal((await feed(deps(['sparkz']))).body.battles.length, 1); forget(); assert.equal((await feed(deps(['sparkz', 'wavewarz']))).status, 502);
 });
 test('pictures: only safe addresses, small ones where the host has them', () => {
-  assert.equal(small('https://imagedelivery.net/abc/def/original'), 'https://imagedelivery.net/abc/def/w=168'); assert.equal(small('http://x.y/a.png'), ''); assert.equal(small('javascript:alert(1)'), ''); assert.equal(small(undefined), '');
+  assert.equal(small('https://imagedelivery.net/abc/def/original'), 'https://imagedelivery.net/abc/def/w=168'); assert.equal(small('https://x.y/a b.png?q=1&w=9', 24), 'https://wsrv.nl/?url=https%3A%2F%2Fx.y%2Fa%2520b.png%3Fq%3D1%26w%3D9&w=24&we&output=webp&q=80'); assert.equal(small('http://x.y/a.png'), ''); assert.equal(small('javascript:alert(1)'), ''); assert.equal(small(undefined), '');
   assert.equal(pictureOf({ links: ['https://github.com/a', 'https://m.example/a.PNG'] }), 'https://m.example/a.PNG'); assert.equal(pictureOf({ links: ['https://github.com/a'] }), '');
 });
