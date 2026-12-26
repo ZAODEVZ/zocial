@@ -259,7 +259,8 @@ try {
   await check('casual: report a post, and never your own', async () => {
     await open('#/casual'); await until(async () => (await posts()) >= 2, 'feed'); await press('Report', 'main .post .del'); await until(() => has('dialog'), 'why'); await press('Spam', 'dialog button'); await until(async () => /The ZAO will look/.test(await text('.toast')), 'sent'); assert.ok((await (await fetch(SITE + 'practice/reports')).json()).some((r) => r.casual && r.reason === 'spam'));
   });
-  await check('no errors on the page', async () => assert.deepEqual(problems.filter((p) => !/favicon|\/photos\/|practice%2Fback-room|practice\.invalid/.test(p)), []));
+  // The Hypersnap checks break the pretend node on purpose: only those answers from it are left out.
+  await check('no errors on the page', async () => assert.deepEqual(problems.filter((p) => !/favicon|\/photos\/|practice%2Fback-room|practice\.invalid|status of (400|404|503) .*\/snapnode\//.test(p)), []));
   await cdp('Browser.close').catch(() => {});
 } catch (e) { failed++; console.log('STOPPED', e.message); }
 finally { site.kill(); chrome?.kill(); await sleep(800); try { fs.rmSync(profile, { recursive: true, force: true }); } catch {} }
