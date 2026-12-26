@@ -34,8 +34,8 @@ const deps = {
   allowed: async (who, device) => allowed.filter((x) => x.who === who && x.device === device && !x.off),
   off: async (who, device) => { for (const x of allowed) if (x.who === who && x.device === device) x.off = true; },
   like: async (l) => { const k = l.post + l.who; if (likes.get(k)?.at >= l.at) return 'old'; likes.set(k, l); return 'ok'; },
-  // Practice has no internet, so every brought-in post says the same thing.
-  look: async (url) => (url.includes('resolveHandle') ? { did: 'did:plc:practice' } : url.includes('getPosts') ? { posts: [{ author: { handle: 'someone.bsky.social', displayName: 'Someone' }, record: { text: 'A practice post from another app.' } }] } : { author_name: 'Someone', title: 'A practice post from another app.', html: '<blockquote><p>A practice post from another app.</p></blockquote>' }),
+  // Practice has no internet, so every brought-in post says the same thing. ZOCIAL_REAL=1 asks the real apps.
+  look: async (url) => (process.env.ZOCIAL_REAL ? fetch(url, { signal: AbortSignal.timeout(20_000) }).then((r) => (r.status === 404 ? null : r.json())) : url.includes('resolveHandle') ? { did: 'did:plc:practice' } : url.includes('getPosts') ? { posts: [{ author: { handle: 'someone.bsky.social', displayName: 'Someone' }, record: { text: 'A practice post from another app.' } }] } : { author_name: 'Someone', title: 'A practice post from another app.', html: '<blockquote><p>A practice post from another app.</p></blockquote>' }),
   // Casual mode, with the same rules about who sees what as casual_feed in the database.
   casualOpen: async (a) => { casualDevices.set(a.who + a.device, a.until); return true; }, casualMay: async (who, d, at) => (casualDevices.get(who + d) ?? 0) > at, casualOff: async (who, d) => { casualDevices.delete(who + d); },
   casualWrite: async (p) => { if (casual.some((x) => x.who === p.who && x.sent === p.at)) return 0; casual.unshift({ id: ++casualLast, who: p.who, text: p.text, to: p.to, channel: p.channel, at: Math.floor(Date.now() / 1000), sent: p.at }); return casualLast; },

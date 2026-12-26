@@ -9,7 +9,7 @@ export const plain = (q) => String(q ?? '').normalize('NFC').replace(/[^\p{L}\p{
 
 export const songs = (list) => (Array.isArray(list) ? list : []).flatMap((a) => a?.songs ?? []).flatMap((s) => {
   const m = SONG.exec(s?.embedUrl ?? ''), audio = https(s?.audioUrl);
-  return m && audio && line(s.title) ? [{ site: 'Sparkz', title: line(s.title), artist: line(s.artist), url: `https://www.songchainn.com/${m[1]}/${m[2]}`, audio }] : [];
+  return m && audio && line(s.title) ? [{ site: 'Sparkz', title: line(s.title), artist: line(s.artist), url: `https://www.songchainn.com/${m[1]}/${m[2]}`, cover: https(s.artwork), audio }] : [];
 });
 export const hearths = (list) => (Array.isArray(list) ? list : []).flatMap((h) => (SLUG.test(h?.slug ?? '') && line(h.name) ? [{ title: line(h.name), about: line(h.bio, 140), url: `${SPARKZ}/c/${h.slug}` }] : []));
 export const tools = (r) => (Array.isArray(r?.servers) ? r.servers : []).flatMap(({ server: s } = {}) => {

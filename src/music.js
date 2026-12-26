@@ -25,21 +25,21 @@ const safe = (u) => { try { return new URL(u).protocol === 'https:' ? u : ''; } 
 
 export function fromAudius(t) {
   if (!t?.id || !/^\/[^/?#]+\/[^/?#]+$/.test(t.permalink ?? '') || t.is_streamable === false || t.access?.stream === false) return null;
-  return { site: 'Audius', title: word(t.title), artist: word(t.user?.name), url: `https://audius.co${t.permalink}`, audio: `${AUDIUS}/tracks/${encodeURIComponent(t.id)}/stream?app_name=zocial` };
+  return { site: 'Audius', title: word(t.title), artist: word(t.user?.name), url: `https://audius.co${t.permalink}`, cover: safe(t.artwork?.['480x480'] ?? t.artwork?.['150x150']), long: Number(t.duration) || 0, audio: `${AUDIUS}/tracks/${encodeURIComponent(t.id)}/stream?app_name=zocial` };
 }
 export function fromSongchainn(r) {
   const audio = safe(r?.audio_url), url = `https://www.songchainn.com/song/${r?.id}`;
-  return audio && playable(url) ? { site: 'SONGCHAINN', title: word(r.title), artist: word(r.artist_name), url, audio } : null;
+  return audio && playable(url) ? { site: 'SONGCHAINN', title: word(r.title), artist: word(r.artist_name), url, cover: safe(r.cover_art_url), long: 0, audio } : null;
 }
 async function ask(url) {
   const r = await fetch(url, { signal: AbortSignal.timeout(12000) });
   if (!r.ok) throw new Error(`songs answered ${r.status}`);
   return r.json();
 }
-const sc = (q) => ask(`${SC}?select=id,title,artist_name,audio_url&${q}&apikey=${SC_KEY}`);
+const sc = (q) => ask(`${SC}?select=id,title,artist_name,audio_url,cover_art_url&${q}&apikey=${SC_KEY}`);
 let server = ''; // our own server, which reads Sparkz for us
 export const use = (api) => { server = api; };
-const fromSparkz = (s) => (s && playable(s.url) && safe(s.audio) ? { site: 'Sparkz', title: word(s.title), artist: word(s.artist), url: s.url, audio: s.audio } : null);
+const fromSparkz = (s) => (s && playable(s.url) && safe(s.audio) ? { site: 'Sparkz', title: word(s.title), artist: word(s.artist), url: s.url, cover: safe(s.cover), long: 0, audio: s.audio } : null);
 const found = {
   Sparkz: async (q) => (server ? (await ask(`${server}/find?in=songs&q=${encodeURIComponent(q)}`)).found.map(fromSparkz) : []),
   SONGCHAINN: async (q) => (await sc(`or=(title.ilike.*${encodeURIComponent(q)}*,artist_name.ilike.*${encodeURIComponent(q)}*)&order=created_at.desc&limit=12`)).map(fromSongchainn),

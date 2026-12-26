@@ -1,0 +1,48 @@
+/* The player inside a Zocial post. The song writes its own line: every stroke is measured from the sound as it plays. */
+.sp{container-type:inline-size;margin:10px 0 6px}
+.sp-in{position:relative;display:grid;border-radius:20px;background:var(--up);overflow:hidden}
+.sp-art{grid-area:1/1;position:relative;aspect-ratio:1;background:#1d1d1f;overflow:hidden}
+.sp-art img{width:100%;height:100%;object-fit:cover;display:block;transition:filter .6s,transform 1.4s cubic-bezier(.2,.7,.2,1)}
+.sp-art:after{content:"";position:absolute;inset:35% 0 0;background:linear-gradient(transparent,#0a0a0ae6 78%)}
+.sp-top{grid-area:1/1;align-self:end;position:relative;z-index:1;padding:0 92px 10px 16px}
+.sp-top b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font:700 25px/1.06 var(--show);letter-spacing:-.03em;text-wrap:balance}
+.sp-top span{display:block;margin-top:5px;color:#d7d7da;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sp-key{--l:0;grid-area:1/1;place-self:end;position:relative;z-index:2;margin:0 14px 10px 0;display:grid;place-items:center;width:64px;height:64px;border-radius:50%;background:var(--gold);color:#0a0a0a;box-shadow:0 0 0 calc(var(--l)*11px) #fec10740;transition:transform .2s}
+.sp-key:hover{transform:scale(1.05)}.sp-key:active{transform:scale(.95)}
+.sp-key svg{width:28px;height:28px;fill:currentColor}
+.sp-low{position:relative;padding:6px 16px 0}
+.sp-line{position:relative;overflow:hidden;height:60px}
+.sp-line canvas{position:absolute;inset:0;width:100%;height:100%}
+.sp-line input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;touch-action:pan-y}
+.sp-line input:disabled{cursor:default}
+.sp-line:focus-within{outline:2px solid var(--gold);outline-offset:3px;border-radius:8px}
+.sp-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:46px;font-size:14px;color:var(--soft)}
+.sp-foot .t{font:500 14px var(--show);font-variant-numeric:tabular-nums}.sp-foot .t em{font-style:normal;color:var(--ink)}
+.sp-foot a,.sp-foot button{display:inline-flex;align-items:center;min-height:44px;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.sp-foot button{color:var(--gold);font-weight:600;text-decoration:none}
+/* getting the song: the cover waits in the dark and comes up to full light when sound arrives */
+[data-s=getting] .sp-art img{filter:brightness(.42) saturate(.5);transform:scale(1.05)}
+[data-s=paused] .sp-art img{filter:brightness(.72)}
+[data-s=failed] .sp-art img{filter:grayscale(1) brightness(.45)}
+[data-s=failed] .sp-key{background:var(--ink)}
+[data-s=getting] .sp-line:after{content:"";position:absolute;top:50%;left:0;width:34%;height:2px;margin-top:-1px;border-radius:2px;background:linear-gradient(90deg,transparent,var(--gold));animation:sp-seek 1.5s cubic-bezier(.5,0,.4,1) infinite}
+@keyframes sp-seek{from{transform:translateX(-100%)}to{transform:translateX(300%)}}
+/* room to breathe on a computer: cover on the left, the line gets the width */
+@container (min-width:470px){
+.sp-in{grid-template-columns:216px 1fr;grid-template-rows:1fr auto}
+.sp-art{grid-area:1/1/3/2;height:216px}.sp-art:after{display:none}
+.sp-top{grid-area:1/2;align-self:start;padding:20px 98px 0 22px}.sp-top b{font-size:28px}
+.sp-key{grid-area:1/2;place-self:start end;margin:18px 18px 0 0}
+.sp-low{grid-area:2/2;padding:0 20px 0 22px}.sp-line{height:66px}
+}
+/* the song keeps going: one bar at the bottom of every page */
+.keep{position:fixed;z-index:6;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));width:min(600px,calc(100vw - 16px));transform:translate(-50%,140%);visibility:hidden;transition:transform .4s cubic-bezier(.2,.8,.2,1),visibility 0s .4s;border-radius:18px;background:#1c1c1ef7;box-shadow:0 0 0 1px #ffffff1a,0 14px 40px #000b;overflow:hidden}
+.keep.up{transform:translate(-50%,0);visibility:visible;transition:transform .4s cubic-bezier(.2,.8,.2,1)}
+.keep-r{display:grid;grid-template-columns:48px 1fr 48px 44px;gap:10px;align-items:center;padding:8px 6px 8px 8px}
+.keep img{width:48px;height:48px;border-radius:11px;object-fit:cover;display:block}
+.keep .go{display:block;min-height:48px;padding-top:3px;text-align:left}.keep .go :is(b,span){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.keep .go b{font:600 16px/1.3 var(--show)}.keep .go span{font-size:13.5px;color:var(--soft)}
+.keep .k{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:var(--gold);color:#0a0a0a}.keep .k svg{width:22px;height:22px;fill:currentColor}
+.keep .x{display:grid;place-items:center;width:44px;height:44px;color:var(--soft)}.keep .x svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.keep i{display:block;height:3px;background:#ffffff1f}.keep i:before{content:"";display:block;height:100%;width:calc(var(--p,0)*100%);background:var(--gold)}
+@media (prefers-reduced-motion:reduce){.sp *,.keep{transition:none!important}.sp-key{box-shadow:none}[data-s=getting] .sp-line:after{animation:none;left:0;width:100%;background:var(--gold);opacity:.35}.sp-art img{transform:none!important}}

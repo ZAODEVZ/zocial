@@ -26,3 +26,8 @@ function next() {
     }).catch(() => {}).finally(() => { running--; next(); });
   }
 }
+/** The wallet behind a name someone typed, in small letters, or '' when nobody has it. */
+export async function addressOf(name) {
+  if (!on) throw new Error('Names do not work in practice. Use a wallet address.');
+  return (await client.getEnsAddress({ name: name.toLowerCase() }))?.toLowerCase() ?? '';
+}

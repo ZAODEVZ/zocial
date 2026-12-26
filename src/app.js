@@ -1,5 +1,9 @@
 import { ago, bytes, chars, clean, forPicture, outward, MAX_BYTES, MAX_CHARS, pieces, problem, route, short, songOf } from './text.js';
 import * as music from './music.js';
+import * as player from './player.js';
+import { adder, attached, withAdded } from './attach.js';
+import { make as makeCasual } from './casual-ui.js';
+import * as casualSide from './casual.js';
 import { $, btn, copy, el, hush, icon, option, round, seal, sealSvg, sheet, toast } from './ui.js';
 import * as base from './base.js';
 import { getAddress } from 'viem';
@@ -22,53 +26,12 @@ const linkTo = (id) => location.href.replace(/#.*$/, '') + `#/p/${id}`;
 const go = (hash) => { location.hash = hash; };
 
 // ---------- one post ----------
-function words(p, song) {
-  let text = clean(p.text);
-  if (song && text.endsWith(song.text)) text = text.slice(0, -song.text.length).trim(); // the song card says it already
+/** got is what attached() made of a link in these words, so that link is not shown twice. */
+function words(p, got) {
+  let text = clean(typeof p === 'string' ? p : p.text);
+  if (got && text.endsWith(got.text)) text = text.slice(0, -got.text.length).trim();
   return text && el('p', { class: 'words', dir: 'auto' }, pieces(text).map((x) => (x.url ? el('a', { class: 'out', href: x.url, target: '_blank', rel: 'noopener noreferrer nofollow ugc', textContent: x.text }) : x.text)));
 }
-function songCard(s) {
-  const open = { href: s.url, target: '_blank', rel: 'noopener noreferrer nofollow ugc' }, can = music.playable(s.url);
-  if (!can) return el('a', { class: 'song', ...open }, el('span', { class: 'play' }, icon('play', true)), el('span', {}, el('b', { textContent: s.title || `Listen on ${s.site}` }), el('small', { textContent: s.title ? `Listen on ${s.site}` : `Opens ${s.site}` })));
-  const name = el('b', { textContent: s.title || 'A song' }), by = el('small'), at = el('input', { type: 'range', min: '0', max: '1000', value: '0', 'aria-label': 'Place in the song', hidden: true }), time = el('small', { class: 'time', hidden: true });
-  const key = el('button', { type: 'button', class: 'play', onclick: () => tune.press(s.url, box) }), box = el('div', { class: 'song plays' }, key, el('div', {}, name, by, at, time), el('a', { class: 'outside', ...open, textContent: `Listen on ${s.site}` }));
-  at.oninput = () => tune.seek(at.value / 1000);
-  box.start = () => music.lookup(s.url).then((x) => x && box.name(x)).catch(() => {});
-  box.name = (x) => { name.textContent = x.title || name.textContent; by.textContent = x.artist; };
-  box.paint = () => {
-    const on = tune.url === s.url, going = on && tune.state !== 'paused', long = on ? sound.duration : 0;
-    key.replaceChildren(on && tune.state === 'getting' ? el('span', { class: 'spin' }) : icon(going ? 'pause' : 'play', !going)); key.setAttribute('aria-label', `${going ? 'Pause' : 'Play'} ${name.textContent}`);
-    time.hidden = !on; at.hidden = !on || !Number.isFinite(long); if (!on) return;
-    if (tune.song) box.name(tune.song);
-    if (Number.isFinite(long)) { at.value = String(Math.round((sound.currentTime / long) * 1000)); at.setAttribute('aria-valuetext', `${music.clock(sound.currentTime)} of ${music.clock(long)}`); }
-    time.textContent = Number.isFinite(long) ? `${music.clock(sound.currentTime)} of ${music.clock(long)}` : 'Getting the song';
-  };
-  box.paint(); if (can.kind === 'SONGCHAINN') near.observe(box);
-  return box;
-}
-// One player for the whole app, so two songs never play over each other. It stops when you leave the page.
-const sound = new Audio(); sound.preload = 'none';
-const tune = {
-  url: '', state: 'paused', song: null,
-  paint() { for (const b of document.querySelectorAll('.song.plays')) b.paint(); },
-  set(state) { this.state = state; this.paint(); },
-  stop() { sound.pause(); sound.removeAttribute('src'); this.url = ''; this.song = null; this.set('paused'); },
-  seek(part) { if (Number.isFinite(sound.duration)) sound.currentTime = part * sound.duration; },
-  async press(url) {
-    if (this.url === url && this.state !== 'paused') { if (this.state === 'getting') return this.stop(); return sound.pause(); }
-    if (this.url === url && sound.src) return sound.play().catch(() => this.fail(url));
-    sound.pause(); this.url = url; this.song = null; this.set('getting');
-    try {
-      const song = await music.lookup(url); if (this.url !== url) return;
-      if (!song) return this.fail(url, 'It may be gone, or only for some listeners. Try the link under it.');
-      this.song = song; sound.src = song.audio; await sound.play();
-    } catch (e) { if (this.url === url && e.name !== 'AbortError') this.fail(url); }
-  },
-  fail(url, text = 'Check your connection, or try the link under it.') { if (this.url !== url) return; this.stop(); toast('That song did not play', text); },
-};
-sound.onplaying = () => tune.set('playing'); sound.onpause = () => tune.url && tune.set('paused'); sound.onwaiting = () => tune.set('getting'); sound.ontimeupdate = () => tune.paint(); sound.onended = () => tune.stop();
-sound.onerror = () => sound.hasAttribute('src') && tune.fail(tune.url);
-addEventListener('hashchange', () => tune.url && tune.stop());
 const near = new IntersectionObserver((l) => { for (const e of l) if (e.isIntersecting) { near.unobserve(e.target); e.target.start(); } }, { rootMargin: '600px' });
 function shot(p) {
   const box = el('div', { class: 'shot coming', role: 'img', 'aria-label': 'Photo loading' }, icon('photo'));
@@ -98,21 +61,21 @@ function acts(p) {
   return el('div', { class: 'acts' },
     el('button', { type: 'button', 'aria-label': `Answer. ${p.replies} so far`, onclick: () => go(`#/write/${p.id}`) }, icon('talk'), p.replies > 0n ? String(p.replies) : ''),
     el('button', { type: 'button', 'aria-label': 'React', onclick: (e) => openPicker(p, e.currentTarget) }, icon('face')), keep,
-    el('button', { type: 'button', 'aria-label': 'Share', onclick: () => share(p.id) }, icon('send')));
+    el('button', { type: 'button', 'aria-label': 'Share', onclick: () => share({ id: p.id }) }, icon('send')));
 }
 const who = (a) => (same(a, me()) ? 'You' : named(a));
 function card(p, { quote = true } = {}) {
   const key = { 'data-post': String(p.id) }, person = `#/u/${p.author}`;
   if (hidden.posts.has(String(p.id)) || hidden.people.has(p.author.toLowerCase())) return el('div', { class: 'hid', ...key }, el('span', { textContent: `This post is hidden in this app. It is still on ${base.chain.name}.` }));
   if (has('muted', p.author)) return el('div', { class: 'hid', ...key }, el('span', { textContent: 'You hid this person on this device.' }), btn('Show', () => { toggle('muted', p.author); show(); }));
-  const song = songOf(p.text), pic = photoOf(p), parent = quote && p.replyTo > 0n && known.get(p.replyTo);
+  const got = attached(p.text, String(p.id)), pic = photoOf(p), parent = quote && p.replyTo > 0n && known.get(p.replyTo);
   const n = el('article', { class: 'post', ...key },
     el('a', { class: 'line', href: person, tabIndex: -1, 'aria-hidden': 'true' }, seal(p.author)),
     el('div', { class: 'body' },
       el('div', { class: 'who' }, el('a', { href: person, title: p.author }, el('b', { textContent: who(p.author) })), el('time', { textContent: ago(p.time).replace(' ago', ''), title: new Date(Number(p.time) * 1000).toLocaleString() }), el('a', { class: 'no', href: `#/p/${p.id}`, textContent: `No. ${p.id}` })),
       parent && el('a', { class: 'quote', href: `#/p/${p.replyTo}`, 'aria-label': `Answering No. ${p.replyTo}` }, seal(parent.author), el('span', { textContent: isGone(parent) ? `No. ${p.replyTo}` : clean(parent.text) || 'A photo' })),
-      words(p, song), song && songCard(song), pic && photo.canPhoto() && shot(p), chips(p), acts(p)));
-  if (chars(clean(p.text)) < 34 && !song && !pic && !parent) n.classList.add('loud');
+      words(p, got), got?.node, pic && photo.canPhoto() && shot(p), chips(p), acts(p)));
+  if (chars(clean(p.text)) < 34 && !got && !pic && !parent) n.classList.add('loud');
   n.quote = quote;
   return n;
 }
@@ -224,12 +187,14 @@ const report = (p) => sheet('Report', (close) => [el('h2', { textContent: 'What 
   const r = await fetch(`${base.cfg.api}/report`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ post: Number(p.id), reason: k }) }).catch(() => null);
   toast(r?.ok ? 'Thank you. The ZAO will look at it' : 'That did not send', r?.ok ? '' : 'Try again in a moment.');
 }))]);
-function share(id) {
-  const url = linkTo(id), p = known.get(id), words = p && !isGone(p) ? p.text : '';
-  return sheet('Share', (close) => [el('h2', { textContent: `Share No. ${id}` }), el('p', { textContent: 'It opens there with your words and a link back here. You press post.' }),
-    el('div', { class: 'outs' }, outward(words, url).map((o) => el('a', { class: 'btn', href: o.href, target: '_blank', rel: 'noopener noreferrer', textContent: o.name, onclick: () => close() }))),
+/** what: a post on Base { id }, or casual words { words, casual }. */
+function share(what) {
+  const p = what.casual ? null : known.get(what.id), text = what.casual ? what.words : p && !isGone(p) ? p.text : '', url = what.casual ? location.href.replace(/#.*$/, '') + '#/casual' : linkTo(what.id);
+  return sheet('Share', (close) => [el('h2', { textContent: 'Share it' }), el('div', { class: 'what' }, what.casual ? icon('talk') : el('span', { class: 'n', textContent: String(what.id) }), el('p', { dir: 'auto', textContent: forPicture(text).slice(0, 110) || 'A photo' })),
+    el('p', { textContent: what.casual ? 'Copies you share stay out there, even if you delete the post here.' : 'It opens there with your words and a link back. You press post.' }),
+    el('div', { class: 'outs2' }, outward(text, url).map((o) => el('a', { href: o.href, target: '_blank', rel: 'noopener noreferrer', onclick: () => close() }, el('img', { src: `share-${o.name.toLowerCase()}.svg`, alt: '', width: 28, height: 28 }), o.name))),
     option('link', 'Copy the link', '', () => { close(); copy(url, 'Link copied'); }),
-    navigator.share && option('send', 'More', 'Everything on this device that can share', async () => { close(); try { await navigator.share({ title: `Zocial No. ${id}`, url }); } catch { /* closed */ } })]);
+    navigator.share && option('send', 'More ways to share', 'Anything on this device that can share', async () => { close(); try { await navigator.share({ title: what.casual ? 'Zocial' : `Zocial No. ${what.id}`, url }); } catch { /* closed */ } })]);
 }
 
 // ---------- the app on your device ----------
@@ -254,18 +219,20 @@ const head = (title, ...right) => el('header', { class: 'top' }, el('div', { cla
 const logo = () => el('a', { class: 'logo', href: '#/' }, el('img', { src: 'zao-logo.png', alt: 'The ZAO', width: 36, height: 36 }), 'Zocial');
 let fresh = false; // someone answered you
 function frame(r) {
-  const on = { latest: 'home', following: 'home', music: 'home', find: 'find', saved: 'keep', answers: 'bell' }[r.page] ?? (r.page === 'person' && same(r.address, me()) ? 'me' : '');
-  const full = ['write', 'done', 'photo'].includes(r.page);
+  const small = ['casual', 'small', 'friends'].includes(r.page), pen = small ? '#/small' : '#/write';
+  const on = { latest: 'home', following: 'home', music: 'home', casual: 'home', find: 'find', saved: 'keep', answers: 'bell' }[r.page] ?? (r.page === 'person' && same(r.address, me()) ? 'me' : '');
+  const full = ['write', 'done', 'photo', 'small'].includes(r.page);
   document.body.className = full ? '' : `app${on === 'home' ? ' home' : ''}${r.page === 'post' ? ' has-answer' : ''}`;
+  document.body.classList.toggle('casual', small); player.tune.paint();
   main.className = '';
   for (const q of ['.side', '.aside', '.dock']) $(q).hidden = full;
   const item = (k, label, href) => el('a', { href, class: k === on ? 'on' : '', 'aria-current': k === on ? 'page' : null }, icon(k), label, k === 'bell' && fresh ? el('span', { class: 'sr', textContent: ', new' }) : '', k === 'bell' && fresh && el('span', { class: 'news' }));
   const get = canGet() && el('button', { type: 'button', class: 'getit', onclick: getApp }, icon('get'), 'Get the app');
-  $('.side').replaceChildren(logo(), item('home', 'Home', '#/'), item('find', 'Find', '#/find'), item('bell', 'Answers to you', '#/answers'), item('keep', 'Saved', '#/saved'),
-    me() ? el('a', { class: 'btn gold', href: '#/write', textContent: 'Write' }) : btn('Connect wallet', connect, 'gold'), get || '',
+  $('.side').replaceChildren(logo(), item('home', 'Home', small ? '#/casual' : '#/'), item('find', 'Find', '#/find'), item('bell', 'Answers to you', '#/answers'), item('keep', 'Saved', '#/saved'),
+    me() ? el('a', { class: 'btn gold', href: pen, textContent: 'Write' }) : btn('Connect wallet', connect, 'gold'), get || '',
     me() ? el('button', { type: 'button', class: 'meb', onclick: account }, seal(me()), el('span', {}, named(me()), el('small', { textContent: 'Your wallet' }))) : '');
   const tab = (k, label, href, c = '') => el('a', { href, 'aria-label': label, class: `${c}${k === on ? ' on' : ''}`, 'aria-current': k === on ? 'page' : null }, icon(k));
-  $('.dock').replaceChildren(tab('home', 'Home', '#/'), tab('find', 'Find', '#/find'), tab('plus', 'Write', '#/write', 'new'), tab('keep', 'Saved', '#/saved'),
+  $('.dock').replaceChildren(tab('home', 'Home', small ? '#/casual' : '#/'), tab('find', 'Find', '#/find'), tab('plus', 'Write', pen, 'new'), tab('keep', 'Saved', '#/saved'),
     me() ? el('a', { href: `#/u/${me()}`, 'aria-label': 'You', class: on === 'me' ? 'on' : '' }, seal(me())) : el('button', { type: 'button', 'aria-label': 'Connect wallet', onclick: connect }, icon('face')));
   if (!full && wide.matches) paintAside(r);
 }
@@ -322,12 +289,17 @@ async function paintAside(r) {
   try { const s = await recent(), l = top(s.posts, 3); if (l.length && a.childElementCount === 2) a.append(el('h2', { class: 'h', textContent: 'Most answered' }), some(s) || '', ...l.map(rank)); } catch { /* the feed says it */ }
 }
 
+const casual = makeCasual({ main, go, me, connect, logo, none, share, words, why, show: () => show(), hidden: (who) => hidden.people.has(who) || has('muted', who) });
+player.onSay((post) => go(`#/write/${post}`));
+player.onHome((s) => go(s.post ? `#/p/${s.post}` : '#/music'));
+
 // ---------- pages ----------
 const pages = {
   async latest(r, stale) {
     const box = el('section'), pill = el('div', { class: 'fresh', hidden: true }, btn('', () => { scrollTo(0, 0); show(); }, 'gold'));
     const inline = me() && el('a', { class: 'inline', href: '#/write' }, seal(me()), el('span', { textContent: 'Say something that stays' }), el('em'));
-    main.replaceChildren(...[tabs('latest'), appCard(), pill, inline, box].filter(Boolean));
+    casualSide.setMode('base');
+    main.replaceChildren(...[tabs('latest'), casual.modes(false), casual.says('Public, and there for good.', 'Written on Base for a small network fee. Nobody can delete it, not even you.'), appCard(), pill, inline, box].filter(Boolean));
     let next = 0n, seen = null;
     await list(box, async () => { if (next === 1n) return { posts: [], end: true }; const posts = await read('latest', [next, PAGE]); if (posts.length) { next = posts.at(-1).id; seen ??= posts[0].id; } return { posts, end: posts.length < Number(PAGE) || next === 1n }; }, stale,
       { empty: () => none('No posts yet. Yours can be No. 1.', 'Write a few words. They stay for ever.', btn('Write the first one', () => go('#/write'), 'gold'), '0x' + '4'.repeat(40)) });
@@ -354,13 +326,13 @@ const pages = {
       if (r.id > (await read('count'))) { if (!stale()) top.replaceChildren(none(`There is no No. ${r.id} yet.`, 'It could be yours.', btn('Write something', () => go('#/write'), 'gold'))); return; }
       const p = await read('get', [r.id]); await ready([p]); if (stale()) return;
       if (isGone(p)) return top.replaceChildren(card(p));
-      const song = songOf(p.text), parent = p.replyTo > 0n && known.get(p.replyTo), check = base.chain.scan && el('a', { href: `${base.chain.scan}/block/${p.blockNumber}`, target: '_blank', rel: 'noopener', textContent: 'Check it' });
+      const got = attached(p.text, String(p.id)), parent = p.replyTo > 0n && known.get(p.replyTo), check = base.chain.scan && el('a', { href: `${base.chain.scan}/block/${p.blockNumber}`, target: '_blank', rel: 'noopener', textContent: 'Check it' });
       if (check) base.recordOf(p).then((u) => { check.href = u; });
       dots.replaceWith(round('more', 'More', () => menu(p)));
       top.replaceChildren(el('article', { class: 'main-post', 'data-post': String(p.id) },
         el('a', { class: 'who', href: `#/u/${p.author}` }, seal(p.author), el('span', {}, el('b', { textContent: who(p.author) }), el('time', { textContent: ago(p.time), title: new Date(Number(p.time) * 1000).toLocaleString() }))),
         parent && el('a', { class: 'quote', href: `#/p/${p.replyTo}` }, seal(parent.author), el('span', { textContent: isGone(parent) ? `No. ${p.replyTo}` : clean(parent.text) || 'A photo' })),
-        words(p, song), song && songCard(song), photoOf(p) && photo.canPhoto() && shot(p), chips(p),
+        words(p, got), got?.node, photoOf(p) && photo.canPhoto() && shot(p), chips(p),
         el('p', { class: 'stamp' }, `${where()}, ${day(p.time)}. `, check), acts(p)));
       main.append(el('div', { class: 'answer' }, el('div', { class: 'quick', role: 'group', 'aria-label': 'React' }, smiles(p)), el('a', { class: 'ask', href: `#/write/${p.id}` }, me() && seal(me()), el('span', { class: 'askbox', textContent: `Answer No. ${p.id}` }))));
       quickFor = p;
@@ -441,6 +413,7 @@ const pages = {
       main.replaceChildren(el('div', { class: 'bar' }, round('shut', 'Close', back), el('a', { class: 'no', href: `#/p/${p.id}`, textContent: `No. ${p.id}` })), el('figure', {}, el('img', { src: url, width, height, alt: `Photo with post No. ${p.id}` })), f);
     } catch { if (!stale()) go(`#/p/${r.id}`); }
   },
+  casual: (r, stale) => casual.feed(r, stale), small: (r, stale) => casual.write(r, stale), friends: (r, stale) => casual.friends(r, stale),
   write: writePage,
   done: donePage,
 };
@@ -468,10 +441,10 @@ async function writePage(r, stale) {
   const next = el('span', { class: 'next' }), left = el('span', { class: 'left', title: 'Characters left' }), room = el('div'), form = el('form', { class: 'write', onsubmit: (e) => e.preventDefault() });
   const file = el('input', { type: 'file', accept: 'image/*', hidden: true, id: 'file' });
   const hold = holdButton(() => send());
-  let getting = false;
+  let getting = false; const extra = adder(() => count()), full = () => clean(withAdded(text.value, extra.now()));
   const put = (s) => { const { selectionStart: a, selectionEnd: b, value: v } = text; text.value = v.slice(0, a) + s + v.slice(b); text.focus(); text.selectionStart = text.selectionEnd = a + s.length; count(); };
   const count = () => {
-    const t = clean(text.value), n = MAX_CHARS - chars(t), over = n < 0 || bytes(t) > MAX_BYTES;
+    const t = full(), n = MAX_CHARS - chars(t), over = n < 0 || bytes(t) > MAX_BYTES;
     left.textContent = over && n >= 0 ? 'Too long' : String(n); left.classList.toggle('over', over);
     hold.disabled = busy || getting || !base.cfg.address || Boolean(problem(t, Boolean(draft))); note('draft', text.value);
   };
@@ -485,27 +458,8 @@ async function writePage(r, stale) {
   };
   file.onchange = async () => { const f = file.files[0]; file.value = ''; if (!f) return; getting = true; draft = null; paint(); try { draft = await photo.prepare(f); } catch (e) { toast('That photo did not work', e.message); } getting = false; if (!stale()) paint(); };
   const keepNote = el('p', { class: 'forever' });
-  const song = () => sheet('Add a song', (close) => {
-    const add = (u, name = '') => { close(); put(`${text.value && !/\s$/.test(text.value) ? ' ' : ''}${name}${u}`); };
-    const i = el('input', { type: 'search', class: 'field', placeholder: 'Song or artist, or paste a link', 'aria-label': 'Song or artist, or a link', autofocus: true, autocomplete: 'off' });
-    const list = el('div', { class: 'songs', 'aria-live': 'polite' }), sites = ['All', 'Sparkz', 'SONGCHAINN', 'Audius']; let site = 'All', turn = 0, wait;
-    const say = (t) => list.replaceChildren(el('p', { textContent: t }));
-    const look = async () => {
-      clearTimeout(wait); const q = i.value.trim(), mine = ++turn;
-      if (!q) return list.replaceChildren();
-      if (/^https:/i.test(q)) return songOf(q) ? list.replaceChildren(btn('Add this link', () => add(q), 'gold')) : say('Not a song link we know. Paste the full link, from Audius, SONGCHAINN, YouTube, Spotify, SoundCloud, Bandcamp or Apple Music.');
-      if (music.plain(q).length < 2) return list.replaceChildren();
-      say('Looking'); const { songs, missing } = await music.search(q, site); if (mine !== turn) return;
-      if (!songs.length) return say(missing.length ? `${missing.join(' and ')} did not answer. Try again in a moment.` : 'No songs by that name. You can paste a link instead.');
-      // An Audius link spells its title out. A SONGCHAINN link is a number, so its name goes in the words too.
-      list.replaceChildren(...songs.map((s) => el('button', { type: 'button', class: 'opt', onclick: () => add(s.url, s.site === 'SONGCHAINN' ? `${s.title} by ${s.artist} ` : '') }, icon('song'), el('span', {}, s.title, el('small', { textContent: `${s.artist}, ${s.site}` })))), missing.length && el('p', { textContent: `${missing.join(' and ')} did not answer.` }) || '');
-    };
-    i.oninput = () => { clearTimeout(wait); turn++; wait = setTimeout(look, 350); }; i.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); look(); } };
-    const picks = el('div', { class: 'picks', role: 'group', 'aria-label': 'Where to look' }, sites.map((s) => el('button', { type: 'button', textContent: s, 'aria-pressed': String(s === site), onclick: (e) => { site = s; for (const b of picks.children) b.setAttribute('aria-pressed', String(b === e.currentTarget)); look(); } })));
-    return [el('h2', { textContent: 'Add a song' }), i, picks, list];
-  });
   const faces = () => sheet('Add an emoji', (close) => [el('div', { class: 'grid' }, [...'🔥🎶👏😂💛🎧🎤🎹🥁🎸🎷🎺🙏💯✨🌍🕺💃😭😍🤔👀🙌💪🚀🎉❤🖤'].map((s) => el('button', { type: 'button', 'aria-label': s, textContent: s, onclick: () => { close(); put(s); } })))]);
-  form.append(el('div', { class: 'bar' }, round('shut', 'Close', back), next), text, room, el('div', { class: 'tools' }, photo.canPhoto() && round('photo', 'Add a photo', () => file.click()), round('song', 'Add a song link', song), round('face', 'Add an emoji', faces), left), file, keepNote, hold);
+  form.append(el('div', { class: 'bar' }, round('shut', 'Close', back), next), !to && casual.modes(false, true) || '', text, extra.box, room, el('div', { class: 'tools' }, photo.canPhoto() && round('photo', 'Add a photo', () => file.click()), round('face', 'Add an emoji', faces), extra.buttons, left), file, keepNote, hold);
   if (to) { const p = known.get(to) ?? (await read('get', [to]).catch(() => null)); if (stale()) return; if (!p) return go('#/write'); text.before(el('a', { class: 'quote', href: `#/p/${to}` }, seal(p.author), el('span', { textContent: isGone(p) ? `No. ${to}` : clean(p.text) || 'A photo' }))); }
   main.replaceChildren(form); text.oninput = count; paint(); text.focus();
   form.ondragover = (e) => e.preventDefault();
@@ -513,7 +467,7 @@ async function writePage(r, stale) {
   read('count').then((n) => { next.textContent = `No. ${n + 1n}`; next.title = 'If nobody writes before you'; }).catch(() => {});
 
   async function send() {
-    const t = clean(text.value), pic = draft; if (busy) return;
+    const t = full(), pic = draft; if (busy) return;
     const bad = problem(t, Boolean(pic)); if (bad) return toast(bad);
     busy = true; count(); let id;
     try {
@@ -522,7 +476,7 @@ async function writePage(r, stale) {
       toast('Waiting for your wallet', 'Open it and confirm. It should show 0 ETH plus a small network fee.', { busy: true });
       ({ id } = await base.write('post', [t, to, pic ? '0x' + pic.hash : NONE], 'Posted', () => toast(base.chain.practice ? 'Writing it' : `Writing it on ${base.chain.name}`, '', { busy: true })));
     } catch (e) { console.error(e); if (pic && !e.sent) photo.drop(pic.hash); toast(e.sent ? 'Almost there' : 'Not written', why(e)); return; } finally { busy = false; if (form.isConnected) count(); }
-    text.value = ''; note('draft', ''); draft = null; scan = null; hush();
+    text.value = ''; extra.set(null); note('draft', ''); draft = null; scan = null; hush();
     if (pic) photo.send(pic.hash, pic.blob, id).then((ok) => { if (!ok) toast('Your words are written. The photo is not up yet', 'It is kept on this device and goes up next time you open Zocial here.'); });
     if (to) { go(`#/p/${to}`); toast(`Your answer is No. ${id}`); } else go(`#/done/${id}`);
   }
@@ -548,7 +502,7 @@ async function donePage(r, stale) {
   const pic = photoOf(p) && (await photo.load(photoOf(p)).catch(() => null)); if (stale()) return;
   main.className = 'done';
   main.replaceChildren(el('section', { class: `plate${pic ? ' pic' : ''}` }, pic ? el('img', { src: pic.url, width: pic.width, height: pic.height, alt: 'Your photo' }) : sealSvg(p.author, true, true), el('div', { class: 'hd' }, el('img', { src: 'zao-logo.png', alt: 'The ZAO', width: 46, height: 46 })), el('h1', { class: 'n', textContent: `No. ${p.id}` }), el('p', { class: 't', dir: 'auto', textContent: forPicture(p.text) }), el('div', { class: 'ft' }, seal(p.author), el('span', { class: 'grow', textContent: named(p.author) }), el('span', { textContent: `${where()}, ${day(p.time)}` }))),
-    el('div', { class: 'two' }, el('button', { type: 'button', class: 'btn gold', onclick: () => picture(p, pic).catch((e) => { console.error(e); toast('The picture did not work', 'Take a screenshot instead.'); }) }, icon('send'), 'Share picture'), btn('Post it elsewhere', () => share(p.id)), btn('See your post', () => go(`#/p/${p.id}`))));
+    el('div', { class: 'two' }, el('button', { type: 'button', class: 'btn gold', onclick: () => picture(p, pic).catch((e) => { console.error(e); toast('The picture did not work', 'Take a screenshot instead.'); }) }, icon('send'), 'Share picture'), btn('Post it elsewhere', () => share({ id: p.id })), btn('See your post', () => go(`#/p/${p.id}`))));
 }
 const image = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
 /** Draws the finished card as a picture, on this device. */
@@ -582,7 +536,7 @@ async function show() {
   const at = ++view, r = route(location.hash), stale = () => at !== view;
   for (const f of tidy.splice(0)) f(); quickFor = null; $('.picker')?.remove();
   if (r.page !== 'find') looking = '';
-  document.title = { post: `No. ${r.id} | Zocial`, person: `${named(r.address ?? '')} | Zocial`, find: 'Find | Zocial', saved: 'Saved | Zocial', answers: 'Answers to you | Zocial', write: 'Write | Zocial', done: `No. ${r.id} | Zocial` }[r.page] ?? 'Zocial: words on Base';
+  document.title = { post: `No. ${r.id} | Zocial`, person: `${named(r.address ?? '')} | Zocial`, find: 'Find | Zocial', saved: 'Saved | Zocial', casual: 'Casual | Zocial', small: 'Write | Zocial', friends: 'Friends list | Zocial', answers: 'Answers to you | Zocial', write: 'Write | Zocial', done: `No. ${r.id} | Zocial` }[r.page] ?? 'Zocial: words on Base';
   frame(r);
   if (!base.cfg.address) { main.replaceChildren(tabs('latest'), none('Zocial is not on Base yet.', 'The feed opens as soon as it is.')); return; }
   await pages[r.page](r, stale);
@@ -593,7 +547,7 @@ async function start() {
   const hide = (h) => { for (const p of h.posts) hidden.posts.add(String(p)); for (const a of h.people) hidden.people.add(a.toLowerCase()); };
   await Promise.all([json('hidden.json').then(hide).catch(() => {}), photo.canPhoto() && Promise.race([json(`${base.cfg.api}/hidden`).then(hide).catch(() => {}), new Promise((r) => setTimeout(r, 2500))])]);
   if (base.chain.practice || base.chain.test) { $('#mode').hidden = false; $('#mode').textContent = base.chain.practice ? 'Practice mode. Nothing here goes on Base. It is wiped when practice closes.' : 'Test version, on Base Sepolia. Posts here use free test ETH.'; }
-  base.onWallet(() => { mineOn.clear(); auto.forget(); fresh = false; const r = route(location.hash); if (r.page !== 'write') show(); listen(); });
+  base.onWallet(() => { mineOn.clear(); auto.forget(); fresh = false; const r = route(location.hash); if (!['write', 'small'].includes(r.page) || (r.page === 'small' && !casualSide.ready(me()))) show(); listen(); });
   base.onTap((name) => sheet(`Sign with ${name}`, (close) => [el('h2', { textContent: `Sign with ${name}` }), el('p', { textContent: 'Check that it says 0 ETH plus a small network fee, then confirm.' }), btn(`Open ${name}`, () => close(true), 'gold')]));
   startNames(base.chain.practice, (a, name) => { // put the name where the short address is, but never inside someone's words
     const from = short(a.length === 42 ? getAddress(a) : a), w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);

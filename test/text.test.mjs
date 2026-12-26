@@ -17,6 +17,7 @@ test('counts an emoji as one character and stops at 280', () => {
 test('only real post and person links open those pages', () => {
   assert.deepEqual(route('#/p/12'), { page: 'post', id: 12n });
   assert.deepEqual(route('#/u/0x' + 'Ab'.repeat(20)), { page: 'person', address: '0x' + 'ab'.repeat(20) });
+  assert.deepEqual(route('#/casual/beats'), { page: 'casual', channel: 'beats' }); assert.equal(route('#/casual').page, 'casual'); assert.equal(route('#/casual/No Good').page, 'latest');
   for (const bad of ['', '#/', '#/p/0', '#/p/-1', '#/p/1<script>', '#/u/0x12', '#/constructor']) assert.equal(route(bad).page, 'latest');
 });
 test('says how long ago in plain words', () => {
