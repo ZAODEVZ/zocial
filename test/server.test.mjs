@@ -76,3 +76,8 @@ test('answers a browser on another site, and nothing else is there', async () =>
   assert.equal((await send('OPTIONS', '/photo'))[0], 204);
   assert.equal((await send('GET', '/photo'))[0], 400); assert.equal((await send('POST', '/hidden', 'x'))[0], 404);
 });
+test('a Farcaster person or post can be hidden, and nothing else gets into that list', async () => {
+  const key = `42:0x${'cd'.repeat(20)}`; await q(`insert into hidden (kind, value) values ('person','fid:123'), ('post','${key}')`);
+  const [, h] = await send('GET', '/hidden'); assert.ok(h.people.includes('fid:123') && h.posts.includes(key));
+  for (const [k, v] of [['person', 'fid:0'], ['person', 'fid:12x'], ['post', '42:0xzz'], ['post', 'fid:123']]) await assert.rejects(q(`insert into hidden (kind, value) values ('${k}','${v}')`));
+});

@@ -18,6 +18,8 @@ export function amountOf(text) {
 export function dollars(n) { const s = (n % 1_000_000n).toString().padStart(6, '0').replace(/0{1,4}$/, ''); return `$${n / 1_000_000n}.${s}`; }
 /** Shares out of 10,000 for this many Hearths. What does not divide goes to the first ones, so it is always whole. */
 export const evenly = (n) => Array.from({ length: n }, (_, i) => Math.floor(WHOLE / n) + (i < WHOLE % n ? 1 : 0));
+/** Who gets how much of a tip, the way the contract works it out: what does not divide goes to the first one. */
+export function sharesOf(parts, amount) { const a = parts.map((p) => amount * BigInt(p.share) / BigInt(WHOLE)); a[0] += amount - a.reduce((x, y) => x + y, 0n); return a; }
 /** What is wrong with a split, in words, or '' when it can be saved. parts: [{ to, share }] */
 export function wrongWith(parts) {
   if (parts.length > MOST) return `${MOST} at most.`;

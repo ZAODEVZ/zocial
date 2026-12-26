@@ -5,13 +5,24 @@ import path from 'node:path';
 import { keccak256, toHex } from 'viem';
 import { fingerprint, handle } from '../supabase/functions/zocial/core.mjs';
 import { makeChain } from './chain.mjs';
+import { encodeDeployData, encodeFunctionData } from 'viem';
+import { compile } from '../contract/tips/build.mjs';
+import { HEARTHS } from '../src/hearths.js';
+import { evenly, USDC } from '../src/tips.js';
 
 const PORT = Number(process.env.PORT || 3420), ROOT = path.resolve(import.meta.dirname, '../public');
 const YOU = '0x' + 'a1'.repeat(20), pal = (n) => '0x' + keccak256(toHex('practice person ' + n)).slice(2, 42);
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg' };
 const chain = await makeChain();
 const receipts = new Map();
-let height = 100;
+// Tips: the real contract, pretend dollars at the real address, and something at each treasury so the contract takes it.
+const tipArt = JSON.parse(fs.readFileSync(new URL('../contract/tips/TipSplit.json', import.meta.url), 'utf8')), usd = compile('TestDollar');
+await chain.place(USDC, usd.bytecode); for (const h of HEARTHS) await chain.place(h.to, usd.bytecode);
+const tipsAt = await chain.place(null, encodeDeployData({ ...tipArt, args: [USDC] })), onChain = async (from, to, abi, functionName, args) => { const r = await chain.raw(from, encodeFunctionData({ abi, functionName, args }), undefined, false, to); if (!r.ok) throw new Error(functionName + ' failed'); };
+await onChain(YOU, USDC, usd.abi, 'mint', [YOU, 25_000_000n]);
+const splitFor = (who, l) => onChain(who, tipsAt, tipArt.abi, 'setSplit', [l.map((h, i) => ({ to: h.to, share: evenly(l.length)[i] }))]);
+await splitFor(pal(9), HEARTHS); await splitFor(pal(6), HEARTHS.slice(0, 3)); await splitFor('0x7234c36a71ec237c2ae7698e8916e0735001e9af', HEARTHS); // Zaal's own wallet, to see a real face in practice
+let height = 100, sayNo = false;
 
 const now = Math.floor(Date.now() / 1000);
 // The same rules as the real server, with the photos kept in memory.
@@ -77,12 +88,13 @@ const methods = {
   eth_getBalance: () => '0xde0b6b3a7640000',
   eth_getTransactionByHash: () => null,
   eth_getTransactionReceipt: ([hash]) => receipts.get(hash) ?? null,
-  eth_call: async ([tx]) => { const r = await chain.raw(YOU, tx.data, undefined, true); if (!r.ok) throw Object.assign(new Error('execution reverted'), { code: 3, data: r.data }); return r.data; },
+  eth_call: async ([tx]) => { const r = await chain.raw(YOU, tx.data, undefined, true, tx.to); if (!r.ok) throw Object.assign(new Error('execution reverted'), { code: 3, data: r.data }); return r.data; },
   eth_sendTransaction: async ([tx]) => {
-    if (tx.from.toLowerCase() !== YOU || tx.to.toLowerCase() !== chain.address) throw new Error('practice only posts to Zocial');
-    const r = await chain.raw(YOU, tx.data);
+    if (tx.from.toLowerCase() !== YOU || ![chain.address, tipsAt, USDC.toLowerCase()].includes(tx.to.toLowerCase())) throw new Error('practice only talks to Zocial and its tips');
+    if (sayNo) { sayNo = false; throw Object.assign(new Error('User rejected'), { code: 4001 }); }
+    const r = await chain.raw(YOU, tx.data, undefined, false, tx.to);
     const hash = keccak256(toHex(`practice ${++height}`)), n = toHex(height);
-    receipts.set(hash, { transactionHash: hash, blockHash: hash, blockNumber: n, transactionIndex: '0x0', from: YOU, to: chain.address, contractAddress: null, cumulativeGasUsed: toHex(r.gas), gasUsed: toHex(r.gas), effectiveGasPrice: '0x0', logsBloom: '0x', type: '0x2', status: r.ok ? '0x1' : '0x0', logs: r.logs.map((l, i) => ({ ...l, blockHash: hash, blockNumber: n, transactionHash: hash, transactionIndex: '0x0', logIndex: toHex(i), removed: false })) });
+    receipts.set(hash, { transactionHash: hash, blockHash: hash, blockNumber: n, transactionIndex: '0x0', from: YOU, to: tx.to, contractAddress: null, cumulativeGasUsed: toHex(r.gas), gasUsed: toHex(r.gas), effectiveGasPrice: '0x0', logsBloom: '0x', type: '0x2', status: r.ok ? '0x1' : '0x0', logs: r.logs.map((l, i) => ({ ...l, blockHash: hash, blockNumber: n, transactionHash: hash, transactionIndex: '0x0', logIndex: toHex(i), removed: false })) });
     return hash;
   },
 };
@@ -97,7 +109,7 @@ http.createServer(async (req, res) => {
     let body = ''; for await (const c of req) { body += c; if (body.length > 1e6) return reply(413, 'text/plain', 'too big'); }
     try { const q = JSON.parse(body); return reply(200, TYPES['.json'], JSON.stringify(Array.isArray(q) ? await Promise.all(q.map(answer)) : await answer(q))); } catch { return reply(400, 'text/plain', 'bad request'); }
   }
-  if (url.pathname === '/config.json') return reply(200, TYPES['.json'], JSON.stringify({ chainId: 31337, address: chain.address, api: `http://${req.headers.host}/api`, photos: `http://${req.headers.host}/photos`, real: Boolean(process.env.ZOCIAL_REAL) }));
+  if (url.pathname === '/config.json') return reply(200, TYPES['.json'], JSON.stringify({ chainId: 31337, address: chain.address, tips: tipsAt, api: `http://${req.headers.host}/api`, photos: `http://${req.headers.host}/photos`, real: Boolean(process.env.ZOCIAL_REAL) }));
   if (url.pathname.startsWith('/api/')) {
     const r = await handle(new Request(url.href, { method: req.method, headers: { 'content-type': 'application/octet-stream' }, body: req.method === 'POST' ? req : undefined, duplex: 'half' }), deps);
     res.writeHead(r.status, Object.fromEntries(r.headers)); return res.end(await r.text());
@@ -107,7 +119,9 @@ http.createServer(async (req, res) => {
   if (url.pathname === '/practice/takedown' && process.env.ZOCIAL_TEST) { photos.set(url.searchParams.get('hash'), null); return reply(200, 'text/plain', 'ok'); }
   if (url.pathname === '/practice/answer' && process.env.ZOCIAL_TEST) { await chain.call(pal(5), 'post', ['Heard you', BigInt(url.searchParams.get('to')), NONE], now); return reply(200, 'text/plain', 'ok'); }
   if (url.pathname === '/practice/reports' && process.env.ZOCIAL_TEST) return reply(200, TYPES['.json'], JSON.stringify(reports));
+  if (url.pathname === '/practice/no' && process.env.ZOCIAL_TEST) { sayNo = true; return reply(200, 'text/plain', 'ok'); }
+  if (url.pathname === '/practice/split' && process.env.ZOCIAL_TEST) { await splitFor(pal(9), HEARTHS.slice(0, 2)); return reply(200, 'text/plain', 'ok'); }
   const name = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
-  if (!/^(fonts\/)?[a-z0-9-]+(\.[a-z0-9]+)+$/i.test(name) || !fs.existsSync(path.join(ROOT, name))) return reply(404, 'text/plain', 'not found');
+  if (!/^(fonts\/|hearths\/)?[a-z0-9-]+(\.[a-z0-9]+)+$/i.test(name) || !fs.existsSync(path.join(ROOT, name))) return reply(404, 'text/plain', 'not found');
   reply(200, TYPES[path.extname(name)] ?? 'text/plain', fs.readFileSync(path.join(ROOT, name)));
 }).listen(PORT, '127.0.0.1', () => console.log(`Practice Zocial: http://127.0.0.1:${PORT}`));

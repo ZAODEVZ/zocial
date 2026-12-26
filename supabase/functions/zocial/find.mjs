@@ -31,13 +31,20 @@ export const tools = (r) => (Array.isArray(r?.servers) ? r.servers : []).flatMap
   const url = https(s?.websiteUrl) || https(s?.repository?.url); // only tools with a page people can open
   return url && line(s.name) ? [{ title: line(s.title) || line(s.name), about: line(s.description, 140), url }] : [];
 });
-const kept = new Map();
-async function list(path, shape, deps) {
-  const whole = path.startsWith('https:'), had = kept.get(path); if (had && deps.now() - had.at < KEEP) return had.all;
-  try { const r = await deps.look(whole ? path : SPARKZ + path); if (!(whole ? r : r?.ok)) throw new Error('that list is empty'); const all = shape(whole ? r.battles : r.data); kept.set(path, { at: deps.now(), all }); return all; }
-  catch (e) { if (had) return had.all; throw e; } // an older list is better than none
+const kept = new Map(), asking = new Map(), REST = 60_000;
+/** One question at a time for each list, however many readers wait for it. When it fails nobody asks again for a minute. */
+function list(path, shape, deps) {
+  const whole = path.startsWith('https:'), had = kept.get(path), age = had && deps.now() - had.at;
+  if (had && age < (had.bad ? REST : KEEP)) return had.all ? Promise.resolve(had.all) : Promise.reject(had.bad);
+  if (asking.has(path)) return asking.get(path);
+  const p = (async () => {
+    try { const r = await deps.look(whole ? path : SPARKZ + path); if (!(whole ? r : r?.ok)) throw new Error('that list is empty'); const all = shape(whole ? r.battles : r.data); kept.set(path, { at: deps.now(), all }); return all; }
+    catch (e) { kept.set(path, { at: deps.now(), all: had?.all, bad: e }); if (had?.all) return had.all; throw e; } // an older list is better than none
+    finally { asking.delete(path); }
+  })();
+  asking.set(path, p); return p;
 }
-export const forget = () => kept.clear();
+export const forget = () => { kept.clear(); asking.clear(); };
 const allSongs = (deps) => list('/api/listen?all=1', songs, deps);
 const has = (q, ...where) => { const t = plain(where.join(' ')); return q.split(' ').every((w) => t.includes(w)); };
 

@@ -25,7 +25,7 @@ const CHAINS = {
 export let cfg, chain, client;
 export function open(config) {
   cfg = config; chain = CHAINS[cfg.chainId];
-  if (!chain || (cfg.address && !/^0x[0-9a-fA-F]{40}$/.test(cfg.address))) throw new Error('bad config');
+  if (!chain || [cfg.address, cfg.tips].some((a) => a && !/^0x[0-9a-fA-F]{40}$/.test(a))) throw new Error('bad config');
   client = createPublicClient({ transport: fallback(chain.rpc.map((u) => http(u, { timeout: 12_000, batch: { wait: 10 } }))) });
 }
 /** Posts read so far, by number, so a quote or a done card does not have to be read again. */

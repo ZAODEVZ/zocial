@@ -5,6 +5,8 @@ import { adder, attached, withAdded } from './attach.js';
 import { make as makeCasual } from './casual-ui.js';
 import { KINDS, make as makeFeed } from './feed.js';
 import { whole } from './light.js';
+import { make as makeTipping } from './tip-ui.js';
+import { ofWallet } from './snap.js';
 import * as casualSide from './casual.js';
 import { $, btn, copy, el, hush, icon, option, round, seal, sealSvg, sheet, toast } from './ui.js';
 import * as base from './base.js';
@@ -69,7 +71,7 @@ function acts(p) {
   return el('div', { class: 'acts' },
     el('button', { type: 'button', class: mine(p.id) ? 'loved' : '', 'aria-label': 'React', onclick: (e) => openPicker(p, e.currentTarget) }, icon('love')),
     el('button', { type: 'button', 'aria-label': `Answer. ${p.replies} so far`, onclick: () => go(`#/write/${p.id}`) }, icon('talk'), p.replies > 0n ? String(p.replies) : ''),
-    el('button', { type: 'button', 'aria-label': 'Share', onclick: () => share({ id: p.id }) }, icon('send')), keep);
+    el('button', { type: 'button', 'aria-label': 'Share', onclick: () => share({ id: p.id }) }, icon('send')), keep, tipping.button(p));
 }
 const who = (a) => (same(a, me()) ? 'You' : named(a));
 function card(p, { quote = true } = {}) {
@@ -179,6 +181,7 @@ async function connect() {
 const account = () => (me() ? sheet('Your wallet', (close) => [
   el('div', { class: 'self' }, seal(me()), el('div', {}, el('h2', { textContent: named(me()) }), el('p', { textContent: `Connected on ${base.chain.name}` }))),
   option('home', 'Your posts', 'Your page, as others see it', () => { close(); go(`#/u/${me()}`); }),
+  tipping.works() && option('send', 'Your tips', 'Choose where they go', () => { close(); go('#/split'); }),
   auto.works() && option('face', 'Likes', LIKES[auto.mode()], () => { close(); likes(); }),
   option('link', 'Copy address', 'The full address of this wallet', () => { copy(me(), 'Address copied'); close(); }),
   option('out', 'Disconnect', `Your posts stay on ${base.chain.name}`, () => { close(); base.leave(); }),
@@ -229,7 +232,7 @@ let fresh = false; // someone answered you
 function frame(r) {
   const small = ['casual', 'small', 'friends'].includes(r.page), pen = small ? '#/small' : '#/write';
   const on = { latest: 'home', following: 'home', music: 'home', people: 'home', battles: 'home', base: 'home', casual: 'home', find: 'find', saved: 'keep', answers: 'bell' }[r.page] ?? (r.page === 'person' && same(r.address, me()) ? 'me' : '');
-  const full = ['write', 'done', 'photo', 'small'].includes(r.page);
+  const full = ['write', 'done', 'photo', 'small', 'tip', 'split'].includes(r.page);
   document.body.className = full ? '' : `app${on === 'home' ? ' home' : ''}${r.page === 'post' ? ' has-answer' : ''}`;
   document.body.classList.toggle('casual', small); player.tune.paint();
   main.className = '';
@@ -300,6 +303,7 @@ async function paintAside(r) {
 }
 
 const casual = makeCasual({ main, go, me, connect, logo, none, share, words, why, show: () => show(), hidden: (who) => hidden.people.has(who) || has('muted', who) });
+const tipping = makeTipping({ base, me, connect, go, back: () => back(), named, why, tidy, faceOf: async (a) => (base.chain.practice && !base.cfg.real ? null : ofWallet(a)) });
 const feed = makeFeed({ main, go, me, card, ready, share, none, tabs, isGone, hidden, broken: (e, again) => broken(e, again), bones: (n) => bones(n), show: () => show() });
 player.onSay((post) => go(`#/write/${post}`));
 player.onHome((s) => go(s.post ? `#/p/${s.post}` : '#/music'));
@@ -342,6 +346,7 @@ const pages = {
         parent && el('a', { class: 'quote', href: `#/p/${p.replyTo}` }, seal(parent.author), el('span', { textContent: isGone(parent) ? `No. ${p.replyTo}` : clean(parent.text) || 'A photo' })),
         words(p, got), got?.node, photoOf(p) && photo.canPhoto() && shot(p), chips(p),
         el('p', { class: 'stamp' }, `${where()}, ${day(p.time)}. `, check), acts(p)));
+      tipping.got(p).then((t) => { if (t && !stale()) $('.main-post .stamp').before(el('p', { class: 'tipped', textContent: t })); });
       main.append(el('div', { class: 'answer' }, el('div', { class: 'quick', role: 'group', 'aria-label': 'React' }, smiles(p)), el('a', { class: 'ask', href: `#/write/${p.id}` }, me() && seal(me()), el('span', { class: 'askbox', textContent: `Answer No. ${p.id}` }))));
       quickFor = p;
       await list(box, pager((skip, n) => ['repliesTo', [p.id, skip, n]]), stale, { opts: { quote: false } });
@@ -353,7 +358,7 @@ const pages = {
     const follow = () => { const on = has('following', a); return btn(on ? 'Following' : 'Follow', (e) => { const now = toggle('following', a); e.currentTarget.replaceWith(follow()); toast(now ? 'Following' : 'Not following any more', 'Kept on this device only.'); }, on ? '' : 'white'); };
     const bar = el('nav', { class: 'tabs', 'aria-label': 'Their posts' });
     main.replaceChildren(el('div', { class: 'cover' }, sealSvg(a, true), round('back', 'Back', back, 'l'), round('more', 'More', () => sheet('This wallet', (close) => [option('link', 'Copy link', 'To this page', () => { close(); copy(location.href, 'Link copied'); }), option('link', 'Copy address', a, () => { close(); copy(a, 'Address copied'); }), !own && option('hide', has('muted', a) ? 'Show this person again' : 'Hide this person', 'Only for you, on this device', () => { close(); toggle('muted', a); show(); })]), 'r')),
-      el('section', { class: 'id' }, el('div', { class: 'row' }, seal(a), own ? btn('Wallet', account, 'white') : follow()), el('h1', { textContent: named(a), title: a }), facts, year), bar, box);
+      el('section', { class: 'id' }, el('div', { class: 'row' }, seal(a), own ? btn('Wallet', account, 'white') : follow(), !own && tipping.works() && el('a', { class: 'tipbtn', href: `#/tip/${a}`, textContent: 'Tip' })), el('h1', { textContent: named(a), title: a }), facts, year), bar, box);
     box.replaceChildren(...bones(2));
     try {
       const total = Number(await read('countBy', [a])), jobs = [];
@@ -424,6 +429,7 @@ const pages = {
     } catch { if (!stale()) go(`#/p/${r.id}`); }
   },
   casual: (r, stale) => casual.feed(r, stale), small: (r, stale) => casual.write(r, stale), friends: (r, stale) => casual.friends(r, stale),
+  tip: (r, stale) => tipping.page(r, stale), split: (r, stale) => tipping.split(r, stale),
   write: writePage,
   done: donePage,
 };
@@ -546,7 +552,7 @@ async function show() {
   const at = ++view, r = route(location.hash), stale = () => at !== view;
   for (const f of tidy.splice(0)) f(); quickFor = null; $('.picker')?.remove();
   if (r.page !== 'find') looking = '';
-  document.title = { post: `No. ${r.id} | Zocial`, person: `${named(r.address ?? '')} | Zocial`, find: 'Find | Zocial', saved: 'Saved | Zocial', casual: 'Casual | Zocial', small: 'Write | Zocial', friends: 'Friends list | Zocial', answers: 'Answers to you | Zocial', write: 'Write | Zocial', done: `No. ${r.id} | Zocial` }[r.page] ?? 'Zocial: words on Base';
+  document.title = { post: `No. ${r.id} | Zocial`, person: `${named(r.address ?? '')} | Zocial`, find: 'Find | Zocial', saved: 'Saved | Zocial', casual: 'Casual | Zocial', small: 'Write | Zocial', friends: 'Friends list | Zocial', answers: 'Answers to you | Zocial', write: 'Write | Zocial', done: `No. ${r.id} | Zocial`, tip: 'Tip | Zocial', split: 'Your tips | Zocial' }[r.page] ?? 'Zocial: words on Base';
   frame(r);
   if (!base.cfg.address) { main.replaceChildren(tabs('latest'), none('Zocial is not on Base yet.', 'The feed opens as soon as it is.')); return; }
   await pages[r.page](r, stale);
@@ -561,7 +567,7 @@ async function start() {
   base.onTap((name) => sheet(`Sign with ${name}`, (close) => [el('h2', { textContent: `Sign with ${name}` }), el('p', { textContent: 'Check that it says 0 ETH plus a small network fee, then confirm.' }), btn(`Open ${name}`, () => close(true), 'gold')]));
   startNames(base.chain.practice, (a, name) => { // put the name where the short address is, but never inside someone's words
     const from = short(a.length === 42 ? getAddress(a) : a), w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    for (let n; (n = w.nextNode());) if (n.data.includes(from) && !n.parentElement.closest('.words, .quote, .t, textarea, .rank p')) n.data = n.data.replaceAll(from, name);
+    for (let n; (n = w.nextNode());) if (n.data.includes(from) && !n.parentElement.closest('.words, .says2, .quote, .t, textarea, .rank p')) n.data = n.data.replaceAll(from, name);
     if (route(location.hash).page === 'person') document.title = document.title.replace(from, name);
   });
   base.askWallets(); base.again();

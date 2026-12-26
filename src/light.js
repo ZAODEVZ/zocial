@@ -16,10 +16,11 @@ export function whole(img, c = '') {
   return box;
 }
 /** Shows a public picture from somewhere else, whole: a tiny one at once as a glow, then a small copy, then the original if the small one fails.
+ * stranger: anyone could have put it there, so its own host is never asked, or it would see the internet address of every reader.
  * more: functions that find another address when all of that fails. gone() is called when nothing works. */
-export function from(url, { wide: w = 900, more = [], gone = () => {}, wait = false, ...props } = {}) {
+export function from(url, { wide: w = 900, more = [], gone = () => {}, wait = false, stranger = false, ...props } = {}) {
   const img = el('img', { alt: '', decoding: 'async', ...props }), box = whole(img), glow = box.firstChild; box.classList.add('wait');
-  const tries = [() => small(url, w), () => url, ...more]; let at = 0, up = false;
+  const tries = [() => small(url, w), () => (stranger ? '' : url), ...more]; let at = 0, up = false;
   const next = async () => { while (at < tries.length) { const src = await Promise.resolve(tries[at++]()).catch(() => ''); if (src && src !== img.src) { img.src = src; return; } } img.remove(); box.classList.remove('wait'); gone(); };
   img.addEventListener('load', () => { up = true; box.classList.remove('wait'); }); img.onerror = next;
   box.start = () => { if (at) return; next(); picture(small(url, 24)).then((t) => { if (!up && paint(glow, t, 'saturate(1.5) brightness(.7)')) box.classList.add('in'); box.dim = t; }, () => {}); };

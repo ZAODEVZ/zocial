@@ -56,7 +56,7 @@ language plpgsql set search_path = '' as $$
 declare n bigint;
 begin
   perform pg_advisory_xact_lock(hashtext('casual' || p_who));
-  delete from public.casual_writes where who = p_who and at <= now() - interval '1 hour';
+  delete from public.casual_writes where at <= now() - interval '1 hour';
   if (select count(*) from public.casual_writes where who = p_who) >= 60 then return -1; end if;
   insert into public.casual_posts (who, body, seen_by, channel, at_ms) values (p_who, p_body, p_seen_by, p_channel, p_at)
   on conflict (who, at_ms) do nothing returning id into n;

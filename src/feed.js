@@ -26,7 +26,7 @@ export function make(app) {
 
   // ---------- one thing in the list ----------
   function frame(src, name) {
-    const pic = from(src, { wide: 1100, wait: true, alt: `Picture from ${name}`, gone: () => box.remove() }), img = pic.lastChild, box = el('a', { class: 'pic2 coming', href: src, target: '_blank', rel: 'noopener noreferrer nofollow', 'aria-label': 'Open the picture' }, pic);
+    const pic = from(src, { wide: 1100, wait: true, stranger: true, alt: `Picture from ${name}`, gone: () => box.remove() }), img = pic.lastChild, box = el('a', { class: 'pic2 coming', href: src, target: '_blank', rel: 'noopener noreferrer nofollow', 'aria-label': 'Open the picture' }, pic);
     img.addEventListener('load', () => { box.style.setProperty('--r', (img.naturalWidth / img.naturalHeight).toFixed(4)); box.classList.remove('coming'); }); box.start = pic.start; box.lamp = pic.lamp; near.observe(box); return box;
   }
   const tag = (t, c) => el('span', { class: `tag ${c}`, textContent: t });
@@ -45,7 +45,7 @@ export function make(app) {
     n.start = async () => {
       try {
         const t = await snap.talk(c); if (t.answers) { talk.append(String(t.answers)); talk.setAttribute('aria-label', `Answer on Farcaster. ${t.answers} so far`); }
-        if (!t.likes.length) return; const first = await Promise.all(t.likes.slice(0, 4).map((f) => snap.person(f).catch(() => null)));
+        if (!t.likes.length) return; const first = await Promise.all(t.likes.filter((f) => !app.hidden.people.has(`fid:${f}`) && !has('muted', `fid:${f}`)).slice(0, 4).map((f) => snap.person(f).catch(() => null)));
         crowd.append(...first.filter(Boolean).map((p, i) => { const f = face(p); f.style.setProperty('--i', i); return f; }), el('b', { textContent: String(t.likes.length) })); crowd.setAttribute('aria-label', t.likes.length === 1 ? '1 like' : `${t.likes.length} likes`); crowd.hidden = false;
       } catch { /* the post still reads fine without them */ }
     };
@@ -69,7 +69,7 @@ export function make(app) {
       el('div', { class: 'acts' }, el('a', { class: 'lnk', href: b.url, target: '_blank', rel: 'noopener noreferrer' }, icon('up'), el('span', { textContent: b.live ? 'Watch the battle' : 'See the battle' })), el('button', { type: 'button', 'aria-label': 'Share', onclick: () => app.share({ words: `${x.song} by ${x.artist} against ${y.song} by ${y.artist} on WaveWarZ`, url: b.url }) }, icon('send'))));
     n.light = () => $(b.won === 2 ? '.half.b' : '.half.a', n).lamp(); n.kind = 'battle'; return n;
   }
-  const songPost = (s) => songCard(s, { foot: el('div', { class: 'acts' }, el('button', { type: 'button', 'aria-label': 'Say something about it', onclick: () => { note('draft', `${s.title} by ${s.artist} ${s.url}`.slice(0, 270)); app.go('#/write'); } }, icon('talk')), el('button', { type: 'button', 'aria-label': 'Share', onclick: () => app.share({ words: `${s.title} by ${s.artist}`, url: s.url }) }, icon('send'))) });
+  const songPost = (s) => songCard(s, { foot: el('div', { class: 'acts' }, el('button', { type: 'button', 'aria-label': 'Say something about it', onclick: () => { note('draft', [note('draft').trim(), `${`${s.title} by ${s.artist}`.slice(0, Math.max(20, 270 - s.url.length))} ${s.url}`].filter(Boolean).join('\n')); app.go('#/write'); } }, icon('talk')), el('button', { type: 'button', 'aria-label': 'Share', onclick: () => app.share({ words: `${s.title} by ${s.artist}`, url: s.url }) }, icon('send'))) });
   function baseCard(p) { const n = app.card(p); n.kind = 'base'; n.light = () => $('.shot img', n) || sealLight(p.author); return n; }
   /** A Farcaster post whose writer is still being asked for keeps its place with bones. */
   function castSoon(it) {
@@ -81,7 +81,7 @@ export function make(app) {
 
   // ---------- where it comes from ----------
   const quiet = () => base.chain.practice && !base.cfg.real; // practice asks nobody outside this computer
-  const kept = (() => { try { const k = JSON.parse(note('feed')); return Array.isArray(k?.songs) && Array.isArray(k?.battles) && Array.isArray(k?.casts) ? k : null; } catch { return null; } })(); // what was here last time, to open with at once
+  const kept = (() => { try { const k = JSON.parse(note('feed')); return Array.isArray(k?.songs) && Array.isArray(k?.battles) && Array.isArray(k?.casts) && Date.now() - k.at < 864e5 ? k : null; } catch { return null; } })(); // what was here in the last day, to open with at once
   async function lists() { if (!base.cfg.api) return null; const r = await fetch(`${base.cfg.api}/feed`, { signal: AbortSignal.timeout(20_000) }); if (!r.ok) throw new Error('feed'); return r.json(); }
   async function dressed(casts) { return (await Promise.all(casts.map(async (c) => { const who = await snap.person(c.fid).catch(() => null); return who && { at: c.at, cast: { ...c, words: await snap.withNames(c) }, who }; }))).filter(Boolean); }
   const setLists = (x) => { if (!x) return; songs = forToday(x.songs); battles = x.battles; };
@@ -91,7 +91,7 @@ export function make(app) {
     const g = { posts: got?.posts ?? [], casts: got?.casts ?? (quiet() ? [] : kept?.casts ?? []), down: 0, left: 3 }; if (!songs.length && !quiet() && kept) setLists(kept);
     const part = (p, use) => p.then(use, (e) => { console.warn(e); g.down++; gotAt = 0; }).then(() => { g.left--; tell(g); });
     g.all = Promise.all([part(base.cfg.address ? base.read('latest', [0n, 20n]).then(app.ready) : Promise.resolve([]), (x) => { g.posts = x; }), part(quiet() ? Promise.resolve([]) : snap.newest(CHANNELS), (x) => { g.casts = x; }), part(lists(), setLists)])
-      .then(() => { if (!quiet() && !g.down) try { note('feed', JSON.stringify({ casts: g.casts.slice(0, 40), songs, battles })); } catch { /* no room on this device */ } });
+      .then(() => { if (!quiet() && !g.down) try { note('feed', JSON.stringify({ at: Date.now(), casts: g.casts.slice(0, 40), songs, battles })); } catch { /* no room on this device */ } });
     return (got = g);
   }
 

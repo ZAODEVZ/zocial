@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
-import { find, forget, hearths, songs, tools } from '../supabase/functions/zocial/find.mjs';
+import { feed, find, forget, hearths, songs, tools } from '../supabase/functions/zocial/find.mjs';
 const S = { title: 'SPARK', artist: 'IMan Afrikah', embedUrl: 'https://www.songchainn.com/embed/iman-afrikah/spark', audioUrl: 'https://x.r2.dev/IMAN%20-%20SPARK.mp3' };
 let asked, at; const deps = (f) => ({ now: () => at, look: async (u) => { asked.push(u); return f(u); } }), get = (q, d) => find(new URLSearchParams(q), d);
 const sparkz = deps((u) => ({ ok: true, data: u.includes('listen') ? [{ name: 'IMan', songs: [S] }] : [{ slug: 'dj-zao', name: 'DJ ZAO', bio: 'Two decks.' }, { slug: '../x', name: 'Bad' }] }));
@@ -23,4 +23,9 @@ test('a name from somewhere else never brings its own link', () => {
 test('refuses nonsense and says when it is down', async () => {
   for (const q of ['in=songs&q=a', 'in=passwords&q=abc', '']) assert.equal((await get(q, sparkz)).status, 400, q); assert.equal((await get('in=tools&q=abc', deps(() => { throw new Error('down'); }))).status, 502);
   for (const f of [songs, hearths, tools]) for (const bad of [null, {}, 'x', [null], [{ songs: [null, {}] }]]) assert.deepEqual(f(bad), []);
+});
+test('fifty readers at once ask once, and a failure is not asked again for a minute', async () => {
+  let n = 0, t = 5e12, up = false; const d = { now: () => t, look: async () => { n++; await new Promise((r) => setTimeout(r, 5)); if (!up) throw new Error('down'); return { ok: true, data: [], battles: [] }; } };
+  const all = await Promise.all(Array.from({ length: 50 }, () => feed(d))); assert.ok(all.every((r) => r.status === 502)); assert.equal(n, 2);
+  up = true; assert.equal((await feed(d)).status, 502); assert.equal(n, 2); t += 61_000; assert.equal((await feed(d)).status, 200); assert.equal(n, 4);
 });

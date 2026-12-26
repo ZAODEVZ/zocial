@@ -56,6 +56,18 @@ export function person(fid) {
   }
   return people.get(fid);
 }
+/** The Farcaster account that proved this wallet is its own: { handle, face }, or null. Only for showing: money never goes by this. */
+const wallets = new Map();
+export function ofWallet(a) {
+  const k = String(a).toLowerCase();
+  if (!wallets.has(k)) {
+    const p = ask(NODES.Hypersnap, `/v2/farcaster/user/bulk-by-address?addresses=${k}`).then((r) => {
+      const l = Array.isArray(r?.users) ? r.users : Object.values(r ?? {}).flat(), u = l.find((x) => x?.verified_addresses?.eth_addresses?.some((e) => String(e).toLowerCase() === k)), handle = clean(u?.username ?? '');
+      return /^[a-z0-9][a-z0-9.-]{0,39}$/.test(handle) ? { handle, face: small(u.pfp_url, 900) } : null;
+    }); wallets.set(k, p); p.catch(() => wallets.delete(k));
+  }
+  return wallets.get(k);
+}
 /** A channel's newest posts from both networks, each once, newest first. where says which networks have it. missing: who did not answer. */
 export async function channel(name, { size = 25 } = {}) {
   if (!isChannel(name)) throw new Error('That is not a channel name.');

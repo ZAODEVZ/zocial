@@ -5,7 +5,7 @@ import { VM } from '@ethereumjs/vm';
 import { Address, bytesToHex, hexToBytes } from '@ethereumjs/util';
 import { encodeDeployData, encodeFunctionData } from 'viem';
 import { compile } from '../contract/tips/build.mjs';
-import { amountOf, dollars, evenly, make, wrongWith } from '../src/tips.js';
+import { amountOf, dollars, evenly, make, sharesOf, wrongWith } from '../src/tips.js';
 const TIPS = JSON.parse(fs.readFileSync(new URL('../contract/tips/TipSplit.json', import.meta.url), 'utf8')), USD = compile('TestDollar');
 const PERSON = '0x' + '11'.repeat(20), FAN = '0x' + '22'.repeat(20), D = 1_000_000n;
 async function world() { // the real contract on a small chain in memory, and a pretend wallet in front of it
@@ -56,3 +56,7 @@ test('not enough USDC, yourself, a treasury that is not there, a wrong contract,
   await assert.rejects(w.make({ send: async () => { throw Object.assign(new Error('no'), { code: 4001 }); } }).tip(await w.t.quote(PERSON, D)), (e) => e.code === 4001); assert.equal(await w.has(FAN), 10n * D);
 });
 test('a receipt that does not show the tip is not called done', async () => { const w = await world(), q = await w.t.quote(PERSON, D); await w.usd(FAN, 'approve', [w.tipsAt, D]); await assert.rejects(w.make({ send: async () => ({ status: 'success', logs: [], hash: '0x1' }) }).tip(q), (e) => e.sent === true && e.hash === '0x1'); });
+test('what the page shows is what the contract does, to the last millionth', async () => {
+  const w = await world();
+  for (const n of [1, 3, 5]) { await w.as(PERSON, () => w.t.saveSplit(w.homes.slice(0, n).map((to, i) => ({ to, share: evenly(n)[i] })))); for (const a of [10_000n, 12_340_000n, 1_010_000n, 70_000n]) { const q = await w.t.quote(PERSON, a); assert.deepEqual(sharesOf(q.parts, a), q.parts.map((p) => p.amount)); } }
+});

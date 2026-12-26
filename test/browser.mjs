@@ -187,6 +187,34 @@ try {
       assert.deepEqual(await js(`[...document.querySelectorAll('main .shot img,main .pic2 img,main .zs .art img,.stage .art img')].map(i=>[i,i.closest('.shot,.pic2,.art').getBoundingClientRect()]).filter(([i,r])=>getComputedStyle(i).objectFit!=='contain'||r.height>innerHeight-90||r.width>innerWidth||i.getBoundingClientRect().height>r.height+1).map(([i,r])=>i.alt+' '+Math.round(r.width)+'x'+Math.round(r.height))`), [], `${w}x${h} ${p}`);
     }
   });
+  const tip = (st) => until(() => has(`[data-tip="${st}"]`), 'tip ' + st), held = () => mouse('.tp-act button.tp-go', 1500);
+  await check('tip: who gets what is shown, a short press asks, and holding sends it to all five', async () => {
+    await size(1366, 607); await open('#/base'); await until(() => has('[data-post="12"] .tipbtn'), 'button'); await press('Tip', '[data-post="12"] a'); await tip('pick');
+    assert.match(await text('.tp-to'), /WaveWarZ Africa\s*\$0\.20[\s\S]*ZABAL GAMEZ\s*\$0\.20/); await until(() => js(`[...document.querySelectorAll('.tp-to img')].every(i=>i.naturalWidth>50)`), 'pictures'); await sleep(900); await shot('14-tip.png');
+    await press('$5'); assert.match(await text('.tp-to'), /\$1\.00/); await press('Other'); await js(`(()=>{const i=document.querySelector('.tp-much input');i.value='7.35';i.oninput()})()`); assert.match(await text('.tp-to'), /\$1\.47/); assert.match(await text('.tp-act'), /Hold to send \$7\.35/);
+    await js(`(()=>{const i=document.querySelector('.tp-much input');i.value='501';i.oninput()})()`); assert.match(await text('.tp-act'), /\$500 is the most/); assert.ok(await js(`document.querySelector('.tp-act .tp-go').disabled`));
+    await press('$1'); await mouse('.tp-act .tp-go', 80); await until(() => has('dialog'), 'asks first'); assert.match(await text('dialog'), /cannot be taken back/); await press('Close', 'dialog button');
+    await held(); await tip('sent'); await sleep(1700); assert.match(await text('.tp-act'), /Shared 5 ways/); await shot('14-tip-sent.png'); await open('#/p/12'); await until(async () => /\$1\.00 tipped/.test(await text('.main-post')), 'total on the post');
+  });
+  await check('tip: saying no, a changed split and too little money all send nothing', async () => {
+    await open('#/tip/12'); await tip('pick'); await fetch(SITE + 'practice/no'); await held(); await tip('no'); assert.match(await text('.tp-note'), /Nothing was sent/);
+    await fetch(SITE + 'practice/split'); await held(); await tip('changed'); assert.equal(await js(`document.querySelectorAll('.tp-to li').length`), 2); assert.match(await text('.tp-to'), /\$0\.50/);
+    await press('Other'); await js(`(()=>{const i=document.querySelector('.tp-much input');i.value='499';i.oninput()})()`); await held(); await tip('short'); assert.match(await text('.tp-act'), /You have \$24\.00[\s\S]*Not enough USDC/); await sleep(200); await shot('14-tip-short.png');
+    await open('#/p/12'); await until(async () => /\$1\.00 tipped/.test(await text('.main-post')), 'still one dollar');
+  });
+  await check('your tips: share them out, only saved when it is whole, and there after a reload', async () => {
+    const say = () => text('.tp-sum span'); await open('#/split'); await until(() => has('.tp-parts'), 'split'); assert.match(await text('.tp-parts li'), /Your own wallet\s*\$1\.00/); assert.ok(await js(`document.querySelector('.tp-under .tp-go').disabled`));
+    await click('[aria-label="More to Zoostr"]'); assert.match(await say(), /5% too much/); await press('Share evenly'); assert.match(await say(), /All 100%/); await click('[aria-label="Less to Zoostr"]'); assert.match(await say(), /5% still to give/); assert.ok(await js(`document.querySelector('.tp-under .tp-go').disabled`));
+    await press('Share evenly'); await sleep(600); await shot('15-split.png'); await mouse('.tp-under .tp-go', 1500); await until(async () => /Saved on Base/.test(await text('.toast')), 'saved'); await open('#/base'); await open('#/split'); await until(async () => /\$0\.50 per/.test(await text('.tp-parts')), 'kept');
+  });
+  await check('tip screens fit a phone and small windows, pictures whole', async () => {
+    for (const [w, h] of [[375, 812], [360, 640], [320, 568], [1280, 480], [1024, 768]]) for (const p of ['#/tip/12', '#/tip/7', '#/split']) {
+      await size(w, h, w < 500); await open('#/base'); await open(p); await until(() => has('[data-tip="pick"], .tp-parts'), p); await sleep(900); await shot(`16-${p.slice(2).replace('/', '-')}-${w}.png`);
+      assert.ok(await js(`document.documentElement.scrollWidth <= innerWidth`), `sideways ${w} ${p}`);
+      assert.deepEqual(await js(`[...document.querySelectorAll('.tp button,.tp a')].filter(b=>b.offsetParent).map(b=>[b.getAttribute('aria-label')||b.innerText,b.getBoundingClientRect()]).filter(([,r])=>r.height<43.5||r.width<41.5).map(([n,r])=>n+' '+Math.round(r.width)+'x'+Math.round(r.height))`), [], `${w} ${p}`);
+      if (p !== '#/split' && h >= 607) assert.ok(await js(`document.querySelector('.tp-act .tp-go').getBoundingClientRect().bottom<=innerHeight`), `send button off the screen ${w}x${h}`);
+    }
+  });
   await check('no errors on the page', async () => assert.deepEqual(problems.filter((p) => !/favicon|\/photos\/|practice%2Fback-room|practice\.invalid/.test(p)), []));
   await cdp('Browser.close').catch(() => {});
 } catch (e) { failed++; console.log('STOPPED', e.message); }

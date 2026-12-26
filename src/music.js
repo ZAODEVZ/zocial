@@ -20,7 +20,7 @@ export function playable(url) {
 /** Letters and numbers only, so nothing typed can change the question we send. */
 export const plain = (q) => String(q).normalize('NFC').replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim().slice(0, 60);
 export const clock = (s) => (Number.isFinite(s) && s >= 0 ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '0:00');
-const word = (v) => (typeof v === 'string' ? v.replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, 80) : '');
+const word = (v) => (typeof v === 'string' ? v.replace(/[\p{C}\s]+/gu, ' ').replace(/(?:[a-z][a-z\d+.-]*:\/\/|www\.)\S*/gi, '').replace(/ +/g, ' ').trim().slice(0, 80) : '');
 const safe = (u) => { try { return new URL(u).protocol === 'https:' ? u : ''; } catch { return ''; } };
 
 export function fromAudius(t) {

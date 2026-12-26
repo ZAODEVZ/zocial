@@ -29,12 +29,14 @@ export function ago(seconds, now = Date.now() / 1000) {
 }
 
 // Which page a link points at. Anything we do not know is the feed.
-const PLAIN = ['following', 'music', 'people', 'battles', 'base', 'find', 'saved', 'answers', 'write', 'casual', 'small', 'friends'];
+const PLAIN = ['following', 'music', 'people', 'battles', 'base', 'find', 'saved', 'answers', 'write', 'casual', 'small', 'friends', 'split'];
 export function route(hash) {
-  const n = /^#\/(p|write|done|photo)\/([1-9]\d{0,8})$/.exec(hash);
+  const n = /^#\/(p|write|done|photo|tip)\/([1-9]\d{0,8})$/.exec(hash);
   if (n) return { page: n[1] === 'p' ? 'post' : n[1], id: BigInt(n[2]) };
   const u = /^#\/u\/(0x[0-9a-fA-F]{40})$/.exec(hash);
   if (u) return { page: 'person', address: u[1].toLowerCase() };
+  const t = /^#\/tip\/(0x[0-9a-fA-F]{40})$/.exec(hash);
+  if (t) return { page: 'tip', address: t[1].toLowerCase() };
   const c = /^#\/casual\/([a-z0-9]{2,24})$/.exec(hash);
   if (c) return { page: 'casual', channel: c[1] };
   const p = hash.replace(/^#\//, '');
