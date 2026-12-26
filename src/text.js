@@ -81,3 +81,24 @@ export function forPicture(text) {
     return p.host.replace(/^www\./, '');
   }).join('').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 }
+
+// ---------- posting out ----------
+// Each site's own "write a post" page, filled in. The person still presses post there. The link back to
+// Zocial is never cut, only the words are. [name, most it takes, what a link counts as (0: its real length), counts bytes, address]
+const OUT = [
+  ['X', 280, 23, false, (w, u) => `https://x.com/intent/post?text=${w}&url=${u}`],
+  ['Farcaster', 320, -1, true, (w, u) => `https://farcaster.xyz/~/compose?text=${w}&embeds[]=${u}`],
+  ['Bluesky', 300, 0, false, (w, u) => `https://bsky.app/intent/compose?text=${w}${w && '%0A%0A'}${u}`],
+  ['Threads', 500, 0, false, (w, u) => `https://www.threads.net/intent/post?text=${w}${w && '%0A%0A'}${u}`],
+  ['Telegram', 1000, 0, false, (w, u) => `https://t.me/share/url?url=${u}&text=${w}`],
+  ['WhatsApp', 1000, 0, false, (w, u) => `https://wa.me/?text=${w}${w && '%0A%0A'}${u}`],
+];
+/** Where a post can go next: [{ name, href }], with the words cut to fit and the link back to us always whole. */
+export function outward(text, url) {
+  return OUT.map(([name, most, counts, inBytes, to]) => {
+    const size = inBytes ? bytes : chars, room = most - (counts < 0 ? 0 : 2 + (counts || size(url)));
+    let w = clean(text);
+    if (size(w) > room) { const all = [...w]; while (all.length && size(`${all.join('').trimEnd()}...`) > room) all.pop(); w = `${all.join('').trimEnd()}...`; }
+    return { name, href: to(encodeURIComponent(w), encodeURIComponent(url)) };
+  });
+}

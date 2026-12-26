@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ago, bytes, chars, clean, fitName, forPicture, pieces, problem, route, songOf, MAX_BYTES } from '../src/text.js';
+import { ago, bytes, chars, clean, fitName, forPicture, outward, pieces, problem, route, songOf, MAX_BYTES } from '../src/text.js';
 
 test('cleans hidden characters but keeps the words, emoji and line breaks', () => {
   assert.equal(clean('  hi\r\nthere \u202Eevil\u202C\u0000\u200B  '), 'hi\nthere evil');
@@ -44,4 +44,14 @@ test('picture words: a song shows its title, other links show the site', () => {
 test('names: only plain ones are shown', () => {
   assert.equal(fitName('zaal.eth'), 'zaal.eth');
   for (const no of [null, 'zааl.eth', 'zaal', 'Zaal.eth', '0x7234.eth', 'a'.repeat(30) + '.eth', 'za al.eth', 'zaal.eth\u202e']) assert.equal(fitName(no), '', String(no));
+});
+test('posting out: the link back is always whole, and the words fit where they go', () => {
+  const url = 'https://zaodevz.github.io/zocial/#/p/12', long = '🔥 é'.repeat(93), sent = (o, k = 'text') => new URL(o.href).searchParams.get(k);
+  for (const words of ['Out & about? 100% #zao', long, '']) for (const o of outward(words, url)) {
+    assert.ok(decodeURIComponent(o.href).includes(url), o.name); assert.equal(new URL(o.href).protocol, 'https:');
+    if (words && words !== long) assert.ok(sent(o).startsWith(words), o.name);
+  }
+  const by = Object.fromEntries(outward(long, url).map((o) => [o.name, o]));
+  assert.ok(chars(sent(by.X)) + 25 <= 280); assert.ok(bytes(sent(by.Farcaster)) <= 320); assert.ok(chars(sent(by.Bluesky)) <= 300); assert.match(sent(by.X), /\.\.\.$/);
+  assert.equal(sent(by.Farcaster, 'embeds[]'), url); assert.equal(sent(by.Threads), `${long}\n\n${url}`);
 });
