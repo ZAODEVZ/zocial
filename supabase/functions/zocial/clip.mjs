@@ -24,7 +24,7 @@ export function clipOf(link) {
 const q = encodeURIComponent, bsky = 'https://public.api.bsky.app/xrpc/';
 const readers = {
   async X(c, get) {
-    const r = await get(`https://publish.twitter.com/oembed?url=${q(c.url)}&omit_script=1&dnt=1`); if (!r) return null;
+    const r = await get(`https://publish.x.com/oembed?url=${q(c.url)}&omit_script=1&dnt=1`); if (!r) return null;
     return { name: r.author_name, handle: c.a, text: plainOf(/<p[^>]*>([\s\S]*?)<\/p>/i.exec(r.html ?? '')?.[1] ?? '') };
   },
   async Bluesky(c, get) {
