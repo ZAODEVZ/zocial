@@ -53,31 +53,37 @@ export function make({ at, usdc = USDC, call, send, me }) {
   /** Can this wallet pay it? short: how much USDC is missing. allow: it has to let the contract move this much first. */
   async function purse(amount) { const [has, may] = await Promise.all([usd('balanceOf', [me()]), usd('allowance', [me(), at])]); return { has, short: has < amount ? amount - has : 0n, allow: may < amount }; }
   // Asks the chain what would happen before the wallet is asked, so nobody signs something that cannot work.
-  async function ask(to, abi, functionName, args, sent) {
-    const data = encodeFunctionData({ abi, functionName, args });
-    try { await call({ from: me(), to, data }); } catch (e) { const name = nameOfError(e); throw Object.assign(new Error(SAID[name] || 'That would not go through, so nothing was sent.'), { name: name || 'Refused', cause: e }); }
-    const r = await send(to, data, sent); if (r.status !== 'success') throw new Error('That did not go through. Nothing was sent.');
+  // After the wallet has the question only a clear no, or a receipt that says refused, means nothing happened. All else is `sent`: we cannot tell.
+  async function ask(who, to, abi, functionName, args, sent) {
+    const data = encodeFunctionData({ abi, functionName, args }), still = () => { if (!same(who, me() ?? '')) throw new Error('You switched wallets, so nothing was sent.'); }; still();
+    try { await call({ from: who, to, data }); } catch (e) { const name = nameOfError(e); throw Object.assign(new Error(SAID[name] || 'That would not go through, so nothing was sent.'), { name: name || 'Refused', cause: e }); }
+    still(); const r = await send(to, data, sent).catch((e) => { throw e.asked && e.code !== 4001 ? Object.assign(new Error('Your wallet did not say if it went.'), { sent: true, cause: e }) : e; }); if (r.status !== 'success') throw new Error('That did not go through. Nothing was sent.');
     return r;
   }
   const event = (r, name, fits) => r.logs.filter((l) => same(l.address, at)).map((l) => { try { return decodeEventLog({ abi: TIPS, ...l }); } catch { return null; } }).find((l) => l?.eventName === name && fits(l.args));
   /** tell(step): 'allow' while the wallet is asked to let the contract move this much, 'tip' for the tip itself, 'sending' once it is on its way. */
   async function tip(q, post = 0n, tell = () => {}) {
     if (q.amount < LEAST_TIP || q.amount > MOST_TIP) throw new Error('Pick another amount.');
-    if (same(q.person, me())) throw new Error('That is you.');
+    const who = me(); if (same(q.person, who)) throw new Error('That is you.');
     await right();
-    const p = await purse(q.amount); if (p.short) throw Object.assign(new Error(`You need ${dollars(p.short)} more USDC on Base.`), { name: 'Short' });
-    if (p.allow) { tell('allow'); await ask(usdc, ERC, 'approve', [at, q.amount]); } // only this tip, never everything
+    const p = await purse(q.amount); if (p.short) throw Object.assign(new Error(`You need ${dollars(p.short)} more USDC on Base.`), { name: 'Short', has: p.has });
+    if (p.allow) { // only this tip, never everything
+      tell('allow'); await ask(who, usdc, ERC, 'approve', [at, q.amount]).catch((e) => { throw e.sent ? new Error('The first step was not confirmed, so the tip was not sent. Try again in a moment.') : e; });
+      for (let i = 0; i < 10 && (await purse(q.amount)).allow; i++) await new Promise((r) => setTimeout(r, 700)); // one server can be a moment behind another
+    }
     tell('tip');
-    const r = await ask(at, TIPS, 'tip', [q.person, post, q.amount, q.version], (hash) => tell('sending', hash));
-    if (!event(r, 'Tipped', (a) => same(a.person, q.person) && same(a.from, me()) && a.amount === q.amount && a.postId === post)) throw Object.assign(new Error('Look at the receipt before you try again.'), { sent: true, hash: r.hash });
+    const r = await ask(who, at, TIPS, 'tip', [q.person, post, q.amount, q.version], (hash) => tell('sending', hash));
+    if (!event(r, 'Tipped', (a) => same(a.person, q.person) && same(a.from, who) && a.amount === q.amount && a.postId === post)) throw Object.assign(new Error('Look at the receipt before you try again.'), { sent: true, hash: r.hash });
     return { hash: r.hash };
   }
+  /** Did this tip go? It was asked for with the contract allowed to move at least that much, so when it no longer may, the tip used it. */
+  const used = async (from, amount) => (await usd('allowance', [from, at])) < amount;
   /** [{ to, share }]. An empty list sends tips to your own wallet again. */
   async function saveSplit(parts, tell = () => {}) {
-    const bad = wrongWith(parts); if (bad) throw new Error(bad); await right(); tell('tip');
-    const r = await ask(at, TIPS, 'setSplit', [parts.map(({ to, share }) => ({ to, share }))], (hash) => tell('sending', hash));
-    const e = event(r, 'SplitChanged', (a) => same(a.person, me())); if (!e) throw Object.assign(new Error('Look at the receipt before you try again.'), { sent: true, hash: r.hash });
+    const bad = wrongWith(parts); if (bad) throw new Error(bad); const who = me(); await right(); tell('tip');
+    const r = await ask(who, at, TIPS, 'setSplit', [parts.map(({ to, share }) => ({ to, share }))], (hash) => tell('sending', hash));
+    const e = event(r, 'SplitChanged', (a) => same(a.person, who)); if (!e) throw Object.assign(new Error('Look at the receipt before you try again.'), { sent: true, hash: r.hash });
     return { hash: r.hash, version: e.args.version };
   }
-  return { quote, purse, tip, saveSplit, splitOf: (person) => tips('splitOf', [person]), tipped: (post, author) => tips('tipped', [post, author]) };
+  return { quote, purse, used, tip, saveSplit, splitOf: (person) => tips('splitOf', [person]), tipped: (post, author) => tips('tipped', [post, author]) };
 }

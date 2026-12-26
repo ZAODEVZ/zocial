@@ -3,6 +3,7 @@
 import { hearthAt, HEARTHS } from './hearths.js';
 import { evenly, amountOf, dollars, make as makeTips, sharesOf, WHOLE } from './tips.js';
 import { short } from './text.js';
+import { note as keep } from './device.js';
 import { btn, el, icon, sealSvg, sheet, toast } from './ui.js';
 const D = 1_000_000n, SUMS = [1n, 2n, 5n], calm = matchMedia('(prefers-reduced-motion: reduce)'), wide = matchMedia('(min-width: 900px)');
 
@@ -14,6 +15,17 @@ export function make(app) {
   const works = () => Boolean(at());
   let going = null; // a tip on its way. It carries on when the page is left, and shows again when it is opened
 
+  // Tips we cannot tell about yet, one for each person, kept on this device so that a reload does not forget them.
+  const book = () => { try { return JSON.parse(keep('tips')) || {}; } catch { return {}; } };
+  const remember = (person, rec) => { const b = book(), k = person.toLowerCase(); if (rec) b[k] = rec; else delete b[k]; try { keep('tips', JSON.stringify(b)); } catch { /* no room on this device */ } };
+  const unsure = (person) => { const r = book()[person.toLowerCase()]; return r?.at === at() ? r : null; };
+  /** 'sent', 'failed', or '' while nobody can say. */
+  async function outcome(rec) {
+    if (rec.hash) { const r = await base.client.getTransactionReceipt({ hash: rec.hash }).catch(() => null); if (r) return r.status === 'success' ? 'sent' : 'failed'; }
+    if (Date.now() - rec.when < 8000) return ''; // a server can still be a moment behind
+    return (await tips().used(rec.from, BigInt(rec.sum)).catch(() => false)) ? 'sent' : '';
+  }
+
   const note = (h, p, stop) => el('div', { class: `tp-note${stop ? ' tp-stop' : ''}`, role: stop ? 'alert' : 'status' }, el('b', { textContent: h }), el('p', { textContent: p }));
   const busy = (t) => el('button', { type: 'button', class: 'tp-go', disabled: true, textContent: t });
   const receipt = (hash, t, c = '') => base.chain.scan && hash && el('a', { class: `tp-go ${c}`, href: `${base.chain.scan}/tx/${hash}`, target: '_blank', rel: 'noopener noreferrer', textContent: t });
@@ -23,9 +35,9 @@ export function make(app) {
   function hold(label, question, done) {
     let k, did = false; const b = el('button', { type: 'button', class: 'tp-go' }, el('i'), el('span', { textContent: label }));
     const up = () => { clearTimeout(k); if (b.classList.contains('tp-down')) { b.classList.remove('tp-down'); b.held?.(false); } };
-    b.onpointerdown = (e) => { did = false; if (b.disabled || e.button) return; b.classList.add('tp-down'); b.held?.(true); k = setTimeout(() => { did = true; up(); navigator.vibrate?.(30); done(); }, 1200); };
+    b.onpointerdown = (e) => { did = false; if (b.disabled || e.button) return; b.classList.add('tp-down'); b.held?.(true); k = setTimeout(() => { did = true; up(); if (!b.isConnected) return; navigator.vibrate?.(30); done(); }, 1200); };
     b.onpointerup = b.onpointerleave = b.onpointercancel = b.onblur = up; b.oncontextmenu = (e) => e.preventDefault();
-    b.onclick = async () => { if (did) { did = false; return; } up(); if (await sheet(question[0], (close) => [el('h2', { textContent: question[0] }), el('p', { textContent: question[1] }), btn(question[2], () => close(true), 'gold')])) done(); };
+    b.onclick = async () => { if (did) { did = false; return; } up(); if (await sheet(question[0], (close) => [el('h2', { textContent: question[0] }), el('p', { textContent: question[1] }), btn(question[2], () => close(true), 'gold')]) && b.isConnected) done(); }; // the page may have changed under it, with another wallet
     return b;
   }
 
@@ -65,7 +77,7 @@ export function make(app) {
     }).catch(() => {});
 
     function draw(st, top, ...kids) {
-      const tight = ['sent', 'changed', 'short', 'no', 'failed'].includes(st) || other;
+      const tight = ['sent', 'changed', 'short', 'no', 'failed', 'unsure'].includes(st) || other;
       main.replaceChildren(el('div', { class: `tp${q?.own ? ' tp-direct' : ''}${tight ? ' tp-tight' : ''}`, 'data-tip': st }, el('div', { class: 'tp-glow' }),
         el('div', { class: 'tp-them' }, pic, el('button', { type: 'button', class: 'tp-shut', 'aria-label': 'Close', onclick: app.back }, icon('shut')), el('h1', {}, el('small', { textContent: top }), title, wallet)),
         el('div', { class: 'tp-act' }, kids.filter(Boolean))));
@@ -80,7 +92,7 @@ export function make(app) {
     }
     /** st: what is going on. x: more about it, such as the receipt or how much they have. */
     function paint(st, x = {}) {
-      if (stale()) return;
+      if (stale()) return; if (x.q) q = x.q;
       stage.mode = { sent: 'sent', sending: 'send', wallet: 'ask', allow: 'ask', checking: 'ask', unsure: 'still', reading: 'still', unread: 'still', short: 'still' }[st] ?? 'idle';
       if (st === 'reading' || st === 'unread') return draw(st, 'Tip', el('div', { class: 'tp-wait' }), canvas(), much(sum), st === 'reading' ? note('Finding out who gets it', 'One moment.') : note('We could not read where this tip goes', 'Nothing can be sent until we know. Check your connection.', true), st === 'unread' && el('button', { type: 'button', class: 'tp-go', textContent: 'Try again', onclick: read }));
       if (st === 'sent') {
@@ -88,8 +100,8 @@ export function make(app) {
         return arrive();
       }
       if (['checking', 'allow', 'wallet', 'sending', 'unsure'].includes(st)) {
-        other = false; return draw(st, 'Tip', people(sum), canvas(), much(sum), st === 'checking' ? note('Checking', 'Making sure nothing changed since you looked.') : st === 'allow' ? note('Your wallet asks twice', `First to let Zocial tips use ${dollars(sum)} of your USDC, no more than that. Then to send it.`) : st === 'wallet' ? note('Say yes in your wallet', `Check it says ${dollars(sum)} USDC.`) : st === 'sending' ? note('On its way', 'A few seconds. You can close this, the tip still goes.') : note('We cannot tell yet if it went', 'Look at the receipt before you tip again, so you do not pay twice.', true), bill(),
-          st === 'unsure' ? receipt(x.hash, 'Look at the receipt') || busy('Look in your wallet') : busy(st === 'checking' ? 'One moment' : st === 'allow' ? 'Step 1 of 2' : st === 'wallet' ? 'Waiting for your wallet' : `Sending ${dollars(sum)}`));
+        other = false; return draw(st, 'Tip', people(sum), canvas(), much(sum), st === 'checking' ? note('Checking', 'Making sure nothing changed since you looked.') : st === 'allow' ? note('Your wallet asks twice', `First to let Zocial tips use ${dollars(sum)} of your USDC, no more than that. Then to send it.`) : st === 'wallet' ? note('Say yes in your wallet', `Check it says ${dollars(sum)} USDC.`) : st === 'sending' ? note('On its way', 'A few seconds. You can close this, the tip still goes.') : note('We cannot tell yet if it went', x.rec?.hash ? 'Look at the receipt before you tip again, so you do not pay twice.' : 'Look in your wallet before you tip again, so you do not pay twice. We keep checking.', true), bill(),
+          st === 'unsure' ? receipt(x.rec?.hash, 'Look at the receipt') || busy('Look in your wallet') : busy(st === 'checking' ? 'One moment' : st === 'allow' ? 'Step 1 of 2' : st === 'wallet' ? 'Waiting for your wallet' : `Sending ${dollars(sum)}`), st === 'unsure' && el('button', { type: 'button', class: 'tp-go tp-quiet', textContent: 'I looked, it did not go', onclick: () => { remember(person, null); if (x.job) x.job.st = 'done'; read(); } }));
       }
       choose(st, x);
     }
@@ -121,26 +133,40 @@ export function make(app) {
     }
     async function send(amount) {
       if (going) return toast('One thing at a time', 'Your last tip is still on its way.');
-      sum = amount; const job = going = { person, sum, st: 'checking', x: {}, paint, q }, step = (st, x = {}) => { Object.assign(job, { st, x }); job.paint(st, x); }, away = () => stale() && job.paint === paint; // nobody is looking at it
-      step('checking'); const seen = q; let hash;
+      sum = amount; const from = me(), job = going = { person, sum, st: 'checking', x: {}, paint, q, look: () => !stale() };
+      const step = (st, x = {}) => { Object.assign(job, { st, x, q: x.q ?? job.q }); job.paint(st, x); }, say = (t, m) => { if (!job.look()) toast(t, m); }; // told in a corner when nobody is looking at it
+      step('checking'); const seen = q; let rec;
       try {
         const now = await tips().quote(person, amount), wants = sharesOf(seen.parts, amount);
-        if (now.version !== seen.version || now.parts.length !== wants.length || now.parts.some((p, i) => p.amount !== wants[i] || !same(p.to, seen.parts[i].to))) { q = job.q = now; throw Object.assign(new Error('changed'), { name: 'SplitHasChanged' }); }
-        const got = await tips().tip(now, post, (s, h) => { if (h) hash = h; step(s === 'tip' ? 'wallet' : s, { hash }); });
-        going = null; if (away()) toast('Your tip got there', `${dollars(amount)} to ${name}.`); step('sent', got);
+        if (now.version !== seen.version || now.parts.length !== wants.length || now.parts.some((p, i) => p.amount !== wants[i] || !same(p.to, seen.parts[i].to))) throw Object.assign(new Error('changed'), { name: 'SplitHasChanged' });
+        const got = await tips().tip(now, post, (s, hash) => {
+          if (s !== 'allow') { rec = { at: at(), from, person, sum: String(amount), hash, when: Date.now(), own: seen.own, parts: seen.parts.map((p) => ({ to: p.to, share: Number(p.share) })) }; remember(person, rec); } // from here on it may go, whatever happens to this page
+          step(s === 'tip' ? 'wallet' : s, { hash });
+        });
+        remember(person, null); going = null; say('Your tip got there', `${dollars(amount)} to ${name}.`); step('sent', got);
       } catch (e) {
-        console.error(e); going = null; const say = (t, m) => away() && toast(t, m);
-        if (e.sent) { say('We cannot tell yet if your tip went', 'Look in your wallet before you tip again.'); return step('unsure', { hash: e.hash ?? hash }); }
+        console.error(e); going = null;
+        if (e.sent) { if (rec) { rec.hash = e.hash ?? rec.hash; remember(person, rec); } say('We cannot tell yet if your tip went', 'Look in your wallet before you tip again.'); step('unsure', { rec, job }); return settle(rec, job); }
+        remember(person, null);
         if (e.code === 4001 || e.cause?.code === 4001) { say('Not sent', 'You said no in your wallet.'); return step('no'); }
-        if (e.name === 'Short') { const { has } = await tips().purse(amount).catch(() => ({ has: 0n })); say('Not sent', 'Not enough USDC on Base.'); return step('short', { has }); }
-        if (e.name === 'SplitHasChanged') { q = await tips().quote(person, D).catch(() => q); say('Not sent', `${name} changed who gets it.`); return step('changed'); }
+        if (e.name === 'Short') { say('Not sent', 'Not enough USDC on Base.'); return step('short', { has: e.has }); }
+        if (e.name === 'SplitHasChanged') { say('Not sent', `${name} changed who gets it.`); const n = await tips().quote(person, D).catch(() => null); return n ? step('changed', { q: n }) : step('unread'); }
         say('Not sent', app.why(e)); step('failed', { said: app.why(e) });
       }
     }
-    if (going && same(going.person, person)) { // back on the page while it is on its way
-      const job = going; q = await tips().quote(person, D).catch(() => job.q); if (stale()) return;
-      if (going === job) { job.paint = paint; return paint(job.st, job.x); }
+    /** Keeps asking Base about a tip we could not tell about, for as long as someone looks at it. */
+    async function settle(rec, job) {
+      for (let i = 0; rec && i < 40 && job.look() && job.st === 'unsure'; i++) {
+        const r = await outcome(rec); if (job.st !== 'unsure') return;
+        if (r) { remember(person, null); job.st = r; return job.look() && job.paint(r, r === 'sent' ? { hash: rec.hash } : { said: 'Base refused it. Nothing was sent.' }); }
+        await new Promise((ok) => setTimeout(ok, 3000));
+      }
     }
+    if (going && same(going.person, person)) { // back on the page while it is on its way: the split it was sent with, never a newer one
+      Object.assign(going, { paint, look: () => !stale() }); q = going.q; return paint(going.st, going.x);
+    }
+    const old = unsure(person);
+    if (old && (!me() || same(old.from, me()))) { q = { person, own: old.own, parts: old.parts }; sum = BigInt(old.sum); const job = { st: 'unsure', paint, look: () => !stale() }; paint('unsure', { rec: old, job }); return settle(old, job); }
     await read();
   }
 

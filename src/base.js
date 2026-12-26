@@ -98,7 +98,8 @@ export async function send(to, data, sent = () => {}) {
   if (!chain.practice && (await client.getBalance({ address: wallet.address })) === 0n) throw new Error(`This wallet has no ETH on ${chain.name}. You need a little for the network fee.`);
   const from = wallet.address;
   if (wallet.tap && !(await askTap(wallet.name))) throw Object.assign(new Error('Cancelled'), { code: 4001 });
-  const hash = await wallet.provider.request({ method: 'eth_sendTransaction', params: [{ from, to, value: '0x0', data }] });
+  // asked: the wallet had the question when this went wrong. Unless it said a clear no, the transaction may be out there.
+  const hash = await wallet.provider.request({ method: 'eth_sendTransaction', params: [{ from, to, value: '0x0', data }] }).catch((e) => { throw Object.assign(new Error(e?.shortMessage || e?.message || 'The wallet did not answer.'), { code: e?.code, cause: e, asked: true }); });
   sent(hash);
   try { return { ...(await client.waitForTransactionReceipt({ hash, timeout: 90_000 })), hash, sender: from }; }
   catch { throw Object.assign(new Error(`Sent, but ${chain.name} has not confirmed it yet. Check your wallet before you try again.`), { sent: true, hash }); }

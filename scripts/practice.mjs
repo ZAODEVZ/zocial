@@ -22,7 +22,7 @@ const tipsAt = await chain.place(null, encodeDeployData({ ...tipArt, args: [USDC
 await onChain(YOU, USDC, usd.abi, 'mint', [YOU, 25_000_000n]);
 const splitFor = (who, l) => onChain(who, tipsAt, tipArt.abi, 'setSplit', [l.map((h, i) => ({ to: h.to, share: evenly(l.length)[i] }))]);
 await splitFor(pal(9), HEARTHS); await splitFor(pal(6), HEARTHS.slice(0, 3)); await splitFor('0x7234c36a71ec237c2ae7698e8916e0735001e9af', HEARTHS); // Zaal's own wallet, to see a real face in practice
-let height = 100, sayNo = false;
+let height = 100, sayNo = false, odd = ''; // odd: a wallet whose answer gets lost, after sending ('sent') or before ('lost')
 
 const now = Math.floor(Date.now() / 1000);
 // The same rules as the real server, with the photos kept in memory.
@@ -92,7 +92,8 @@ const methods = {
   eth_sendTransaction: async ([tx]) => {
     if (tx.from.toLowerCase() !== YOU || ![chain.address, tipsAt, USDC.toLowerCase()].includes(tx.to.toLowerCase())) throw new Error('practice only talks to Zocial and its tips');
     if (sayNo) { sayNo = false; throw Object.assign(new Error('User rejected'), { code: 4001 }); }
-    const r = await chain.raw(YOU, tx.data, undefined, false, tx.to);
+    const drop = tx.to.toLowerCase() === tipsAt && odd; if (drop) odd = ''; if (drop === 'lost') throw new Error('Connection lost');
+    const r = await chain.raw(YOU, tx.data, undefined, false, tx.to); if (drop) throw new Error('Connection lost');
     const hash = keccak256(toHex(`practice ${++height}`)), n = toHex(height);
     receipts.set(hash, { transactionHash: hash, blockHash: hash, blockNumber: n, transactionIndex: '0x0', from: YOU, to: tx.to, contractAddress: null, cumulativeGasUsed: toHex(r.gas), gasUsed: toHex(r.gas), effectiveGasPrice: '0x0', logsBloom: '0x', type: '0x2', status: r.ok ? '0x1' : '0x0', logs: r.logs.map((l, i) => ({ ...l, blockHash: hash, blockNumber: n, transactionHash: hash, transactionIndex: '0x0', logIndex: toHex(i), removed: false })) });
     return hash;
@@ -120,7 +121,8 @@ http.createServer(async (req, res) => {
   if (url.pathname === '/practice/answer' && process.env.ZOCIAL_TEST) { await chain.call(pal(5), 'post', ['Heard you', BigInt(url.searchParams.get('to')), NONE], now); return reply(200, 'text/plain', 'ok'); }
   if (url.pathname === '/practice/reports' && process.env.ZOCIAL_TEST) return reply(200, TYPES['.json'], JSON.stringify(reports));
   if (url.pathname === '/practice/no' && process.env.ZOCIAL_TEST) { sayNo = true; return reply(200, 'text/plain', 'ok'); }
-  if (url.pathname === '/practice/split' && process.env.ZOCIAL_TEST) { await splitFor(pal(9), HEARTHS.slice(0, 2)); return reply(200, 'text/plain', 'ok'); }
+  if (url.pathname === '/practice/odd' && process.env.ZOCIAL_TEST) { odd = url.searchParams.get('how'); return reply(200, 'text/plain', 'ok'); }
+  if (url.pathname === '/practice/split' && process.env.ZOCIAL_TEST) { await splitFor(pal(Number(url.searchParams.get('who') ?? 9)), HEARTHS.slice(0, 2)); return reply(200, 'text/plain', 'ok'); }
   const name = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
   if (!/^(fonts\/|hearths\/)?[a-z0-9-]+(\.[a-z0-9]+)+$/i.test(name) || !fs.existsSync(path.join(ROOT, name))) return reply(404, 'text/plain', 'not found');
   reply(200, TYPES[path.extname(name)] ?? 'text/plain', fs.readFileSync(path.join(ROOT, name)));

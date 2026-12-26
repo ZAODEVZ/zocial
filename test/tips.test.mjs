@@ -60,3 +60,9 @@ test('what the page shows is what the contract does, to the last millionth', asy
   const w = await world();
   for (const n of [1, 3, 5]) { await w.as(PERSON, () => w.t.saveSplit(w.homes.slice(0, n).map((to, i) => ({ to, share: evenly(n)[i] })))); for (const a of [10_000n, 12_340_000n, 1_010_000n, 70_000n]) { const q = await w.t.quote(PERSON, a); assert.deepEqual(sharesOf(q.parts, a), q.parts.map((p) => p.amount)); } }
 });
+test('a wallet that goes quiet after it was asked is never called a failure, a clear no is', async () => {
+  const w = await world(), q = await w.t.quote(PERSON, D), quiet = (on, more) => w.make({ send: async (to, data) => { if ((to === w.usdc) !== on) return { status: 'success', logs: (await w.usd(FAN, 'approve', [w.tipsAt, D])).logs, hash: '0x1' }; throw Object.assign(new Error('Connection lost'), { asked: true, ...more }); } });
+  await assert.rejects(quiet(true).tip(q), (e) => !e.sent && /tip was not sent/.test(e.message)); // only the first step
+  await assert.rejects(quiet(false).tip(q), (e) => e.sent === true); await assert.rejects(quiet(false, { code: 4001 }).tip(q), (e) => !e.sent && e.code === 4001);
+  await w.usd(FAN, 'approve', [w.tipsAt, D]); assert.equal(await w.t.used(FAN, D), false); await w.t.tip(q); assert.equal(await w.t.used(FAN, D), true);
+});
