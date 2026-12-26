@@ -1,4 +1,5 @@
 import { ago, bytes, chars, clean, forPicture, MAX_BYTES, MAX_CHARS, pieces, problem, route, short, songOf } from './text.js';
+import * as music from './music.js';
 import { $, btn, copy, el, hush, icon, option, round, seal, sealSvg, sheet, toast } from './ui.js';
 import * as base from './base.js';
 import { getAddress } from 'viem';
@@ -27,9 +28,47 @@ function words(p, song) {
   return text && el('p', { class: 'words', dir: 'auto' }, pieces(text).map((x) => (x.url ? el('a', { class: 'out', href: x.url, target: '_blank', rel: 'noopener noreferrer nofollow ugc', textContent: x.text }) : x.text)));
 }
 function songCard(s) {
-  const b = s.title || `Listen on ${s.site}`;
-  return el('a', { class: 'song', href: s.url, target: '_blank', rel: 'noopener noreferrer nofollow ugc' }, el('span', { class: 'play' }, icon('play', true)), el('span', {}, el('b', { textContent: b }), el('small', { textContent: s.title ? `Listen on ${s.site}` : `Opens ${s.site}` })));
+  const open = { href: s.url, target: '_blank', rel: 'noopener noreferrer nofollow ugc' }, can = music.playable(s.url);
+  if (!can) return el('a', { class: 'song', ...open }, el('span', { class: 'play' }, icon('play', true)), el('span', {}, el('b', { textContent: s.title || `Listen on ${s.site}` }), el('small', { textContent: s.title ? `Listen on ${s.site}` : `Opens ${s.site}` })));
+  const name = el('b', { textContent: s.title || 'A song' }), by = el('small'), at = el('input', { type: 'range', min: '0', max: '1000', value: '0', 'aria-label': 'Place in the song', hidden: true }), time = el('small', { class: 'time', hidden: true });
+  const key = el('button', { type: 'button', class: 'play', onclick: () => tune.press(s.url, box) }), box = el('div', { class: 'song plays' }, key, el('div', {}, name, by, at, time), el('a', { class: 'outside', ...open, textContent: `Listen on ${s.site}` }));
+  at.oninput = () => tune.seek(at.value / 1000);
+  box.start = () => music.lookup(s.url).then((x) => x && box.name(x)).catch(() => {});
+  box.name = (x) => { name.textContent = x.title || name.textContent; by.textContent = x.artist; };
+  box.paint = () => {
+    const on = tune.url === s.url, going = on && tune.state !== 'paused', long = on ? sound.duration : 0;
+    key.replaceChildren(on && tune.state === 'getting' ? el('span', { class: 'spin' }) : icon(going ? 'pause' : 'play', !going)); key.setAttribute('aria-label', `${going ? 'Pause' : 'Play'} ${name.textContent}`);
+    at.hidden = time.hidden = !on; if (!on) return;
+    if (tune.song) box.name(tune.song);
+    if (Number.isFinite(long)) { at.value = String(Math.round((sound.currentTime / long) * 1000)); at.setAttribute('aria-valuetext', `${music.clock(sound.currentTime)} of ${music.clock(long)}`); }
+    time.textContent = `${music.clock(sound.currentTime)} of ${music.clock(long)}`;
+  };
+  box.paint(); if (can.kind === 'SONGCHAINN') near.observe(box);
+  return box;
 }
+// One player for the whole app, so two songs never play over each other. It stops when you leave the page.
+const sound = new Audio(); sound.preload = 'none';
+const tune = {
+  url: '', state: 'paused', song: null,
+  paint() { for (const b of document.querySelectorAll('.song.plays')) b.paint(); },
+  set(state) { this.state = state; this.paint(); },
+  stop() { sound.pause(); sound.removeAttribute('src'); this.url = ''; this.song = null; this.set('paused'); },
+  seek(part) { if (Number.isFinite(sound.duration)) sound.currentTime = part * sound.duration; },
+  async press(url) {
+    if (this.url === url && this.state !== 'paused') { if (this.state === 'getting') return this.stop(); return sound.pause(); }
+    if (this.url === url && sound.src) return sound.play().catch(() => this.fail(url));
+    sound.pause(); this.url = url; this.song = null; this.set('getting');
+    try {
+      const song = await music.lookup(url); if (this.url !== url) return;
+      if (!song) return this.fail(url, 'It may be gone, or only for some listeners. Try the link under it.');
+      this.song = song; sound.src = song.audio; await sound.play();
+    } catch (e) { if (this.url === url && e.name !== 'AbortError') this.fail(url); }
+  },
+  fail(url, text = 'Check your connection, or try the link under it.') { if (this.url !== url) return; this.stop(); toast('That song did not play', text); },
+};
+sound.onplaying = () => tune.set('playing'); sound.onpause = () => tune.url && tune.set('paused'); sound.onwaiting = () => tune.set('getting'); sound.ontimeupdate = () => tune.paint(); sound.onended = () => tune.stop();
+sound.onerror = () => sound.hasAttribute('src') && tune.fail(tune.url);
+addEventListener('hashchange', () => tune.url && tune.stop());
 const near = new IntersectionObserver((l) => { for (const e of l) if (e.isIntersecting) { near.unobserve(e.target); e.target.start(); } }, { rootMargin: '600px' });
 function shot(p) {
   const box = el('div', { class: 'shot coming', role: 'img', 'aria-label': 'Photo loading' }, icon('photo'));
@@ -443,7 +482,25 @@ async function writePage(r, stale) {
   };
   file.onchange = async () => { const f = file.files[0]; file.value = ''; if (!f) return; getting = true; draft = null; paint(); try { draft = await photo.prepare(f); } catch (e) { toast('That photo did not work', e.message); } getting = false; if (!stale()) paint(); };
   const keepNote = el('p', { class: 'forever' });
-  const song = () => sheet('Add a song', (close) => { const i = el('input', { type: 'url', class: 'field', placeholder: 'https://', 'aria-label': 'Link to the song' }); return [el('h2', { textContent: 'Add a song' }), el('p', { textContent: 'Paste its link from Audius, SONGCHAINN, YouTube, Spotify, SoundCloud, Bandcamp or Apple Music.' }), i, btn('Add it', () => { const u = i.value.trim(); if (!songOf(u)) return toast('Not a song link we know', 'Paste the full link, starting with https.'); close(); put(`${text.value && !/\s$/.test(text.value) ? ' ' : ''}${u}`); }, 'gold')]; });
+  const song = () => sheet('Add a song', (close) => {
+    const add = (u, name = '') => { close(); put(`${text.value && !/\s$/.test(text.value) ? ' ' : ''}${name}${u}`); };
+    const i = el('input', { type: 'search', class: 'field', placeholder: 'Song or artist, or paste a link', 'aria-label': 'Song or artist, or a link', autocomplete: 'off' });
+    const list = el('div', { class: 'songs', 'aria-live': 'polite' }), sites = ['All', 'SONGCHAINN', 'Audius']; let site = 'All', turn = 0, wait;
+    const say = (t) => list.replaceChildren(el('p', { textContent: t }));
+    const look = async () => {
+      clearTimeout(wait); const q = i.value.trim(), mine = ++turn;
+      if (!q) return list.replaceChildren();
+      if (/^https:/i.test(q)) return songOf(q) ? list.replaceChildren(btn('Add this link', () => add(q), 'gold')) : say('Not a song link we know. Paste the full link, from Audius, SONGCHAINN, YouTube, Spotify, SoundCloud, Bandcamp or Apple Music.');
+      if (music.plain(q).length < 2) return list.replaceChildren();
+      say('Looking'); const { songs, missing } = await music.search(q, site); if (mine !== turn) return;
+      if (!songs.length) return say(missing.length ? `${missing.join(' and ')} did not answer. Try again in a moment.` : 'No songs by that name. You can paste a link instead.');
+      // An Audius link spells its title out. A SONGCHAINN link is a number, so its name goes in the words too.
+      list.replaceChildren(...songs.map((s) => el('button', { type: 'button', class: 'opt', onclick: () => add(s.url, s.site === 'SONGCHAINN' ? `${s.title} by ${s.artist} ` : '') }, icon('song'), el('span', {}, s.title, el('small', { textContent: `${s.artist}, ${s.site}` })))), missing.length && el('p', { textContent: `${missing.join(' and ')} did not answer.` }) || '');
+    };
+    i.oninput = () => { clearTimeout(wait); turn++; wait = setTimeout(look, 350); }; i.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); look(); } };
+    const picks = el('div', { class: 'picks', role: 'group', 'aria-label': 'Where to look' }, sites.map((s) => el('button', { type: 'button', textContent: s, 'aria-pressed': String(s === site), onclick: (e) => { site = s; for (const b of picks.children) b.setAttribute('aria-pressed', String(b === e.currentTarget)); look(); } })));
+    return [el('h2', { textContent: 'Add a song' }), i, picks, list];
+  });
   const faces = () => sheet('Add an emoji', (close) => [el('div', { class: 'grid' }, [...'🔥🎶👏😂💛🎧🎤🎹🥁🎸🎷🎺🙏💯✨🌍🕺💃😭😍🤔👀🙌💪🚀🎉❤🖤'].map((s) => el('button', { type: 'button', 'aria-label': s, textContent: s, onclick: () => { close(); put(s); } })))]);
   form.append(el('div', { class: 'bar' }, round('shut', 'Close', back), next), text, room, el('div', { class: 'tools' }, photo.canPhoto() && round('photo', 'Add a photo', () => file.click()), round('song', 'Add a song link', song), round('face', 'Add an emoji', faces), left), file, keepNote, hold);
   if (to) { const p = known.get(to) ?? (await read('get', [to]).catch(() => null)); if (stale()) return; if (!p) return go('#/write'); text.before(el('a', { class: 'quote', href: `#/p/${to}` }, seal(p.author), el('span', { textContent: isGone(p) ? `No. ${to}` : clean(p.text) || 'A photo' }))); }

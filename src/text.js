@@ -42,7 +42,7 @@ export function route(hash) {
 // ---------- songs and links ----------
 const SONGS = [
   [/^(www\.)?audius\.co$/, 'Audius', true], [/^(www\.)?soundcloud\.com$/, 'SoundCloud', true], [/^[a-z0-9-]+\.bandcamp\.com$/, 'Bandcamp', true],
-  [/^((www|m|music)\.)?youtube\.com$|^youtu\.be$/, 'YouTube'], [/^open\.spotify\.com$/, 'Spotify'], [/^music\.apple\.com$/, 'Apple Music'], [/^(www\.)?songchainn\.xyz$/, 'SONGCHAINN'],
+  [/^((www|m|music)\.)?youtube\.com$|^youtu\.be$/, 'YouTube'], [/^open\.spotify\.com$/, 'Spotify'], [/^music\.apple\.com$/, 'Apple Music'], [/^(www\.)?songchainn\.(com|xyz)$/, 'SONGCHAINN'],
 ];
 /** Splits words into plain text and https links, in order. */
 export function pieces(text) {
