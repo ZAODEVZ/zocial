@@ -41,7 +41,7 @@ try {
   await check('feed: newest first, line break kept, quote, song card, reactions', async () => {
     const w = await js(`[...document.querySelectorAll('.post .words')].map(x=>x.textContent)`);
     assert.equal(w[0], 'Soundcheck done.\nDoors at eight.'); assert.equal(w[3], 'On repeat since Sunday.');
-    assert.match(await text('.quote'), /Two mixes/); assert.match(await text('.song'), /Back room take nine\s*Listen on Audius/);
+    assert.match(await text('.quote'), /Two mixes/); assert.match(await text('.sp'), /Back room take nine[\s\S]*Listen on Audius/);
     assert.match(await text('.post .said'), /🔥 3\s*🎶 1/);
   });
   await check('nobody can post without a wallet, and connecting shows the address', async () => {
@@ -137,6 +137,23 @@ try {
     await click('.meb'); await until(() => has('dialog'), 'wallet'); await press('Disconnect', 'dialog button'); await until(async () => /Connect to see your answers/.test(await text()), 'left'); assert.equal(await js(`localStorage.getItem('zocial.wallet')`), null);
   });
   await check('a post that does not exist says so', async () => { await open('#/p/999'); await until(async () => /There is no No\. 999 yet/.test(await text()), 'missing'); });
+  await check('casual: turn it on once, write for friends, see it, delete it', async () => {
+    await open('#/casual'); await until(async () => /Casual is off/.test(await text()), 'off'); await until(async () => (await posts()) === 2, 'open posts'); await press('Turn on casual', 'main button'); await until(() => has('dialog'), 'wallet or terms');
+    if (/Choose your wallet/.test(await text('dialog'))) { await js(`[...document.querySelectorAll('dialog .pick')].at(-1).click()`); await until(async () => /Write without the fee/.test(await text('dialog')), 'terms'); }
+    await press('Turn on casual', 'dialog button'); await until(async () => (await posts()) === 3 && /friends only/.test(await text()), 'friends post shows');
+    await open('#/small'); await until(() => has('.pen textarea'), 'pen'); await js(`(()=>{const t=document.querySelector('.pen textarea');t.value='Small thing <b>one</b>';t.dispatchEvent(new Event('input'))})()`); await click('.pen .row > .cto'); await until(() => has('dialog .radio'), 'who'); await js(`[...document.querySelectorAll('dialog .radio')][1].click()`);
+    await until(async () => /Friends/.test(await text('.pen .row')), 'picked'); await sleep(100); await shot('11-casual-write.png'); await press('Post', '.pen .act'); await until(async () => (await posts()) === 4, 'posted'); assert.match(await text('main .post'), /You[\s\S]*Small thing <b>one<\/b>[\s\S]*Friends/); await sleep(200); await shot('12-casual.png');
+    await press('Delete', 'main .post button'); await until(() => has('dialog'), 'sure'); await press('Delete it', 'dialog button'); await until(async () => (await posts()) === 3, 'gone'); await cdp('Page.navigate', { url: SITE + '?d#/casual' }); await until(async () => (await posts()) === 3, 'still gone, still on');
+  });
+  await check('casual: a channel, too long, and the friends list', async () => {
+    await open('#/casual/beats'); await until(async () => (await posts()) === 1 && /drum pack/.test(await text()), 'channel'); await open('#/casual'); await until(() => has('.chan a'), 'chips'); assert.match(await text('.chan'), /# beats/);
+    await open('#/small'); await until(() => has('.pen textarea'), 'pen'); await js(`(()=>{const t=document.querySelector('.pen textarea');t.value='x'.repeat(1003);t.dispatchEvent(new Event('input'))})()`); assert.match(await text('.pen'), /3 too many[\s\S]*Cut 3 characters/); assert.ok(await js(`document.querySelector('.pen .act').disabled`)); await js(`(()=>{const t=document.querySelector('.pen textarea');t.value='';t.dispatchEvent(new Event('input'))})()`);
+    await open('#/friends'); await until(async () => /Nobody here yet/.test(await text()), 'empty'); const add = (v) => js(`(()=>{const f=document.querySelector('.friends form');f.querySelector('input').value=${JSON.stringify(v)};f.requestSubmit()})()`);
+    await add('nonsense'); await until(async () => /not a wallet address/.test(await text('.err')), 'refused'); await add('0x' + 'c3'.repeat(20)); await until(() => has('.pal'), 'added'); await press('Remove', '.pal button'); await until(async () => /Nobody here yet/.test(await text()), 'removed');
+  });
+  await check('share: every place, with the link back', async () => {
+    await open('#/p/5'); await until(() => has('.main-post'), 'post'); await press('Share', '.main-post button'); await until(() => has('.outs2 a'), 'sheet'); const l = await js(`[...document.querySelectorAll('.outs2 a')].map(a=>decodeURIComponent(a.href))`); assert.equal(l.length, 6); assert.ok(l.every((u) => u.includes('#/p/5'))); await until(() => js(`[...document.querySelectorAll('.outs2 img')].every(i=>i.complete&&i.naturalWidth>0)`), 'icons'); await sleep(300); await shot('13-share.png'); await press('Close', 'dialog button');
+  });
   await check('fonts and pictures load under the page security rule', async () => { await js('document.fonts.ready'); assert.ok(await js(`['Inter','Space Grotesk'].every(n=>[...document.fonts].some(f=>f.family.replaceAll('"','')===n&&f.status==='loaded'))`)); });
   await check('computer windows of every size: nothing cut off', async () => {
     for (const w of [1000, 1015, 1100, 1239, 1240, 1366, 1920]) for (const p of ['#/', '#/find', '#/post/5']) {
@@ -145,14 +162,14 @@ try {
     }
     await size(1015, 543); await open('#/'); await shot('10-small-window.png');
   });
-  await size(375, 812, true); await cdp('Page.navigate', { url: SITE + '?phone#/' }); await until(async () => (await posts()) > 5, 'phone'); await until(async () => { await js(`scrollBy(0,300)`); return has('.shot img'); }, 'photo loads when scrolled near'); await js(`scrollTo(0,0)`); await js(`document.querySelector('.dock button').click()`); await until(() => has('.dock .seal'), 'connected');
-  for (const [name, h, q] of [['home', '#/', '.post'], ['post', '#/p/5', '.thread .post'], ['person', '#/u/' + 'YOU', '.facts b'], ['write', '#/write', '#text'], ['done', '#/done/13', '.plate'], ['find', '#/find', '.rank'], ['photo', '#/photo/10', 'figure img']]) await check('phone ' + name + ': no sideways scroll, buttons big enough', async () => {
+  await size(375, 812, true); await cdp('Page.navigate', { url: SITE + '?phone#/' }); await until(async () => (await posts()) > 5, 'phone'); await until(async () => { await js(`scrollBy(0,300)`); return has('.shot img'); }, 'photo loads when scrolled near'); await js(`scrollTo(0,0)`); await js(`document.querySelector('.dock button')?.click()`); await until(() => has('.dock .seal'), 'connected');
+  for (const [name, h, q] of [['home', '#/', '.post'], ['post', '#/p/5', '.thread .post'], ['person', '#/u/' + 'YOU', '.facts b'], ['write', '#/write', '#text'], ['done', '#/done/13', '.plate'], ['find', '#/find', '.rank'], ['photo', '#/photo/10', 'figure img'], ['music', '#/music', '.sp'], ['casual', '#/casual', '.modes'], ['small', '#/small', '.modes'], ['friends', '#/friends', '.modes, .says']]) await check('phone ' + name + ': no sideways scroll, buttons big enough', async () => {
     await open(h.replace('YOU', '0x' + 'a1'.repeat(20))); await until(() => has(q), name); await until(async () => !(await has('.bone')), 'loaded'); await sleep(250); await shot('p-' + name + '.png');
     assert.ok(await js(`document.documentElement.scrollWidth <= innerWidth`), 'sideways');
-    for (const b of { post: ['.ask', '.quick button'], write: ['.hold'], done: [], photo: ['figcaption'] }[name] ?? ['.dock .new']) assert.ok(await js(`(()=>{const b=document.querySelector('${b}'),r=b.getBoundingClientRect();return r.bottom<=innerHeight+1&&b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))})()`), b + ' is covered or off the screen');
+    for (const b of { post: ['.ask', '.quick button'], write: ['.hold'], small: [], done: [], photo: ['figcaption'] }[name] ?? ['.dock .new']) assert.ok(await js(`(()=>{const b=document.querySelector('${b}'),r=b.getBoundingClientRect();return r.bottom<=innerHeight+1&&b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))})()`), b + ' is covered or off the screen');
     assert.deepEqual(await js(`[...document.querySelectorAll('button,.dock a,.tabs a,.btn')].filter(b=>b.offsetParent&&!b.closest('.said')&&!b.closest('.toast')).map(b=>[b.className+'|'+(b.getAttribute('aria-label')||b.innerText),b.getBoundingClientRect()]).filter(([,r])=>r.height<43.5||r.width<43.5).map(([n,r])=>n+' '+Math.round(r.width)+'x'+Math.round(r.height))`), []);
   });
-  await check('no errors on the page', async () => assert.deepEqual(problems.filter((p) => !/favicon|\/photos\//.test(p)), []));
+  await check('no errors on the page', async () => assert.deepEqual(problems.filter((p) => !/favicon|\/photos\/|practice%2Fback-room/.test(p)), []));
   await cdp('Browser.close').catch(() => {});
 } catch (e) { failed++; console.log('STOPPED', e.message); }
 finally { site.kill(); chrome?.kill(); await sleep(800); try { fs.rmSync(profile, { recursive: true, force: true }); } catch {} }

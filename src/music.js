@@ -33,6 +33,7 @@ export function fromSongchainn(r) {
 }
 async function ask(url) {
   const r = await fetch(url, { signal: AbortSignal.timeout(12000) });
+  if (r.status === 404) return {}; // gone is an answer, and not worth asking again
   if (!r.ok) throw new Error(`songs answered ${r.status}`);
   return r.json();
 }
@@ -59,7 +60,7 @@ const known = new Map(), keyOf = (url) => { const p = playable(url); return p &&
 export function lookup(url) {
   const p = playable(url), key = keyOf(url); if (!p) return Promise.resolve(null);
   if (!known.has(key)) {
-    const got = p.key.includes('/') && p.kind === 'SONGCHAINN' ? ask(`${server}/find?song=${encodeURIComponent(p.key)}`).then((r) => fromSparkz(r.found[0]))
+    const got = p.key.includes('/') && p.kind === 'SONGCHAINN' ? ask(`${server}/find?song=${encodeURIComponent(p.key)}`).then((r) => fromSparkz(r.found?.[0]))
       : p.kind === 'SONGCHAINN' ? sc(`id=eq.${p.key}`).then((r) => fromSongchainn(r[0]))
       : ask(`${AUDIUS}/resolve?url=${encodeURIComponent(`https://audius.co/${p.key}`)}&app_name=zocial`).then((r) => fromAudius(r.data));
     known.set(key, got); got.catch(() => known.delete(key)); // a bad connection can be tried again

@@ -33,7 +33,8 @@ export function make(app) {
   const settings = () => sheet('Casual mode', (close) => [el('h2', { textContent: on() ? 'Casual is on' : 'Casual is off' }), el('p', { textContent: on() ? 'On this device for up to 90 days. Then your wallet asks again.' : 'Your wallet asks once to turn it on.' }),
     on() && option('face', 'Friends list', 'Who can read your friends posts', () => { close(); go('#/friends'); }),
     on() ? option('off', 'Turn casual off on this device', 'Your posts stay until you delete them', async () => { close(); try { await casual.stop(me()); toast('Casual is off on this device'); app.show(); } catch (e) { fail(e, 'Not turned off'); } }) : option('check', 'Turn casual on', '', () => { close(); start(); })]);
-  const bar = () => el('header', { class: 'top' }, el('div', { class: 'bar' }, app.logo(), el('div', { class: 'right2' }, on() && round('face', 'Friends list', () => go('#/friends')), round('more', 'Casual mode settings', settings))));
+  const tools = () => el('div', { class: 'right2' }, on() && round('face', 'Friends list', () => go('#/friends')), round('more', 'Casual mode settings', settings));
+  const bar = () => el('header', { class: 'top' }, el('div', { class: 'bar' }, app.logo(), tools())); // on a computer the menu is at the side, and the tools sit next to the line below
 
   const seenBy = (p) => (p.to === 'channel' ? `# ${p.channel}` : TO[p.to]?.[0] ?? '');
   function post(p, gone) {
@@ -52,7 +53,7 @@ export function make(app) {
     const ch = r.channel ?? '', list = el('section', { 'aria-label': 'Casual posts' }), chan = el('nav', { class: 'chan', 'aria-label': 'Channels' }), known = () => [...new Set([ch, ...all('channels')].filter(Boolean))].slice(0, 20);
     const chips = () => { const l = known(); chan.hidden = !l.length; chan.replaceChildren(...['', ...l].map((c) => el('a', { href: c ? `#/casual/${c}` : '#/casual', 'aria-current': c === ch ? 'page' : null, textContent: c ? `# ${c}` : 'All' }))); };
     if (ch && !has('channels', ch)) toggle('channels', ch);
-    main.replaceChildren(bar(), modes(true), says('Free, and you can delete it.', 'Kept by The ZAO, not on Base.'), !on() && none('Casual is off on this device.', 'Turn it on to write small things for free. Your wallet asks you once, then not again for 90 days.', btn('Turn on casual', () => start(), 'white')) || '', chan, list); chips();
+    main.replaceChildren(bar(), modes(true), el('div', { class: 'saysrow' }, says('Free, and you can delete it.', 'Kept by The ZAO, not on Base.'), tools()), !on() && none('Casual is off on this device.', 'Turn it on to write small things for free. Your wallet asks you once, then not again for 90 days.', btn('Turn on casual', () => start(), 'white')) || '', chan, list); chips();
     const more = el('div', { class: 'older' }, btn('Older posts', () => step())); let before, shown = 0;
     const empty = () => { if (!list.querySelector('.post')) list.replaceChildren(...(on() ? [none(ch ? `Nothing in # ${ch} yet.` : 'Nothing casual yet.', 'Say the first small thing. You can delete it later.', btn('Write something', () => go('#/small'), 'white'))] : [])); };
     const step = async () => {

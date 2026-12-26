@@ -28,7 +28,7 @@ export function attached(text, post) {
   for (const p of pieces(text)) {
     if (!p.url) continue;
     const song = songOf(p.text), c = clipOf(p.url);
-    if (song && music.playable(p.url)) return { text: p.text, node: player.card(player.songAt(song), post) };
+    if (song && music.playable(p.url)) { const s = player.songAt(song); return { text: p.text, node: player.card(s, post), song: s }; }
     if (c) {
       const box = el('div', { class: 'put seen' }, bone());
       box.start = () => clip(c.url).then((q) => box.replaceChildren(quoted(q)), (e) => box.replaceChildren(el('div', { class: 'theirs' }, el('span', { class: 'from', textContent: `From ${c.app}` }), el('p', { class: 'bare', textContent: e.status === 404 ? 'That post is gone, or it is private.' : e.status === 403 ? 'They keep their posts for people signed in there.' : 'It did not load here.' }), out(c.url, `Open it on ${c.app}`))));

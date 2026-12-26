@@ -41,7 +41,7 @@ export function card(s,post){
       key.setAttribute('aria-label',`${{playing:'Pause',getting:'Stop getting',ended:'Play again:',failed:'Try again:'}[v.state]||'Play'} ${s.title}${s.artist?` by ${s.artist}`:''}`);
       side.replaceChildren(v.state==='ended'&&post?el('button',{type:'button',textContent:'Say something about it',onclick:()=>saySomething(post)}):el('a',{href:s.url,target:'_blank',rel:'noopener noreferrer nofollow ugc',textContent:`${v.state==='failed'?'Open':'Listen'} on ${s.site}`}));
       say.textContent={getting:'Getting the song',failed:'This song would not play',ended:'The song has ended'}[v.state]||''}
-    t.replaceChildren(...(v.state==='getting'?[v.slow?'Still getting it':'Getting the song']:v.state==='failed'?['It would not play']:v.state==='idle'?[clock(long)||'Press play']:[el('em',{textContent:clock(v.now)}),` / ${clock(long)}`]));
+    t.replaceChildren(...(v.state==='getting'?[v.slow?'Still getting it':'Getting the song']:v.state==='failed'?['It would not play']:v.state==='idle'?[long?clock(long):'Press play']:[el('em',{textContent:clock(v.now)}),` / ${clock(long)}`]));
     key.style.setProperty('--l',v.state==='playing'?(v.level||0).toFixed(2):0);
     at.disabled=!long||v.state==='idle'||v.state==='failed'||v.state==='getting';if(document.activeElement!==at||!at.held)at.value=p*1000;at.setAttribute('aria-valuetext',`${spoken(v.now||0)} of ${spoken(long)}`);
     draw(c,v.marks,v.state==='ended'?1.01:p)};
@@ -71,8 +71,11 @@ export const tune={song:null,state:'idle',level:0,slow:false,
   seek(p){if(Number.isFinite(sound.duration)){sound.currentTime=p*sound.duration;this.paint()}},
   stop(){const s=this.song;this.song=null;sound.pause();sound.removeAttribute('src');sound.load();this.set('idle');if(s)this.paint()},
   run(){let last=0;const go=(t)=>{if(this.state!=='playing')return;requestAnimationFrame(go);if(t-last<(calm.matches?500:40))return;last=t;
-    if(ear&&!sound.seeking){ear.getByteTimeDomainData(buf);let q=0;for(const v of buf)q+=((v-128)/128)**2;const r=Math.min(1,(Math.sqrt(q/buf.length)/.52)**1.5);this.level=this.level*.6+r*.4;const i=Math.min(N-1,Math.floor(sound.currentTime/sound.duration*N)),a=line(this.song);if(r>.01&&r>a[i])a[i]=+r.toFixed(2)}
-    this.paint()};requestAnimationFrame(go)}};
+    this.hear();
+    this.paint()};requestAnimationFrame(go)},
+  /** Measures how loud it is right now and keeps it in the line. */
+  hear(){if(ear&&this.song&&!sound.seeking&&sound.duration){ear.getByteTimeDomainData(buf);let q=0;for(const v of buf)q+=((v-128)/128)**2;const r=Math.min(1,(Math.sqrt(q/buf.length)/.52)**1.5);this.level=this.level*.6+r*.4;const i=Math.min(N-1,Math.floor(sound.currentTime/sound.duration*N)),a=line(this.song);if(r>.01&&r>a[i])a[i]=+r.toFixed(2)}}};
+sound.ontimeupdate=()=>{if(document.hidden&&tune.state==='playing')tune.hear()}; // the page draws nothing while it is out of sight, but the song goes on
 const keep=()=>{const s=tune.song;if(s)try{localStorage.setItem('zocial.lines',JSON.stringify([[s.url,line(s)],...saved().filter((x)=>x?.[0]!==s.url)].slice(0,60)))}catch{}};
 sound.onplaying=()=>tune.set('playing');sound.onwaiting=()=>tune.song&&tune.set('getting');sound.onpause=()=>{keep();if(tune.song&&!sound.ended)tune.set('paused')};sound.onended=()=>{keep();tune.set('ended')};sound.onerror=()=>tune.song&&sound.hasAttribute('src')&&tune.set('failed');sound.onseeked=()=>tune.paint();
 

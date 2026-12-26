@@ -30,7 +30,13 @@ const go = (hash) => { location.hash = hash; };
 function words(p, got) {
   let text = clean(typeof p === 'string' ? p : p.text);
   if (got && text.endsWith(got.text)) text = text.slice(0, -got.text.length).trim();
-  return text && el('p', { class: 'words', dir: 'auto' }, pieces(text).map((x) => (x.url ? el('a', { class: 'out', href: x.url, target: '_blank', rel: 'noopener noreferrer nofollow ugc', textContent: x.text }) : x.text)));
+  const draw = () => pieces(text).map((x) => (x.url ? el('a', { class: 'out', href: x.url, target: '_blank', rel: 'noopener noreferrer nofollow ugc', textContent: x.text }) : x.text));
+  if (!text) return '';
+  const n = el('p', { class: 'words', dir: 'auto' }, draw()), s = got?.song;
+  // "Title by Artist" goes in with some links. The card under it says the same, so it is not shown twice.
+  const once = () => { const name = `${s.title} by ${s.artist}`; if (!s.artist || !text.endsWith(name)) return; text = text.slice(0, -name.length).trim(); if (text) n.replaceChildren(...draw()); else n.hidden = true; };
+  if (s) { once(); if (!s.artist) player.fill(s).then(once, () => {}); }
+  return n;
 }
 const near = new IntersectionObserver((l) => { for (const e of l) if (e.isIntersecting) { near.unobserve(e.target); e.target.start(); } }, { rootMargin: '600px' });
 function shot(p) {
