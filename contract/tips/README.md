@@ -32,7 +32,7 @@ Checked 26 Dec 2026 on live Base: 1 USDC to 5 real treasuries gave each 0.20. It
 
 ## Tips without signing each time
 
-The tipper is whoever sends the transaction. With Base Account, a sub account with a spend limit can send tips with no prompt, and this contract needs no change. With MetaMask the tipper allows an amount of USDC once, but still confirms each tip.
+The tipper is whoever sends the transaction. A Base Account sub account with a spend limit should be able to send tips with no prompt. That is not tested yet. With MetaMask the tipper allows an amount of USDC once, but still confirms each tip.
 
 ## Before launch
 
