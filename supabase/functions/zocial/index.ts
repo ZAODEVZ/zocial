@@ -43,6 +43,13 @@ const deps = {
   async casualFriend(who: string, person: string, on: boolean, at: number) { return ok(await db.rpc('casual_friend', { p_who: who, p_friend: person, p_on: on, p_at: at })) as string; },
   async casualFriends(who: string) { return (ok(await db.from('casual_friends').select('friend').eq('who', who).eq('on_list', true).order('at_ms')) as { friend: string }[]).map((r) => r.friend); },
   async casualFeed(f: { who: string | null; before: number | null; channel: string | null; author: string | null; limit: number }) { return ok(await db.rpc('casual_feed', { p_who: f.who, p_before: f.before, p_channel: f.channel, p_author: f.author, p_limit: f.limit })); },
+  // Reads one of the fixed addresses in clip.mjs. Never follows it somewhere else, and stops at 300 KB.
+  async look(url: string) {
+    const r = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(8000), headers: { accept: 'application/json' } });
+    if ([400, 401, 403, 404, 410].includes(r.status)) { await r.body?.cancel(); return null; }
+    if (!r.ok) throw new Error('that app answered ' + r.status);
+    const text = await r.text(); if (text.length > 300_000) throw new Error('too long'); return JSON.parse(text);
+  },
   async photoOf(post: string) {
     if (BigInt(post) > await base.readContract({ address, abi, functionName: 'count' })) return null;
     const { photo } = await base.readContract({ address, abi, functionName: 'get', args: [BigInt(post)] });

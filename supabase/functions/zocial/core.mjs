@@ -5,8 +5,10 @@
 //   GET  /hidden          what this app hides
 //   POST /allow /like /off, GET /likes?ids=1,2&who=0x...   likes without asking each time, see likes.mjs
 //   GET /casual, POST /casual-open /casual   posts that are not on Base, see casual.mjs
+//   GET  /clip?url=...    a post from another app, to show inside one of ours, see clip.mjs
 // There is no password or key to steal: the proof is the post itself, which its writer signed and paid for.
 import * as casual from './casual.mjs';
+import { clip } from './clip.mjs';
 import * as likes from './likes.mjs';
 export const MAX_PHOTO = 600_000;
 export const REASONS = ['illegal', 'private', 'hate', 'spam', 'stolen'];
@@ -86,6 +88,7 @@ export async function handle(request, deps) {
       let ask = null; try { ask = JSON.parse(new TextDecoder().decode(raw)); } catch { /* the rules refuse it */ }
       const r = await likes[what](ask, deps); return reply(r.status, r.body);
     }
+    if (what === 'clip' && request.method === 'GET') { const r = await clip(url.searchParams.get('url'), deps); return reply(r.status, r.body); }
     if (what === 'casual' && request.method === 'GET') { const r = await casual.open(url.searchParams, deps); return reply(r.status, r.body); }
     if (['casual', 'casual-open'].includes(what) && request.method === 'POST') {
       const raw = await read(request, 16_000);
