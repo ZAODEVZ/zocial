@@ -50,7 +50,7 @@ try {
   await check('likes: the wallet is asked once for a new person, then never for them', async () => {
     const first = `main .post:not(.bone)`, n = () => js(`document.querySelector('${first} .said')?.innerText.replace(/\\s+/g,' ')`);
     await js(`window.asked=0; const f=window.fetch; window.fetch=(u,o)=>{ if(String(o?.body).includes('personal_sign')||String(o?.body).includes('eth_sendTransaction')) window.asked++; return f(u,o); }; 0`);
-    await click(first + ' [aria-label=React]'); await sleep(80); assert.match(await text('.picker'), /asks once/); await click('.picker button');
+    await until(() => has(first + ' [aria-label=React]'), 'posts'); await click(first + ' [aria-label=React]'); await sleep(80); assert.match(await text('.picker'), /asks once/); await click('.picker button');
     await until(() => has('dialog'), 'asks'); await sleep(500); await shot('2-like-first-time.png'); await press('Yes, for 0x');
     await until(async () => /🔥 4/.test(await n()), 'liked'); assert.ok(await has(first + ' .said .on')); assert.equal(await js('window.asked'), 1);
     await click(first + ' [aria-label=React]'); await sleep(50); assert.match(await text('.picker'), /No fee\.$/); await click('.picker button:nth-child(2)'); await until(async () => /🔥 3 🎶 2/.test(await n()), 'changed');
