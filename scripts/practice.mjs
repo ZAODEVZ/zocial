@@ -63,8 +63,10 @@ const samples = [
   [6, 'The quiet one. It has room in it.', 5n, 12],
   [9, 'Soundcheck done.\nDoors at eight.', 0n, 3],
 ];
-for (const [who, words, to, age, file] of samples) await chain.call(pal(who), 'post', [words, to, file ? await picture(file) : NONE], now - age * 60);
-for (const [who, id, kind] of [[1, 12, 1], [2, 12, 1], [3, 12, 1], [4, 12, 2], [5, 10, 4], [6, 10, 4], [7, 10, 6], [1, 9, 6], [2, 8, 1], [3, 5, 1], [4, 5, 2], [8, 5, 1], [9, 3, 4]]) await chain.call(pal(who), 'react', [BigInt(id), BigInt(kind)]);
+// ZOCIAL_REAL=feed starts with no practice posts, so only the real public feed shows.
+const bare = process.env.ZOCIAL_REAL === 'feed';
+for (const [who, words, to, age, file] of bare ? [] : samples) await chain.call(pal(who), 'post', [words, to, file ? await picture(file) : NONE], now - age * 60);
+for (const [who, id, kind] of bare ? [] : [[1, 12, 1], [2, 12, 1], [3, 12, 1], [4, 12, 2], [5, 10, 4], [6, 10, 4], [7, 10, 6], [1, 9, 6], [2, 8, 1], [3, 5, 1], [4, 5, 2], [8, 5, 1], [9, 3, 4]]) await chain.call(pal(who), 'react', [BigInt(id), BigInt(kind)]);
 
 const methods = {
   eth_chainId: () => '0x7a69',
