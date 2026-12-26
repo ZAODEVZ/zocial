@@ -4,7 +4,9 @@
 //   POST /report          {"post": 12, "reason": "spam"}
 //   GET  /hidden          what this app hides
 //   POST /allow /like /off, GET /likes?ids=1,2&who=0x...   likes without asking each time, see likes.mjs
+//   GET /casual, POST /casual-open /casual   posts that are not on Base, see casual.mjs
 // There is no password or key to steal: the proof is the post itself, which its writer signed and paid for.
+import * as casual from './casual.mjs';
 import * as likes from './likes.mjs';
 export const MAX_PHOTO = 600_000;
 export const REASONS = ['illegal', 'private', 'hate', 'spam', 'stolen'];
@@ -83,6 +85,12 @@ export async function handle(request, deps) {
       const raw = await read(request, 12_000);
       let ask = null; try { ask = JSON.parse(new TextDecoder().decode(raw)); } catch { /* the rules refuse it */ }
       const r = await likes[what](ask, deps); return reply(r.status, r.body);
+    }
+    if (what === 'casual' && request.method === 'GET') { const r = await casual.open(url.searchParams, deps); return reply(r.status, r.body); }
+    if (['casual', 'casual-open'].includes(what) && request.method === 'POST') {
+      const raw = await read(request, 16_000);
+      let ask = null; try { ask = JSON.parse(new TextDecoder().decode(raw)); } catch { /* the rules refuse it */ }
+      const r = await (what === 'casual' ? casual.ask : casual.start)(ask, deps); return reply(r.status, r.body);
     }
     return reply(404, { error: 'Nothing here.' });
   } catch (e) {

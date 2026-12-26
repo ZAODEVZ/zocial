@@ -16,6 +16,10 @@ let height = 100;
 const now = Math.floor(Date.now() / 1000);
 // The same rules as the real server, with the photos kept in memory.
 const NONE = '0x' + '0'.repeat(64), photos = new Map(), reports = [], signedWords = new Set(), allowed = [], likes = new Map();
+const casualDevices = new Map(), casualFriends = new Set([pal(2) + YOU]), minutes = (n) => now - n * 60;
+let casualLast = 5;
+const casual = [[5, 3, 'Anyone else still up?', 'everyone', null, 4], [4, 2, 'Rough mix, friends only. Tell me the truth.', 'friends', null, 22], [3, 7, 'New drum pack goes up tonight.', 'channel', 'beats', 50], [2, 8, 'Only I should see this one.', 'me', null, 70], [1, 5, 'Trying casual mode. I can delete this later.', 'everyone', null, 95]]
+  .map(([id, who, text, to, channel, ago]) => ({ id, who: pal(who), text, to, channel, at: minutes(ago), sent: id }));
 const deps = {
   photoOf: async (post) => { if (BigInt(post) > (await chain.call(YOU, 'count')).value) return null; const { photo } = (await chain.call(YOU, 'get', [BigInt(post)])).value; return photo === NONE ? '' : photo; },
   find: async (hash) => (photos.has(hash) ? { down: photos.get(hash) === null } : null),
@@ -30,6 +34,13 @@ const deps = {
   allowed: async (who, device) => allowed.filter((x) => x.who === who && x.device === device && !x.off),
   off: async (who, device) => { for (const x of allowed) if (x.who === who && x.device === device) x.off = true; },
   like: async (l) => { const k = l.post + l.who; if (likes.get(k)?.at >= l.at) return 'old'; likes.set(k, l); return 'ok'; },
+  // Casual mode, with the same rules about who sees what as casual_feed in the database.
+  casualOpen: async (a) => { casualDevices.set(a.who + a.device, a.until); return true; }, casualMay: async (who, d, at) => (casualDevices.get(who + d) ?? 0) > at, casualOff: async (who, d) => { casualDevices.delete(who + d); },
+  casualWrite: async (p) => { if (casual.some((x) => x.who === p.who && x.sent === p.at)) return 0; casual.unshift({ id: ++casualLast, who: p.who, text: p.text, to: p.to, channel: p.channel, at: Math.floor(Date.now() / 1000), sent: p.at }); return casualLast; },
+  casualRemove: async (who, id) => { const i = casual.findIndex((x) => x.id === id && x.who === who); if (i >= 0) casual.splice(i, 1); return i >= 0; },
+  casualFriend: async (who, f, on) => { on ? casualFriends.add(who + f) : casualFriends.delete(who + f); return 'ok'; }, casualFriends: async (who) => [...casualFriends].filter((x) => x.startsWith(who)).map((x) => x.slice(42)),
+  casualFeed: async ({ who, before, channel, author, limit }) => casual.filter((p) => (!before || p.id < before) && (!author || p.who === author) && (p.channel === channel || (!channel && (!p.channel || author || p.who === who)))
+    && (['everyone', 'channel'].includes(p.to) || p.who === who || (p.to === 'friends' && casualFriends.has(p.who + who)))).slice(0, limit).map(({ sent, ...p }) => p),
   counts: async (posts, who) => { const all = {}; for (const l of likes.values()) if (l.kind && posts.includes(l.post)) { const c = (all[l.post] ??= { n: [0, 0, 0, 0, 0, 0], mine: 0 }); c.n[l.kind - 1]++; if (l.who === who) c.mine = l.kind; } return all; },
 };
 const picture = async (name) => { const bytes = fs.readFileSync(new URL('../practice/' + name, import.meta.url)); const hash = await fingerprint(bytes); photos.set(hash, bytes); return '0x' + hash; };

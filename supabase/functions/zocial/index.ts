@@ -35,6 +35,14 @@ const deps = {
   async like(l: Like) { return ok(await db.rpc('like_post', { p_post: l.post, p_who: l.who, p_kind: l.kind, p_at: l.at, p_device: l.device, p_signature: l.signature })) as string; },
   async off(who: string, device: string) { ok(await db.rpc('stop_likes', { p_who: who, p_device: device })); },
   async counts(posts: number[], who: string | null) { return ok(await db.rpc('like_counts', { p_posts: posts, p_who: who })); },
+  async casualOpen(a: { who: string; device: string; until: number; signature: string }) { return ok(await db.rpc('casual_open', { p_who: a.who, p_device: a.device, p_until: a.until, p_signature: a.signature })) as boolean; },
+  async casualMay(who: string, device: string, now: number) { return Boolean(ok(await db.from('casual_devices').select('who').eq('who', who).eq('device', device).is('off_at', null).gt('until_ms', now).maybeSingle())); },
+  async casualOff(who: string, device: string) { ok(await db.from('casual_devices').update({ off_at: new Date().toISOString() }).eq('who', who).eq('device', device).is('off_at', null)); },
+  async casualWrite(p: { who: string; text: string; to: string; channel: string | null; at: number }) { const id = ok(await db.rpc('casual_write', { p_who: p.who, p_body: p.text, p_seen_by: p.to, p_channel: p.channel, p_at: p.at })) as number; return id === -1 ? 'slow' : id; },
+  async casualRemove(who: string, id: number) { return (ok(await db.from('casual_posts').delete().eq('id', id).eq('who', who).select('id')) as unknown[]).length > 0; },
+  async casualFriend(who: string, person: string, on: boolean, at: number) { return ok(await db.rpc('casual_friend', { p_who: who, p_friend: person, p_on: on, p_at: at })) as string; },
+  async casualFriends(who: string) { return (ok(await db.from('casual_friends').select('friend').eq('who', who).eq('on_list', true).order('at_ms')) as { friend: string }[]).map((r) => r.friend); },
+  async casualFeed(f: { who: string | null; before: number | null; channel: string | null; author: string | null; limit: number }) { return ok(await db.rpc('casual_feed', { p_who: f.who, p_before: f.before, p_channel: f.channel, p_author: f.author, p_limit: f.limit })); },
   async photoOf(post: string) {
     if (BigInt(post) > await base.readContract({ address, abi, functionName: 'count' })) return null;
     const { photo } = await base.readContract({ address, abi, functionName: 'get', args: [BigInt(post)] });
