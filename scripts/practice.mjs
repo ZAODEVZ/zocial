@@ -5,6 +5,7 @@ import path from 'node:path';
 import { keccak256, toHex } from 'viem';
 import { fingerprint, handle } from '../supabase/functions/zocial/core.mjs';
 import { makeChain } from './chain.mjs';
+import { makeNode } from './snapnode.mjs';
 import { encodeDeployData, encodeFunctionData } from 'viem';
 import { compile } from '../contract/tips/build.mjs';
 import { HEARTHS } from '../src/hearths.js';
@@ -22,6 +23,7 @@ const tipsAt = await chain.place(null, encodeDeployData({ ...tipArt, args: [USDC
 await onChain(YOU, USDC, usd.abi, 'mint', [YOU, 25_000_000n]);
 const splitFor = (who, l) => onChain(who, tipsAt, tipArt.abi, 'setSplit', [l.map((h, i) => ({ to: h.to, share: evenly(l.length)[i] }))]);
 await splitFor(pal(9), HEARTHS); await splitFor(pal(6), HEARTHS.slice(0, 3)); await splitFor('0x7234c36a71ec237c2ae7698e8916e0735001e9af', HEARTHS); // Zaal's own wallet, to see a real face in practice
+const node = makeNode({ you: YOU, now: Math.floor(Date.now() / 1000) });
 let height = 100, sayNo = false, odd = ''; // odd: a wallet whose answer gets lost, after sending ('sent') or before ('lost')
 
 const now = Math.floor(Date.now() / 1000);
@@ -32,6 +34,7 @@ let casualLast = 5;
 const casual = [[5, 3, 'Anyone else still up?', 'everyone', null, 4], [4, 2, 'Rough mix, friends only. Tell me the truth.', 'friends', null, 22], [3, 7, 'New drum pack goes up tonight.', 'channel', 'beats', 50], [2, 8, 'Only I should see this one.', 'me', null, 70], [1, 5, 'Trying casual mode. I can delete this later.', 'everyone', null, 95]]
   .map(([id, who, text, to, channel, ago]) => ({ id, who: pal(who), text, to, channel, at: minutes(ago), sent: id }));
 const cover = 'https://practice.invalid/cover.jpg', songs = [{ songs: [['Back Room', 'Practice One', 40], ['A Rather Long Name For A Song', 'Practice Two', 1200]].map(([title, artist, plays], i) => ({ title, artist, plays, artwork: cover, embedUrl: `https://www.songchainn.com/embed/practice/song-${i}`, audioUrl: 'https://practice.invalid/song.mp3' })) }];
+const library = [{ n: 1, topic: 'fractals', title: '1 - What a practice fractal is', goal: 'A practice answer: small groups talk, then rank who helped most.', path: 'research/fractals/1-practice/', text: '' }];
 const battles = [{ url: 'https://wavewarz.info/battles/1', live: false, winnerSide: 'artist2', createdAt: new Date(Date.now() - 36e5).toISOString(), factors: { pollVotesArtist1: 1, pollVotesArtist2: 4 }, artist1: { name: 'Back Room', artistName: 'Practice One', albumArtUrl: cover, volumeSol: 0.5 }, artist2: { name: 'Front Room', artistName: 'Practice Two', albumArtUrl: cover, volumeSol: 0.4 } }];
 const deps = {
   photoOf: async (post) => { if (BigInt(post) > (await chain.call(YOU, 'count')).value) return null; const { photo } = (await chain.call(YOU, 'get', [BigInt(post)])).value; return photo === NONE ? '' : photo; },
@@ -48,11 +51,12 @@ const deps = {
   off: async (who, device) => { for (const x of allowed) if (x.who === who && x.device === device) x.off = true; },
   like: async (l) => { const k = l.post + l.who; if (likes.get(k)?.at >= l.at) return 'old'; likes.set(k, l); return 'ok'; },
   // Practice has no internet, so every brought-in post says the same thing. ZOCIAL_REAL=1 asks the real apps.
-  look: async (url) => (process.env.ZOCIAL_REAL ? fetch(url, { signal: AbortSignal.timeout(20_000) }).then((r) => (r.status === 404 ? null : r.json())) : url.includes('/api/listen') ? { ok: true, data: songs } : url.includes('wavewarz.info') ? { battles } : url.includes('resolveHandle') ? { did: 'did:plc:practice' } : url.includes('getPosts') ? { posts: [{ author: { handle: 'someone.bsky.social', displayName: 'Someone' }, record: { text: 'A practice post from another app.' } }] } : { author_name: 'Someone', title: 'A practice post from another app.', html: '<blockquote><p>A practice post from another app.</p></blockquote>' }),
+  look: async (url) => (process.env.ZOCIAL_REAL ? fetch(url, { signal: AbortSignal.timeout(20_000) }).then((r) => (r.status === 404 ? null : r.json())) : url.includes('/zao-research-library/') ? library : url.includes('/api/listen') ? { ok: true, data: songs } : url.includes('wavewarz.info') ? { battles } : url.includes('resolveHandle') ? { did: 'did:plc:practice' } : url.includes('getPosts') ? { posts: [{ author: { handle: 'someone.bsky.social', displayName: 'Someone' }, record: { text: 'A practice post from another app.' } }] } : { author_name: 'Someone', title: 'A practice post from another app.', html: '<blockquote><p>A practice post from another app.</p></blockquote>' }),
   // Casual mode, with the same rules about who sees what as casual_feed in the database.
   casualOpen: async (a) => { casualDevices.set(a.who + a.device, a.until); return true; }, casualMay: async (who, d, at) => (casualDevices.get(who + d) ?? 0) > at, casualOff: async (who, d) => { casualDevices.delete(who + d); },
   casualWrite: async (p) => { if (casual.some((x) => x.who === p.who && x.sent === p.at)) return 0; casual.unshift({ id: ++casualLast, who: p.who, text: p.text, to: p.to, channel: p.channel, at: Math.floor(Date.now() / 1000), sent: p.at }); return casualLast; },
   casualRemove: async (who, id) => { const i = casual.findIndex((x) => x.id === id && x.who === who); if (i >= 0) casual.splice(i, 1); return i >= 0; },
+  casualReport: async (who, id, reason) => { const p = casual.find((x) => x.id === id && (['everyone', 'channel'].includes(x.to) || (x.to === 'friends' && casualFriends.has(x.who + who)))); if (p) reports.push({ casual: id, reason }); return Boolean(p); },
   casualFriend: async (who, f, on) => { on ? casualFriends.add(who + f) : casualFriends.delete(who + f); return 'ok'; }, casualFriends: async (who) => [...casualFriends].filter((x) => x.startsWith(who)).map((x) => x.slice(42)),
   casualFeed: async ({ who, before, channel, author, limit }) => casual.filter((p) => (!before || p.id < before) && (!author || p.who === author) && (p.channel === channel || (!channel && (!p.channel || author || p.who === who)))
     && (['everyone', 'channel'].includes(p.to) || p.who === who || (p.to === 'friends' && casualFriends.has(p.who + who)))).slice(0, limit).map(({ sent, ...p }) => p),
@@ -85,6 +89,7 @@ const methods = {
   eth_accounts: () => [YOU],
   eth_requestAccounts: () => [YOU],
   personal_sign: ([words]) => { const w = Buffer.from(words.slice(2), 'hex').toString('utf8'); signedWords.add(w); return keccak256(toHex(w)); },
+  eth_signTypedData_v4: ([who, form]) => { const f = JSON.parse(form); if (who.toLowerCase() !== YOU || !['SignedKeyRequest', 'KeyAdd'].includes(f.primaryType)) throw new Error('not for signing in practice'); if (sayNo) { sayNo = false; throw Object.assign(new Error('User rejected'), { code: 4001 }); } return '0x' + '5a'.repeat(65); },
   eth_getBalance: () => '0xde0b6b3a7640000',
   eth_getTransactionByHash: () => null,
   eth_getTransactionReceipt: ([hash]) => receipts.get(hash) ?? null,
@@ -110,7 +115,8 @@ http.createServer(async (req, res) => {
     let body = ''; for await (const c of req) { body += c; if (body.length > 1e6) return reply(413, 'text/plain', 'too big'); }
     try { const q = JSON.parse(body); return reply(200, TYPES['.json'], JSON.stringify(Array.isArray(q) ? await Promise.all(q.map(answer)) : await answer(q))); } catch { return reply(400, 'text/plain', 'bad request'); }
   }
-  if (url.pathname === '/config.json') return reply(200, TYPES['.json'], JSON.stringify({ chainId: 31337, address: chain.address, tips: tipsAt, api: `http://${req.headers.host}/api`, photos: `http://${req.headers.host}/photos`, real: Boolean(process.env.ZOCIAL_REAL) }));
+  if (url.pathname === '/config.json') return reply(200, TYPES['.json'], JSON.stringify({ chainId: 31337, address: chain.address, tips: tipsAt, api: `http://${req.headers.host}/api`, photos: `http://${req.headers.host}/photos`, real: Boolean(process.env.ZOCIAL_REAL), ...(!process.env.ZOCIAL_REAL && { snap: `http://${req.headers.host}/snapnode` }) }));
+  if (url.pathname.startsWith('/snapnode/')) { const parts = []; for await (const c of req) parts.push(c); const [code, body] = await node.handle(req.method, url.pathname.slice(9), url.searchParams, Buffer.concat(parts)); return reply(code, TYPES['.json'], JSON.stringify(body)); }
   if (url.pathname.startsWith('/api/')) {
     const r = await handle(new Request(url.href, { method: req.method, headers: { 'content-type': 'application/octet-stream' }, body: req.method === 'POST' ? req : undefined, duplex: 'half' }), deps);
     res.writeHead(r.status, Object.fromEntries(r.headers)); return res.end(await r.text());
@@ -120,6 +126,7 @@ http.createServer(async (req, res) => {
   if (url.pathname === '/practice/takedown' && process.env.ZOCIAL_TEST) { photos.set(url.searchParams.get('hash'), null); return reply(200, 'text/plain', 'ok'); }
   if (url.pathname === '/practice/answer' && process.env.ZOCIAL_TEST) { await chain.call(pal(5), 'post', ['Heard you', BigInt(url.searchParams.get('to')), NONE], now); return reply(200, 'text/plain', 'ok'); }
   if (url.pathname === '/practice/reports' && process.env.ZOCIAL_TEST) return reply(200, TYPES['.json'], JSON.stringify(reports));
+  if (url.pathname === '/practice/snap' && process.env.ZOCIAL_TEST) { if (url.searchParams.get('how')) node.set(url.searchParams.get('how')); return reply(200, TYPES['.json'], JSON.stringify(node.seen())); }
   if (url.pathname === '/practice/no' && process.env.ZOCIAL_TEST) { sayNo = true; return reply(200, 'text/plain', 'ok'); }
   if (url.pathname === '/practice/odd' && process.env.ZOCIAL_TEST) { odd = url.searchParams.get('how'); return reply(200, 'text/plain', 'ok'); }
   if (url.pathname === '/practice/split' && process.env.ZOCIAL_TEST) { await splitFor(pal(Number(url.searchParams.get('who') ?? 9)), HEARTHS.slice(0, 2)); return reply(200, 'text/plain', 'ok'); }

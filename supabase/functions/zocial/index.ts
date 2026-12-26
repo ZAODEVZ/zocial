@@ -40,16 +40,17 @@ const deps = {
   async casualOff(who: string, device: string) { ok(await db.from('casual_devices').update({ off_at: new Date().toISOString() }).eq('who', who).eq('device', device).is('off_at', null)); },
   async casualWrite(p: { who: string; text: string; to: string; channel: string | null; at: number }) { const id = ok(await db.rpc('casual_write', { p_who: p.who, p_body: p.text, p_seen_by: p.to, p_channel: p.channel, p_at: p.at })) as number; return id === -1 ? 'slow' : id; },
   async casualRemove(who: string, id: number) { return (ok(await db.from('casual_posts').delete().eq('id', id).eq('who', who).select('id')) as unknown[]).length > 0; },
+  async casualReport(who: string | null, id: number, reason: string) { return ok(await db.rpc('casual_report', { p_who: who, p_id: id, p_reason: reason })) as boolean; },
   async casualFriend(who: string, person: string, on: boolean, at: number) { return ok(await db.rpc('casual_friend', { p_who: who, p_friend: person, p_on: on, p_at: at })) as string; },
   async casualFriends(who: string) { return (ok(await db.from('casual_friends').select('friend').eq('who', who).eq('on_list', true).order('at_ms')) as { friend: string }[]).map((r) => r.friend); },
   async casualFeed(f: { who: string | null; before: number | null; channel: string | null; author: string | null; limit: number }) { return ok(await db.rpc('casual_feed', { p_who: f.who, p_before: f.before, p_channel: f.channel, p_author: f.author, p_limit: f.limit })); },
-  // Reads one of the fixed addresses in clip.mjs. Never follows it somewhere else, and stops reading at 2 MB.
+  // Reads one of the fixed addresses in clip.mjs. Never follows it somewhere else, and stops reading at 2 MB, or 8 MB for the list of our own research.
   async look(url: string) {
     const r = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(8000), headers: { accept: 'application/json' } });
     if ([400, 401, 403, 404, 410].includes(r.status)) { await r.body?.cancel(); return null; }
     if (!r.ok) throw new Error('that app answered ' + r.status);
     const parts: Uint8Array[] = []; let size = 0;
-    for await (const part of r.body!) { size += part.length; if (size > 2_000_000) throw new Error('too long'); parts.push(part); } // leaving the loop also ends the download
+    for await (const part of r.body!) { size += part.length; if (size > (url.includes('/zao-research-library/') ? 8_000_000 : 2_000_000)) throw new Error('too long'); parts.push(part); } // leaving the loop also ends the download
     return JSON.parse(await new Blob(parts).text());
   },
   async photoOf(post: string) {

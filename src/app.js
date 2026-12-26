@@ -5,8 +5,9 @@ import { adder, attached, withAdded } from './attach.js';
 import { make as makeCasual } from './casual-ui.js';
 import { KINDS, make as makeFeed } from './feed.js';
 import { whole } from './light.js';
+import { make as makeSnap } from './snap-ui.js';
 import { make as makeTipping } from './tip-ui.js';
-import { ofWallet } from './snap.js';
+import { NODES, ofWallet } from './snap.js';
 import * as casualSide from './casual.js';
 import { $, btn, copy, el, hush, icon, option, round, seal, sealSvg, sheet, toast } from './ui.js';
 import * as base from './base.js';
@@ -193,11 +194,12 @@ const menu = (p) => sheet(`Post No. ${p.id}`, (close) => [
   photo.canPhoto() && option('flag', 'Report', `Tell The ZAO. We can hide it here, but not remove it from ${base.chain.name}`, () => { close(); report(p); }),
 ]);
 const REASONS = [['illegal', 'Against the law'], ['private', 'Shares someone’s private life'], ['hate', 'Hate or threats'], ['spam', 'Spam or a scam'], ['stolen', 'Someone else’s work']];
-const report = (p) => sheet('Report', (close) => [el('h2', { textContent: 'What is wrong with it?' }), el('p', { textContent: 'We only keep the post number and the reason, not who sent it.' }), ...REASONS.map(([k, t]) => option('flag', t, '', async () => {
-  close();
-  const r = await fetch(`${base.cfg.api}/report`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ post: Number(p.id), reason: k }) }).catch(() => null);
-  toast(r?.ok ? 'Thank you. The ZAO will look at it' : 'That did not send', r?.ok ? '' : 'Try again in a moment.');
+/** send(reason) sends it. Only the post and the reason go, not who sent it. */
+const reportOn = (send) => sheet('Report', (close) => [el('h2', { textContent: 'What is wrong with it?' }), el('p', { textContent: 'We only keep the post number and the reason, not who sent it.' }), ...REASONS.map(([k, t]) => option('flag', t, '', async () => {
+  close(); let ok = false; try { ok = (await send(k)) !== false; } catch (e) { console.warn(e); }
+  toast(ok ? 'Thank you. The ZAO will look at it' : 'That did not send', ok ? '' : 'Try again in a moment.');
 }))]);
+const report = (p) => reportOn(async (reason) => (await fetch(`${base.cfg.api}/report`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ post: Number(p.id), reason }) })).ok);
 /** what: a post on Base { id }, casual words { words, casual }, or something from elsewhere { words, url, more }. */
 function share(what) {
   const other = what.casual || what.url, p = other ? null : known.get(what.id), text = other ? what.words : p && !isGone(p) ? p.text : '', url = what.url ?? (what.casual ? location.href.replace(/#.*$/, '') + '#/casual' : linkTo(what.id));
@@ -205,7 +207,7 @@ function share(what) {
     el('p', { textContent: what.casual ? 'Copies you share stay out there, even if you delete the post here.' : 'It opens there with your words and a link back. You press post.' }),
     el('div', { class: 'outs2' }, outward(text, url).map((o) => el('a', { href: o.href, target: '_blank', rel: 'noopener noreferrer', onclick: () => close() }, el('img', { src: `share-${o.name.toLowerCase()}.svg`, alt: '', width: 28, height: 28 }), o.name))),
     option('link', 'Copy the link', '', () => { close(); copy(url, 'Link copied'); }),
-    navigator.share && option('send', 'More ways to share', 'Anything on this device that can share', async () => { close(); try { await navigator.share({ title: other ? 'Zocial' : `Zocial No. ${what.id}`, url }); } catch { /* closed */ } }), what.more?.(close)]);
+    navigator.share && option('send', 'More ways to share', 'Anything on this device that can share', async () => { close(); try { await navigator.share({ title: other ? 'Zocial' : `Zocial No. ${what.id}`, url }); } catch { /* closed */ } }), ...(what.more?.(close) ?? [])]);
 }
 
 // ---------- the app on your device ----------
@@ -230,20 +232,20 @@ const head = (title, ...right) => el('header', { class: 'top' }, el('div', { cla
 const logo = () => el('a', { class: 'logo', href: '#/' }, el('img', { src: 'zao-logo.png', alt: 'The ZAO', width: 36, height: 36 }), 'Zocial');
 let fresh = false; // someone answered you
 function frame(r) {
-  const small = ['casual', 'small', 'friends'].includes(r.page), pen = small ? '#/small' : '#/write';
-  const on = { latest: 'home', following: 'home', music: 'home', people: 'home', battles: 'home', base: 'home', casual: 'home', find: 'find', saved: 'keep', answers: 'bell' }[r.page] ?? (r.page === 'person' && same(r.address, me()) ? 'me' : '');
-  const full = ['write', 'done', 'photo', 'small', 'tip', 'split'].includes(r.page);
+  const small = ['casual', 'small', 'friends'].includes(r.page), sn = ['snap', 'cast', 'snapwrite', 'snapon'].includes(r.page), pen = sn ? '#/snapwrite' : small ? '#/small' : '#/write', homeAt = sn ? '#/snap' : small ? '#/casual' : '#/';
+  const on = { latest: 'home', following: 'home', music: 'home', people: 'home', battles: 'home', base: 'home', casual: 'home', snap: 'home', find: 'find', saved: 'keep', answers: 'bell' }[r.page] ?? (r.page === 'person' && same(r.address, me()) ? 'me' : '');
+  const full = ['write', 'done', 'photo', 'small', 'tip', 'split', 'snapwrite', 'snapon'].includes(r.page);
   document.body.className = full ? '' : `app${on === 'home' ? ' home' : ''}${r.page === 'post' ? ' has-answer' : ''}`;
-  document.body.classList.toggle('casual', small); player.tune.paint();
+  document.body.classList.toggle('casual', small); document.body.classList.toggle('snap', sn); player.tune.paint();
   main.className = '';
   for (const q of ['.side', '.aside', '.dock']) $(q).hidden = full;
   const item = (k, label, href) => el('a', { href, class: k === on ? 'on' : '', 'aria-current': k === on ? 'page' : null }, icon(k), label, k === 'bell' && fresh ? el('span', { class: 'sr', textContent: ', new' }) : '', k === 'bell' && fresh && el('span', { class: 'news' }));
   const get = canGet() && el('button', { type: 'button', class: 'getit', onclick: getApp }, icon('get'), 'Get the app');
-  $('.side').replaceChildren(logo(), item('home', 'Home', small ? '#/casual' : '#/'), item('find', 'Find', '#/find'), item('bell', 'Answers to you', '#/answers'), item('keep', 'Saved', '#/saved'),
+  $('.side').replaceChildren(logo(), item('home', 'Home', homeAt), item('find', 'Find', '#/find'), item('bell', 'Answers to you', '#/answers'), item('keep', 'Saved', '#/saved'),
     me() ? el('a', { class: 'btn gold', href: pen, textContent: 'Write' }) : btn('Connect wallet', connect, 'gold'), get || '',
     me() ? el('button', { type: 'button', class: 'meb', onclick: account }, seal(me()), el('span', {}, named(me()), el('small', { textContent: 'Your wallet' }))) : '');
   const tab = (k, label, href, c = '') => el('a', { href, 'aria-label': label, class: `${c}${k === on ? ' on' : ''}`, 'aria-current': k === on ? 'page' : null }, icon(k));
-  $('.dock').replaceChildren(tab('home', 'Home', small ? '#/casual' : '#/'), tab('find', 'Find', '#/find'), tab('plus', 'Write', pen, 'new'), tab('keep', 'Saved', '#/saved'),
+  $('.dock').replaceChildren(tab('home', 'Home', homeAt), tab('find', 'Find', '#/find'), tab('plus', 'Write', pen, 'new'), tab('keep', 'Saved', '#/saved'),
     me() ? el('a', { href: `#/u/${me()}`, 'aria-label': 'You', class: on === 'me' ? 'on' : '' }, seal(me())) : el('button', { type: 'button', 'aria-label': 'Connect wallet', onclick: connect }, icon('face')));
   if (!full && wide.matches) paintAside(r);
 }
@@ -302,9 +304,10 @@ async function paintAside(r) {
   try { const s = await recent(), l = top(s.posts, 3); if (l.length && a.childElementCount === 2) a.append(el('h2', { class: 'h', textContent: 'Most answered' }), some(s) || '', ...l.map(rank)); } catch { /* the feed says it */ }
 }
 
-const casual = makeCasual({ main, go, me, connect, logo, none, share, words, why, show: () => show(), hidden: (who) => hidden.people.has(who) || has('muted', who) });
+const casual = makeCasual({ main, go, me, connect, logo, none, share, words, why, report: reportOn, show: () => show(), hidden: (who) => hidden.people.has(who) || has('muted', who) });
 const tipping = makeTipping({ base, me, connect, go, back: () => back(), named, why, tidy, faceOf: async (a) => (base.chain.practice && !base.cfg.real ? null : ofWallet(a)) });
-const feed = makeFeed({ main, go, me, card, ready, share, none, tabs, isGone, hidden, broken: (e, again) => broken(e, again), bones: (n) => bones(n), show: () => show() });
+const feed = makeFeed({ main, snap: () => snapSide, go, me, card, ready, share, none, tabs, isGone, hidden, broken: (e, again) => broken(e, again), bones: (n) => bones(n), show: () => show() });
+const snapSide = makeSnap({ main, go, me, connect, logo, none, why, modes: casual.modes, says: casual.says, back: () => back(), show: () => show(), face: feed.face, cast: feed.cast, look: feed.look, hidden: feed.hidden });
 player.onSay((post) => go(`#/write/${post}`));
 player.onHome((s) => go(s.post ? `#/p/${s.post}` : '#/music'));
 
@@ -315,7 +318,7 @@ const pages = {
     const box = el('section'), pill = el('div', { class: 'fresh', hidden: true }, btn('', () => { scrollTo(0, 0); show(); }, 'gold'));
     const inline = me() && el('a', { class: 'inline', href: '#/write' }, seal(me()), el('span', { textContent: 'Say something that stays' }), el('em'));
     casualSide.setMode('base');
-    main.replaceChildren(...[tabs('base'), casual.modes(false), casual.says('Public, and there for good.', 'Written on Base for a small network fee. Nobody can delete it, not even you.'), appCard(), pill, inline, box].filter(Boolean));
+    main.replaceChildren(...[tabs('base'), casual.modes('base'), casual.says('Public, and there for good.', 'Written on Base for a small network fee. Nobody can delete it, not even you.'), appCard(), pill, inline, box].filter(Boolean));
     feed.centre();
     let next = 0n, seen = null;
     await list(box, async () => { if (next === 1n) return { posts: [], end: true }; const posts = await read('latest', [next, PAGE]); if (posts.length) { next = posts.at(-1).id; seen ??= posts[0].id; } return { posts, end: posts.length < Number(PAGE) || next === 1n }; }, stale,
@@ -429,6 +432,7 @@ const pages = {
     } catch { if (!stale()) go(`#/p/${r.id}`); }
   },
   casual: (r, stale) => casual.feed(r, stale), small: (r, stale) => casual.write(r, stale), friends: (r, stale) => casual.friends(r, stale),
+  snap: (r, stale) => snapSide.read(r, stale), cast: (r, stale) => snapSide.one(r, stale), snapwrite: (r, stale) => snapSide.write(r, stale), snapon: (r, stale) => snapSide.turnOn(r, stale),
   tip: (r, stale) => tipping.page(r, stale), split: (r, stale) => tipping.split(r, stale),
   write: writePage,
   done: donePage,
@@ -475,7 +479,7 @@ async function writePage(r, stale) {
   file.onchange = async () => { const f = file.files[0]; file.value = ''; if (!f) return; getting = true; draft = null; paint(); try { draft = await photo.prepare(f); } catch (e) { toast('That photo did not work', e.message); } getting = false; if (!stale()) paint(); };
   const keepNote = el('p', { class: 'forever' });
   const faces = () => sheet('Add an emoji', (close) => [el('div', { class: 'grid' }, [...'🔥🎶👏😂💛🎧🎤🎹🥁🎸🎷🎺🙏💯✨🌍🕺💃😭😍🤔👀🙌💪🚀🎉❤🖤'].map((s) => el('button', { type: 'button', 'aria-label': s, textContent: s, onclick: () => { close(); put(s); } })))]);
-  form.append(el('div', { class: 'bar' }, round('shut', 'Close', back), next), !to && casual.modes(false, true) || '', text, extra.box, room, el('div', { class: 'tools' }, photo.canPhoto() && round('photo', 'Add a photo', () => file.click()), round('face', 'Add an emoji', faces), extra.buttons, left), file, keepNote, hold);
+  form.append(el('div', { class: 'bar' }, round('shut', 'Close', back), next), !to && casual.modes('base', true) || '', text, extra.box, room, el('div', { class: 'tools' }, photo.canPhoto() && round('photo', 'Add a photo', () => file.click()), round('face', 'Add an emoji', faces), extra.buttons, left), file, keepNote, hold);
   if (to) { const p = known.get(to) ?? (await read('get', [to]).catch(() => null)); if (stale()) return; if (!p) return go('#/write'); text.before(el('a', { class: 'quote', href: `#/p/${to}` }, seal(p.author), el('span', { textContent: isGone(p) ? `No. ${to}` : clean(p.text) || 'A photo' }))); }
   main.replaceChildren(form); text.oninput = count; paint(); text.focus();
   form.ondragover = (e) => e.preventDefault();
@@ -552,7 +556,7 @@ async function show() {
   const at = ++view, r = route(location.hash), stale = () => at !== view;
   for (const f of tidy.splice(0)) f(); quickFor = null; $('.picker')?.remove();
   if (r.page !== 'find') looking = '';
-  document.title = { post: `No. ${r.id} | Zocial`, person: `${named(r.address ?? '')} | Zocial`, find: 'Find | Zocial', saved: 'Saved | Zocial', casual: 'Casual | Zocial', small: 'Write | Zocial', friends: 'Friends list | Zocial', answers: 'Answers to you | Zocial', write: 'Write | Zocial', done: `No. ${r.id} | Zocial`, tip: 'Tip | Zocial', split: 'Your tips | Zocial' }[r.page] ?? 'Zocial: words on Base';
+  document.title = { post: `No. ${r.id} | Zocial`, person: `${named(r.address ?? '')} | Zocial`, find: 'Find | Zocial', saved: 'Saved | Zocial', casual: 'Casual | Zocial', small: 'Write | Zocial', friends: 'Friends list | Zocial', snap: 'Hypersnap | Zocial', cast: 'Post | Zocial', snapwrite: 'Write | Zocial', snapon: 'Hypersnap | Zocial', answers: 'Answers to you | Zocial', write: 'Write | Zocial', done: `No. ${r.id} | Zocial`, tip: 'Tip | Zocial', split: 'Your tips | Zocial' }[r.page] ?? 'Zocial: words on Base';
   frame(r);
   if (!base.cfg.address) { main.replaceChildren(tabs('latest'), none('Zocial is not on Base yet.', 'The feed opens as soon as it is.')); return; }
   await pages[r.page](r, stale);
@@ -560,11 +564,12 @@ async function show() {
 async function start() {
   const json = async (f) => { const r = await fetch(f, { cache: 'no-store' }); if (!r.ok) throw new Error(f); return r.json(); };
   base.open(await json('config.json')); music.use(base.cfg.api);
+  if (base.chain.practice && base.cfg.snap) NODES.Hypersnap = NODES.Farcaster = base.cfg.snap;
   const hide = (h) => { for (const p of h.posts) hidden.posts.add(String(p)); for (const a of h.people) hidden.people.add(a.toLowerCase()); };
   await Promise.all([json('hidden.json').then(hide).catch(() => {}), photo.canPhoto() && Promise.race([json(`${base.cfg.api}/hidden`).then(hide).catch(() => {}), new Promise((r) => setTimeout(r, 2500))])]);
   if (base.chain.practice || base.chain.test) { $('#mode').hidden = false; $('#mode').textContent = base.chain.practice ? 'Practice mode. Nothing here goes on Base. It is wiped when practice closes.' : 'Test version, on Base Sepolia. Posts here use free test ETH.'; }
-  base.onWallet(() => { mineOn.clear(); auto.forget(); fresh = false; const r = route(location.hash); if (!['write', 'small'].includes(r.page) || (r.page === 'small' && !casualSide.ready(me()))) show(); listen(); });
-  base.onTap((name) => sheet(`Sign with ${name}`, (close) => [el('h2', { textContent: `Sign with ${name}` }), el('p', { textContent: 'Check that it says 0 ETH plus a small network fee, then confirm.' }), btn(`Open ${name}`, () => close(true), 'gold')]));
+  base.onWallet(() => { mineOn.clear(); auto.forget(); fresh = false; const r = route(location.hash); if (!['write', 'small', 'snapwrite'].includes(r.page) || (r.page === 'snapwrite' && !snapSide.self()) || (r.page === 'small' && !casualSide.ready(me()))) show(); listen(); });
+  base.onTap((name, text) => sheet(`Sign with ${name}`, (close) => [el('h2', { textContent: `Sign with ${name}` }), el('p', { textContent: text ?? 'Check that it says 0 ETH plus a small network fee, then confirm.' }), btn(`Open ${name}`, () => close(true), 'gold')]));
   startNames(base.chain.practice, (a, name) => { // put the name where the short address is, but never inside someone's words
     const from = short(a.length === 42 ? getAddress(a) : a), w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let n; (n = w.nextNode());) if (n.data.includes(from) && !n.parentElement.closest('.words, .says2, .quote, .t, textarea, .rank p')) n.data = n.data.replaceAll(from, name);

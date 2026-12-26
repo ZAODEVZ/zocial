@@ -21,8 +21,8 @@ const keyOf = (who) => store('readonly', (s) => s.get(who));
 const until = () => { try { return JSON.parse(note('casual')) || {}; } catch { return {}; } };
 const remember = (who, t) => { const all = until(); if (t) all[who] = t; else delete all[who]; note('casual', JSON.stringify(all)); };
 
-/** 'casual' or 'base': which side of the app is showing. */
-export const mode = () => (note('mode') === 'casual' ? 'casual' : 'base');
+/** 'casual', 'snap' or 'base': which side of the app is showing. */
+export const mode = () => (['casual', 'snap'].includes(note('mode')) ? note('mode') : 'base');
 export const setMode = (m) => note('mode', m);
 /** Has this wallet said yes on this device, and is that still good? */
 export const ready = (address) => Boolean(address) && (until()[low(address)] ?? 0) > Date.now() + 60_000;
@@ -63,6 +63,8 @@ export async function feed(address, { before, channel, author } = {}) {
   if (!r.ok) throw new Error('Casual posts did not load. Try again in a moment.');
   return (await r.json()).posts;
 }
+/** Tells The ZAO about a post. With casual on, this device signs it, so a friends post can be reported by a friend. Nothing keeps who sent it. */
+export const report = (address, id, reason) => (ready(address) ? ask(address, 'report', { id, reason }) : send('casual-report', { id, reason }));
 /** Turns it off here and on the server. Posts stay until they are deleted. */
 export async function stop(address) {
   const who = low(address);

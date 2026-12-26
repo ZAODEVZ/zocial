@@ -5,14 +5,15 @@ import { NODES } from '../snap.js';
 import { bytes, clean } from '../text.js';
 import { envelope, hex, keyAdd, keyRemoveSelf, MT, pb, unhex } from './proto.js';
 import * as vault from './vault.js';
-const NODE = NODES.Hypersnap, HASH = /^0x[0-9a-f]{40}$/, isFid = (n) => Number.isSafeInteger(n) && n > 0;
+const HASH = /^0x[0-9a-f]{40}$/, isFid = (n) => Number.isSafeInteger(n) && n > 0;
 export const SHORT = 320, LONG = 1024; // the most a post takes, in bytes. Over the first it goes out as a long post.
 
 // ---------- what each thing looks like on the network ----------
 const castId = ({ fid, hash }) => { if (!isFid(fid) || !HASH.test(hash)) throw new Error('Which post?'); return pb([1, fid], [2, unhex(hash)]); };
-/** names: [{ fid, at }] for people mentioned, at being their place in the words, in bytes. The words do not hold the name itself. */
+/** names: [{ fid, at }] for people mentioned, at being their place in the words, in bytes. The words do not hold the name itself, and are
+ * cleaned before the names come out: tidying them after would move every place. */
 export function castBody({ text = '', links = [], names = [], answers, channel }) {
-  const words = clean(text), size = bytes(words);
+  const words = names.length ? text : clean(text), size = bytes(words);
   if (!words && !links.length) throw new Error('Write something first.');
   if (size > LONG) throw new Error('That is too long for Hypersnap.');
   if (links.length > 2) throw new Error('Two links at most.');
@@ -25,13 +26,21 @@ export const followBody = (fid) => { if (!isFid(fid)) throw new Error('Who?'); r
 
 // ---------- the node ----------
 async function send(msg) {
-  const r = await fetch(`${NODE}/v1/submitMessage`, { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: msg, signal: AbortSignal.timeout(15_000) });
+  const r = await fetch(`${NODES.Hypersnap}/v1/submitMessage`, { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: msg, signal: AbortSignal.timeout(15_000) });
   if (r.ok) return;
   const said = await r.json().catch(() => null); throw new Error(String(said?.details || said?.message || `Hypersnap answered ${r.status}`).slice(0, 160));
 }
-async function look(path) { const r = await fetch(NODE + path, { cache: 'no-store', signal: AbortSignal.timeout(12_000) }); return r.ok ? r.json() : null; }
-/** The Farcaster account this wallet holds, or 0. An account made in the Farcaster app is held by a wallet inside that app. */
-export async function accountOf(address) { const r = await look(`/v1/onChainIdRegistryEventByAddress?address=${address.toLowerCase()}`), fid = Number(r?.fid); return isFid(fid) ? fid : 0; }
+async function look(path) { const r = await fetch(NODES.Hypersnap + path, { cache: 'no-store', signal: AbortSignal.timeout(12_000) }); return r.ok ? r.json() : null; }
+/** The Farcaster account this wallet holds, or 0. An account made in the Farcaster app is held by a wallet inside that app.
+ * The first address says no at once. The second takes twenty seconds to say no, so it is only asked when the first is down. */
+export async function accountOf(address) {
+  const a = address.toLowerCase(), one = await fetch(`${NODES.Hypersnap}/v2/farcaster/user/custody-address?custody_address=${a}`, { cache: 'no-store', signal: AbortSignal.timeout(12_000) }).catch(() => null);
+  if (one?.status === 404) return 0;
+  const u = one?.ok ? (await one.json().catch(() => null))?.user : null; if (isFid(u?.fid) && String(u.custody_address).toLowerCase() === a) return u.fid;
+  const r = await fetch(`${NODES.Hypersnap}/v1/onChainIdRegistryEventByAddress?address=${a}`, { cache: 'no-store', signal: AbortSignal.timeout(30_000) }).catch(() => null);
+  if (!r || r.status >= 500) throw new Error('Hypersnap did not answer. Try again in a moment.');
+  const fid = r.ok ? Number((await r.json()).fid) : 0; return isFid(fid) ? fid : 0;
+}
 async function listed(fid, pub) { const s = (await look(`/v1/signer?fid=${fid}&signer=0x${pub}`).catch(() => null))?.signer; return Boolean(s?.key?.toLowerCase() === '0x' + pub && Number(s.fid) === fid && !s.removedAt); }
 
 /** 'on', 'waiting' (the node has not listed the key yet) or 'off'. */

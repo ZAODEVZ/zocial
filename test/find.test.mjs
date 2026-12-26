@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
-import { feed, find, forget, hearths, songs, tools } from '../supabase/functions/zocial/find.mjs';
+import { cut, feed, find, forget, hearths, library, songs, tools } from '../supabase/functions/zocial/find.mjs';
 const S = { title: 'SPARK', artist: 'IMan Afrikah', embedUrl: 'https://www.songchainn.com/embed/iman-afrikah/spark', audioUrl: 'https://x.r2.dev/IMAN%20-%20SPARK.mp3' };
 let asked, at; const deps = (f) => ({ now: () => at, look: async (u) => { asked.push(u); return f(u); } }), get = (q, d) => find(new URLSearchParams(q), d);
 const sparkz = deps((u) => ({ ok: true, data: u.includes('listen') ? [{ name: 'IMan', songs: [S] }] : [{ slug: 'dj-zao', name: 'DJ ZAO', bio: 'Two decks.' }, { slug: '../x', name: 'Bad' }] }));
@@ -28,4 +28,11 @@ test('fifty readers at once ask once, and a failure is not asked again for a min
   let n = 0, t = 5e12, up = false; const d = { now: () => t, look: async () => { n++; await new Promise((r) => setTimeout(r, 5)); if (!up) throw new Error('down'); return { ok: true, data: [], battles: [] }; } };
   const all = await Promise.all(Array.from({ length: 50 }, () => feed(d))); assert.ok(all.every((r) => r.status === 502)); assert.equal(n, 2);
   up = true; assert.equal((await feed(d)).status, 502); assert.equal(n, 2); t += 61_000; assert.equal((await feed(d)).status, 200); assert.equal(n, 4);
+});
+test('the ZAO Brain answers a question from the public library, and only links there', async () => {
+  const L = [{ n: 9, topic: 'fractals', title: '9 \u2014 Fractals explained', path: 'research/fractals/9-x/', text: ' 9 \u2014 Fractals explained Date: 2026 Verdict: Small groups rank who helped most. See https://evil.example/x for more.' }, { title: 'Multiple things', path: 'research/a/1/', goal: 'About tips. Each tip is split.', text: 'x' }, { title: 'Bad', path: '../../evil', text: 'fractal' }, { title: 'Other', path: 'research/b/2/', text: 'nothing' }], d = deps(() => L);
+  const { body: { found } } = await get({ in: 'brain', q: 'What is a fractal?' }, d); assert.deepEqual(found, [{ title: 'Fractals explained', about: 'Small groups rank who helped most. See for more.', url: 'https://github.com/ZAODEVZ/zao-research-library/tree/main/research/fractals/9-x/' }]);
+  assert.deepEqual((await get({ in: 'brain', q: 'tip' }, d)).body.found.map((x) => x.title), ['Multiple things']); // "tip" is in "multiple", but that is not a match
+  assert.equal(asked.length, 1); at += 6 * 36e5; await get({ in: 'brain', q: 'fractal' }, d); assert.equal(asked.length, 1); assert.ok(asked[0].startsWith('https://zaodevz.github.io/zao-research-library/'));
+  for (const bad of [null, {}, 'x', [null, {}]]) assert.deepEqual(library(bad), []); assert.equal(cut('One two. Three four five six', 14), 'One two.'); assert.equal(cut('aaa bbb ccc ddd', 9), 'aaa bbb...');
 });

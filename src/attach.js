@@ -1,4 +1,5 @@
 // What a link in a post turns into: a song that plays, somebody else's post, or a plain card. And the two sheets that put one there.
+import { cut } from '../supabase/functions/zocial/find.mjs';
 import { clipOf } from '../supabase/functions/zocial/clip.mjs';
 import { cfg } from './base.js';
 import * as music from './music.js';
@@ -43,7 +44,7 @@ export const shown = (p) => (p.app ? quoted(p) : thing(p));
 /** The words with what was added at the end. Only a link goes in, with a name when the link does not say one. */
 export function withAdded(words, p) {
   if (!p) return words;
-  const line = p.app || p.site === 'Audius' ? p.url : p.kind === 'Song' ? `${p.title}${p.artist ? ` by ${p.artist}` : ''} ${p.url}` : `${p.title} ${p.url}`;
+  const line = p.kind === KIND.Brain ? `${cut(p.about || p.title, 130)}\n${p.url}` : p.app || p.site === 'Audius' ? p.url : p.kind === 'Song' ? `${p.title}${p.artist ? ` by ${p.artist}` : ''} ${p.url}` : `${p.title} ${p.url}`;
   return words.trim() ? `${words.trimEnd()}\n${line}` : line;
 }
 
@@ -63,8 +64,8 @@ export const bringIn = () => sheet('Bring in a post', (close) => {
   return [el('h2', { textContent: 'Bring in a post' }), el('p', { textContent: 'From X, Bluesky, YouTube or TikTok. It shows with their name and a link to the real one.' }), el('label', { class: 'field' }, icon('link'), inp), say];
 });
 
-const HINT = { Songs: 'Type a song or an artist, or paste a song link.', Hearths: 'Hearths are the homes of projects on Sparkz.', Tools: 'Tools that AI helpers can use. Each opens its own page.' };
-const HOLD = { Songs: 'Song, artist or a link', Hearths: 'Name of a Hearth', Tools: 'What should it do' }, KIND = { Songs: 'Song', Hearths: 'Hearth', Tools: 'Tool' };
+const HINT = { Songs: 'Type a song or an artist, or paste a song link.', Hearths: 'Hearths are the homes of projects on Sparkz.', Tools: 'Tools that AI helpers can use. Each opens its own page.', Brain: 'Ask the ZAO Brain. It looks in our public research and gives you the answer to post.' };
+const HOLD = { Songs: 'Song, artist or a link', Hearths: 'Name of a Hearth', Tools: 'What should it do', Brain: 'What do you want to know' }, KIND = { Songs: 'Song', Hearths: 'Hearth', Tools: 'Tool', Brain: 'From the ZAO Brain' };
 /** Gives what was picked, { kind, title, url, ... }, or null. */
 export function add() {
   const hear = new Audio(); hear.preload = 'none'; player.tune.rest();
@@ -78,7 +79,7 @@ export function add() {
       picks.hidden = tab !== 'Songs'; inp.placeholder = HOLD[tab];
       picks.replaceChildren(...['All', 'Sparkz', 'SONGCHAINN', 'Audius'].map((s) => el('button', { type: 'button', 'aria-pressed': String(s === site), textContent: s, onclick: () => { site = s; chips(); run(); } })));
     };
-    tabs.onkeydown = (e) => { const k = Object.keys(HINT), d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); to(k[(k.indexOf(tab) + d + 3) % 3]); tabs.querySelector('[aria-checked=true]').focus(); };
+    tabs.onkeydown = (e) => { const k = Object.keys(HINT), d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); to(k[(k.indexOf(tab) + d + k.length) % k.length]); tabs.querySelector('[aria-checked=true]').focus(); };
     const mark = () => { for (const b of list.querySelectorAll('.lis')) { const on = b.of === playing; b.classList.toggle('on', on); b.querySelector('.i').replaceWith(icon(on ? 'pause' : 'play', !on)); b.setAttribute('aria-label', `${on ? 'Stop' : 'Hear'} ${b.name2}`); } };
     hear.onended = () => { playing = ''; mark(); }; hear.onerror = () => { if (playing) { playing = ''; mark(); say.textContent = 'That one would not play. You can still add it.'; } };
     const plus = (s) => el('button', { type: 'button', class: 'add', textContent: 'Add', 'aria-label': `Add ${s.title}`, onclick: () => close({ kind: KIND[tab], ...s }) });

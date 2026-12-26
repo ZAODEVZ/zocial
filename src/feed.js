@@ -38,13 +38,14 @@ export function make(app) {
     if (big) n.style.setProperty('--z', `${text.length < 28 ? 62 : text.length < 70 ? 46 : 34}px`); return n;
   }
   function castActs(c) {
-    const page = snap.pageOf(c), open = (k, label) => el('a', { href: page, target: '_blank', rel: 'noopener noreferrer', 'aria-label': label }, icon(k)), key = `c:${c.key}`;
-    const love = open('love', 'Like it on Farcaster'), talk = open('talk', 'Answer on Farcaster'), crowd = el('div', { class: 'crowd', role: 'img', hidden: true });
+    const page = snap.pageOf(c), key = `c:${c.key}`, s = app.snap(), m = s.mineOn(), flip = (k, label, on, f) => { const b = el('button', { type: 'button', 'aria-label': label, 'aria-pressed': String(Boolean(on)), onclick: () => f(c, b) }, icon(k)); return b; };
+    const love = flip('love', 'Like', m?.like.has(c.key), s.like), again = flip('again', 'Repost', m?.repost.has(c.key), s.repost), talk = el('a', { href: `#/cast/${c.key}`, 'aria-label': 'Answers' }, icon('talk')), crowd = el('div', { class: 'crowd', role: 'img', hidden: true });
     const keep = el('button', { type: 'button', 'aria-label': 'Save', 'aria-pressed': String(has('saved', key)), onclick: () => { const on = toggle('saved', key); keep.setAttribute('aria-pressed', String(on)); toast(on ? 'Saved on this device' : 'Not saved any more'); } }, icon('keep'));
-    const n = el('div', { class: 'acts' }, love, talk, el('button', { type: 'button', 'aria-label': 'Share', onclick: () => app.share({ words: c.words ?? c.text, url: page, more: (close) => option('hide', 'Hide this person', 'Only for you, on this device', () => { close(); toggle('muted', `fid:${c.fid}`); app.show(); }) }) }, icon('send')), keep, crowd);
+    love.classList.toggle('loved', Boolean(m?.like.has(c.key))); again.classList.toggle('did', Boolean(m?.repost.has(c.key)));
+    const n = el('div', { class: 'acts' }, love, talk, again, el('button', { type: 'button', 'aria-label': 'Share', onclick: () => app.share({ words: c.words ?? c.text, url: page, more: (close) => [option('out', 'Open on Farcaster', '', () => { close(); open(page, '_blank', 'noopener'); }), s.isMine(c) ? option('shut', 'Delete it', 'Takes your post off Hypersnap', () => { close(); s.remove(c, () => n.closest('.cast')?.remove()); }) : option('hide', 'Hide this person', 'Only for you, on this device', () => { close(); toggle('muted', `fid:${c.fid}`); app.show(); })] }) }, icon('send')), keep, crowd);
     n.start = async () => {
       try {
-        const t = await snap.talk(c); if (t.answers) { talk.append(String(t.answers)); talk.setAttribute('aria-label', `Answer on Farcaster. ${t.answers} so far`); }
+        const t = await snap.talk(c); if (t.answers) { talk.append(String(t.answers)); talk.setAttribute('aria-label', `Answers. ${t.answers} so far`); }
         if (!t.likes.length) return; const first = await Promise.all(t.likes.filter((f) => !app.hidden.people.has(`fid:${f}`) && !has('muted', `fid:${f}`)).slice(0, 4).map((f) => snap.person(f).catch(() => null)));
         crowd.append(...first.filter(Boolean).map((p, i) => { const f = face(p); f.style.setProperty('--i', i); return f; }), el('b', { textContent: String(t.likes.length) })); crowd.setAttribute('aria-label', t.likes.length === 1 ? '1 like' : `${t.likes.length} likes`); crowd.hidden = false;
       } catch { /* the post still reads fine without them */ }
@@ -57,7 +58,7 @@ export function make(app) {
     const inside = attached([...links, ...pieces(c.words).filter((x) => x.url).map((x) => x.url)].join(' ')); // a song or a post from another app shows as itself
     let text = c.words; for (const l of links) text = text.replace(l, ''); if (inside) text = text.replace(inside.text, ''); text = clean(text.replace(/[ \t]+/g, ' '));
     const big = !pic && !inside && text.length < 130, link = !inside && links.find((l) => !text.includes(bare(l)) && !/^https:\/\/(farcaster\.xyz|warpcast\.com)\//.test(l));
-    const f = face(who), n = el('article', { class: `post2 cast ${big && text ? 'loud2' : pic || inside ? '' : 'talk2'}`, 'data-cast': c.key }, by(f, who.name, `${who.handle ? `@${who.handle}, ` : ''}${when(c.at)}`, tag('Farcaster', 'far')),
+    const f = face(who), n = el('article', { class: `post2 cast ${big && text ? 'loud2' : pic || inside ? '' : 'talk2'}`, 'data-cast': c.key }, by(el('button', { type: 'button', class: 'facebtn', 'aria-label': `About ${who.name}`, onclick: () => app.snap().person(c, who) }, f), who.name, `${who.handle ? `@${who.handle}, ` : ''}${when(c.at)}`, tag('Farcaster', 'far')),
       pic && frame(pic, who.name), inside?.node, text && says(text, big), link && el('a', { class: 'lnk', href: link, target: '_blank', rel: 'noopener noreferrer nofollow ugc' }, icon('up'), el('span', { textContent: bare(link) })), castActs(c));
     n.light = () => { const p = $('.pic2', n)?.lamp(); if (p) return p; const i = $('.sp-art img', n) || $('.face img', n); return i?.naturalWidth ? i : null; }; n.kind = 'cast'; n.fid = c.fid; return n;
   }
@@ -172,5 +173,7 @@ export function make(app) {
   }
   /** Brings the chosen kind into sight on a phone. */
   const centre = () => { const row = $('.kinds'), on = $('.kinds .on'); if (row && on) row.scrollLeft += on.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - on.offsetWidth) / 2; };
-  return { page, aside, saved, look, centre };
+  /** One Farcaster post by itself, for the Hypersnap pages. */
+  const cast = (c) => castSoon(ones.get(c.key) ?? ones.set(c.key, { at: c.at, cast: c }).get(c.key));
+  return { page, aside, saved, look, centre, cast, face, hidden: hiddenOne };
 }

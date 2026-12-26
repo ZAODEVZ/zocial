@@ -22,6 +22,7 @@ const deps = {
   casualOff: async (who, d) => { await q('update casual_devices set off_at=now() where who=$1 and device=$2', [who, d]); },
   casualWrite: async (p) => { const id = Number((await q('select casual_write($1,$2,$3,$4,$5) v', [p.who, p.text, p.to, p.channel, p.at]))[0].v); return id === -1 ? 'slow' : id; },
   casualRemove: async (who, id) => (await q('delete from casual_posts where id=$1 and who=$2 returning id', [id, who])).length > 0,
+  casualReport: async (who, id, reason) => (await q('select casual_report($1,$2,$3) v', [who, id, reason]))[0].v,
   casualFriend: async (who, f, on, at) => (await q('select casual_friend($1,$2,$3,$4) v', [who, f, on, at]))[0].v,
   casualFriends: async (who) => (await q('select friend from casual_friends where who=$1 and on_list', [who])).map((r) => r.friend),
   casualFeed: async (f) => (await q('select casual_feed($1,$2,$3,$4,$5) v', [f.who, f.before, f.channel, f.author, f.limit]))[0].v,
@@ -81,4 +82,13 @@ test('refuses what is not a post, and too many of them', async () => {
 test('the public cannot reach the tables', async () => {
   for (const t of ['casual_writes', 'casual_posts', 'casual_friends', 'casual_devices']) for (const r of ['anon', 'authenticated']) assert.equal((await q('select has_table_privilege($1,$2,$3) v', [r, 'public.' + t, 'select']))[0].v, false);
   assert.equal((await q("select has_function_privilege('anon','casual_feed(text,bigint,text,text,integer)','execute') v"))[0].v, false);
+});
+test('report: only a post you can see, counted once per reason, and it goes with the post', async () => {
+  const [a, friend, other] = [await person(), await person(), await person()], put = async (text, to) => (await a.ask('write', { text, to }))[1].id, [open, close, mine] = [await put('o', 'everyone'), await put('c', 'friends'), await put('m', 'me')];
+  await a.ask('friend', { person: friend.who, on: true }); const anon = async (id, reason = 'spam') => (await call('POST', '/casual-report', { id, reason }))[0], by = async (p, id) => (await p.ask('report', { id, reason: 'hate' }))[0];
+  assert.deepEqual([await anon(open), await anon(open), await anon(close), await anon(mine), await anon(99999)], [201, 201, 404, 404, 404]); assert.deepEqual([await by(friend, close), await by(other, close), await by(friend, mine)], [201, 404, 404]);
+  for (const bad of [[open, 'x'], ['1 or 1', 'spam'], [null, 'spam']]) assert.equal(await anon(...bad), 400);
+  assert.deepEqual(await q('select post_id, reason, times from casual_reports order by 1'), [{ post_id: open, reason: 'spam', times: 2 }, { post_id: close, reason: 'hate', times: 1 }]);
+  await a.ask('remove', { id: open }); assert.equal((await q('select 1 from casual_reports')).length, 1);
+  await db.exec('set role anon'); for (const sql of ['select * from casual_reports', `select casual_report(null, ${close}, 'spam')`]) await assert.rejects(db.query(sql), /permission denied/); await db.exec('reset role');
 });

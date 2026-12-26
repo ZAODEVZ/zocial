@@ -103,4 +103,22 @@ export async function talk({ fid, hash }) {
   const [l, a] = await Promise.all([either(`/v1/reactionsByCast?target_fid=${fid}&target_hash=${hash}&reaction_type=Like&pageSize=100`), either(`/v1/castsByParent?fid=${fid}&hash=${hash}&pageSize=100`)]);
   return { likes: [...new Set((l?.messages ?? []).map((m) => m?.data?.fid).filter(Number.isSafeInteger))], answers: (a?.messages ?? []).length };
 }
+/** What people answered to one post, oldest first. */
+export async function answersTo({ fid, hash }) { const a = await either(`/v1/castsByParent?fid=${fid}&hash=${hash}&pageSize=100`); return (a?.messages ?? []).map(castOf).filter(Boolean).sort((x, y) => x.at - y.at); }
+/** The account behind a name people type, like zaal or zaal.eth, or 0 when nobody has it. */
+export async function fidOf(name) { const r = await fetch(`${NODES.Hypersnap}/v1/userNameProofByName?name=${encodeURIComponent(name)}`, { signal: AbortSignal.timeout(12_000) }).catch(() => null), fid = r?.ok ? Number((await r.json().catch(() => null))?.fid) : 0; return Number.isSafeInteger(fid) && fid > 0 ? fid : 0; }
+/** The posts an account liked and reposted lately, by key, so its own hearts show filled. */
+export async function reactionsBy(fid) {
+  const get = async (t) => new Set(((await ask(NODES.Hypersnap, `/v1/reactionsByFid?fid=${fid}&reaction_type=${t}&pageSize=100&reverse=true`))?.messages ?? []).map((m) => m?.data?.reactionBody?.targetCastId).filter(Boolean).map((c) => `${c.fid}:${c.hash}`));
+  const [like, repost] = await Promise.all([get('Like'), get('Recast')]); return { like, repost };
+}
+export async function follows(fid, who) { const r = await fetch(`${NODES.Hypersnap}/v1/linkById?fid=${fid}&target_fid=${who}&link_type=follow`, { cache: 'no-store', signal: AbortSignal.timeout(12_000) }); if (r.ok) return Boolean((await r.json())?.data?.linkBody); if ([400, 404].includes(r.status)) return false; throw new Error('Hypersnap did not answer.'); }
+/** Takes @names out of the words the way the network keeps them: the account, and its place in bytes. A name nobody has stays as words. */
+export async function takeNames(words, find = fidOf) {
+  const text = clean(words), size = (s) => new TextEncoder().encode(s).length, names = []; let out = '', at = 0;
+  const all = [...text.matchAll(/(?<=^|[\s(])@([a-z0-9][a-z0-9-]{0,15}(?:\.[a-z0-9-]+)*)/gi)].slice(0, 10), fids = await Promise.all(all.map((m) => find(m[1].toLowerCase()).catch(() => 0)));
+  all.forEach((m, i) => { if (!fids[i]) return; out += text.slice(at, m.index); names.push({ fid: fids[i], at: size(out) }); at = m.index + m[0].length; });
+  return { text: out + text.slice(at), names };
+}
+export const keyParts = (key) => { const [fid, hash] = key.split(':'); return { fid: Number(fid), hash }; };
 export const pageOf = (c) => `https://farcaster.xyz/~/conversations/${c.hash}`;

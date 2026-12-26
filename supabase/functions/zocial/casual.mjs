@@ -4,6 +4,7 @@
 // Who may see a post is decided in the database (casual_feed), never in the app.
 import { signedBy } from './likes.mjs';
 export const DAYS = 90, FRESH = 5 * 60_000, MOST = 1000, PAGE = 20;
+export const REASONS = ['illegal', 'private', 'hate', 'spam', 'stolen'];
 export const SEEN_BY = ['everyone', 'friends', 'me', 'channel'];
 const WALLET = /^0x[0-9a-f]{40}$/, DEVICE = /^[A-Za-z0-9_-]{87}$/, CHANNEL = /^[a-z0-9]{2,24}$/;
 const isTime = (n) => Number.isSafeInteger(n) && n > 0, isId = (n) => Number.isSafeInteger(n) && n > 0;
@@ -44,12 +45,19 @@ const asks = {
   },
   async friends({ who }, deps) { return yes({ friends: await deps.casualFriends(who) }); },
   async feed({ who, body }, deps) { return feed(body, who, deps); },
+  async report({ who, body }, deps) { return told(body, who, deps); },
   async off({ who, device }, deps) { await deps.casualOff(who, device); return yes(); },
 };
 async function feed({ before = null, channel = null, author = null }, who, deps) {
   if ((before !== null && !isId(before)) || (channel !== null && !isChannel(channel)) || (author !== null && !WALLET.test(author))) return no(400, 'Which posts?');
   return yes({ posts: await deps.casualFeed({ who, before, channel, author, limit: PAGE }) });
 }
+async function told({ id, reason }, who, deps) {
+  if (!isId(id) || !REASONS.includes(reason)) return no(400, 'Pick a reason.');
+  return (await deps.casualReport(who, id, reason)) ? yes({ ok: true }, 201) : no(404, 'There is no such post.');
+}
+/** Anyone, with no wallet, about a post that is open to everyone. */
+export const report = (a, deps) => told(a ?? {}, null, deps);
 /** Anyone, with no wallet: only what is for everyone or in a channel. */
 export const open = (q, deps) => feed({ before: q.get('before') ? Number(q.get('before')) : null, channel: q.get('channel'), author: q.get('author') }, null, deps);
 

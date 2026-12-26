@@ -92,6 +92,14 @@ async function rightChain() {
 }
 /** Asks the wallet to sign plain words. Costs nothing and sends nothing. */
 export const signText = (text) => wallet.provider.request({ method: 'personal_sign', params: [stringToHex(text), wallet.address] });
+/** Asks the wallet to sign a form that says what each part is. json is the whole form. */
+// Wallets refuse a form made for another chain than the one they are on, so they switch first. Writing on Base switches back.
+export async function signForm(json, chainId) {
+  const p = wallet.provider, id = '0x' + chainId.toString(16);
+  if (!chain.practice && Number(await p.request({ method: 'eth_chainId' })) !== chainId) await p.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: id }] });
+  if (wallet.tap && !(await askTap(wallet.name, 'It is free. No money moves.'))) throw Object.assign(new Error('Cancelled'), { code: 4001 });
+  return p.request({ method: 'eth_signTypedData_v4', params: [wallet.address, json] });
+}
 /** Signs and sends one call to any contract, and waits until it is in a block. Gives the receipt. */
 export async function send(to, data, sent = () => {}) {
   await rightChain();
