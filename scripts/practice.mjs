@@ -20,6 +20,8 @@ const casualDevices = new Map(), casualFriends = new Set([pal(2) + YOU]), minute
 let casualLast = 5;
 const casual = [[5, 3, 'Anyone else still up?', 'everyone', null, 4], [4, 2, 'Rough mix, friends only. Tell me the truth.', 'friends', null, 22], [3, 7, 'New drum pack goes up tonight.', 'channel', 'beats', 50], [2, 8, 'Only I should see this one.', 'me', null, 70], [1, 5, 'Trying casual mode. I can delete this later.', 'everyone', null, 95]]
   .map(([id, who, text, to, channel, ago]) => ({ id, who: pal(who), text, to, channel, at: minutes(ago), sent: id }));
+const cover = 'https://practice.invalid/cover.jpg', songs = [{ songs: [['Back Room', 'Practice One', 40], ['A Rather Long Name For A Song', 'Practice Two', 1200]].map(([title, artist, plays], i) => ({ title, artist, plays, artwork: cover, embedUrl: `https://www.songchainn.com/embed/practice/song-${i}`, audioUrl: 'https://practice.invalid/song.mp3' })) }];
+const battles = [{ url: 'https://wavewarz.info/battles/1', live: false, winnerSide: 'artist2', createdAt: new Date(Date.now() - 36e5).toISOString(), factors: { pollVotesArtist1: 1, pollVotesArtist2: 4 }, artist1: { name: 'Back Room', artistName: 'Practice One', albumArtUrl: cover, volumeSol: 0.5 }, artist2: { name: 'Front Room', artistName: 'Practice Two', albumArtUrl: cover, volumeSol: 0.4 } }];
 const deps = {
   photoOf: async (post) => { if (BigInt(post) > (await chain.call(YOU, 'count')).value) return null; const { photo } = (await chain.call(YOU, 'get', [BigInt(post)])).value; return photo === NONE ? '' : photo; },
   find: async (hash) => (photos.has(hash) ? { down: photos.get(hash) === null } : null),
@@ -35,7 +37,7 @@ const deps = {
   off: async (who, device) => { for (const x of allowed) if (x.who === who && x.device === device) x.off = true; },
   like: async (l) => { const k = l.post + l.who; if (likes.get(k)?.at >= l.at) return 'old'; likes.set(k, l); return 'ok'; },
   // Practice has no internet, so every brought-in post says the same thing. ZOCIAL_REAL=1 asks the real apps.
-  look: async (url) => (process.env.ZOCIAL_REAL ? fetch(url, { signal: AbortSignal.timeout(20_000) }).then((r) => (r.status === 404 ? null : r.json())) : url.includes('resolveHandle') ? { did: 'did:plc:practice' } : url.includes('getPosts') ? { posts: [{ author: { handle: 'someone.bsky.social', displayName: 'Someone' }, record: { text: 'A practice post from another app.' } }] } : { author_name: 'Someone', title: 'A practice post from another app.', html: '<blockquote><p>A practice post from another app.</p></blockquote>' }),
+  look: async (url) => (process.env.ZOCIAL_REAL ? fetch(url, { signal: AbortSignal.timeout(20_000) }).then((r) => (r.status === 404 ? null : r.json())) : url.includes('/api/listen') ? { ok: true, data: songs } : url.includes('wavewarz.info') ? { battles } : url.includes('resolveHandle') ? { did: 'did:plc:practice' } : url.includes('getPosts') ? { posts: [{ author: { handle: 'someone.bsky.social', displayName: 'Someone' }, record: { text: 'A practice post from another app.' } }] } : { author_name: 'Someone', title: 'A practice post from another app.', html: '<blockquote><p>A practice post from another app.</p></blockquote>' }),
   // Casual mode, with the same rules about who sees what as casual_feed in the database.
   casualOpen: async (a) => { casualDevices.set(a.who + a.device, a.until); return true; }, casualMay: async (who, d, at) => (casualDevices.get(who + d) ?? 0) > at, casualOff: async (who, d) => { casualDevices.delete(who + d); },
   casualWrite: async (p) => { if (casual.some((x) => x.who === p.who && x.sent === p.at)) return 0; casual.unshift({ id: ++casualLast, who: p.who, text: p.text, to: p.to, channel: p.channel, at: Math.floor(Date.now() / 1000), sent: p.at }); return casualLast; },
@@ -93,7 +95,7 @@ http.createServer(async (req, res) => {
     let body = ''; for await (const c of req) { body += c; if (body.length > 1e6) return reply(413, 'text/plain', 'too big'); }
     try { const q = JSON.parse(body); return reply(200, TYPES['.json'], JSON.stringify(Array.isArray(q) ? await Promise.all(q.map(answer)) : await answer(q))); } catch { return reply(400, 'text/plain', 'bad request'); }
   }
-  if (url.pathname === '/config.json') return reply(200, TYPES['.json'], JSON.stringify({ chainId: 31337, address: chain.address, api: `http://${req.headers.host}/api`, photos: `http://${req.headers.host}/photos` }));
+  if (url.pathname === '/config.json') return reply(200, TYPES['.json'], JSON.stringify({ chainId: 31337, address: chain.address, api: `http://${req.headers.host}/api`, photos: `http://${req.headers.host}/photos`, real: Boolean(process.env.ZOCIAL_REAL) }));
   if (url.pathname.startsWith('/api/')) {
     const r = await handle(new Request(url.href, { method: req.method, headers: { 'content-type': 'application/octet-stream' }, body: req.method === 'POST' ? req : undefined, duplex: 'half' }), deps);
     res.writeHead(r.status, Object.fromEntries(r.headers)); return res.end(await r.text());

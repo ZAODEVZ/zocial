@@ -29,7 +29,7 @@ export function ago(seconds, now = Date.now() / 1000) {
 }
 
 // Which page a link points at. Anything we do not know is the feed.
-const PLAIN = ['following', 'music', 'find', 'saved', 'answers', 'write', 'casual', 'small', 'friends'];
+const PLAIN = ['following', 'music', 'people', 'battles', 'base', 'find', 'saved', 'answers', 'write', 'casual', 'small', 'friends'];
 export function route(hash) {
   const n = /^#\/(p|write|done|photo)\/([1-9]\d{0,8})$/.exec(hash);
   if (n) return { page: n[1] === 'p' ? 'post' : n[1], id: BigInt(n[2]) };

@@ -25,6 +25,14 @@ export function castOf(m) {
   const links = (b.embeds ?? []).map((e) => e?.url).filter((u) => { try { return new URL(u).protocol === 'https:'; } catch { return false; } });
   return text || links.length ? { key: `${d.fid}:${m.hash}`, fid: d.fid, hash: m.hash, at: d.timestamp + EPOCH, text, links, names } : null;
 }
+/** A picture address we are willing to load. Farcaster keeps most of them on one host that can send a small one: 7 KB in place of 160. */
+export function small(url, wide = 168) {
+  try { const u = new URL(url); if (u.protocol !== 'https:' || u.username) return ''; if (u.hostname === 'imagedelivery.net') { const p = u.pathname.split('/'); if (p.length > 3) return `${u.origin}/${p[1]}/${p[2]}/w=${wide}`; } return u.href; } catch { return ''; }
+}
+const PICTURE = /\.(png|jpe?g|webp|gif|avif)$/i;
+/** The first picture among the links of a post, big enough for a screen, or ''. */
+export const pictureOf = (c) => { const u = c.links.find(isPicture); return u ? small(u, 1200) : ''; };
+export const isPicture = (l) => { const x = new URL(l); return x.hostname === 'imagedelivery.net' || PICTURE.test(x.pathname); };
 const people = new Map();
 /** The name and picture of an account. An account with no name shows its number. */
 export function person(fid) {
@@ -35,10 +43,10 @@ export function person(fid) {
         try {
           const got = await ask(node, `/v1/userDataByFid?fid=${fid}`), of = (t) => got?.messages?.find((m) => m.data?.userDataBody?.type === t)?.data.userDataBody.value;
           const handle = of('USER_DATA_TYPE_USERNAME'), name = of('USER_DATA_TYPE_DISPLAY');
-          if (handle || name) return { fid, handle: clean(handle ?? '').slice(0, 40), name: clean(name ?? '').replace(/\s+/g, ' ').slice(0, 40) || handle };
+          if (handle || name) return { fid, handle: clean(handle ?? '').slice(0, 40), name: clean(name ?? '').replace(/\s+/g, ' ').slice(0, 40) || handle, face: small(of('USER_DATA_TYPE_PFP')) };
         } catch (e) { down = e; }
       }
-      if (down) throw down; return { fid, handle: '', name: `No. ${fid}` };
+      if (down) throw down; return { fid, handle: '', name: `No. ${fid}`, face: '' };
     };
     const p = get(); people.set(fid, p); p.catch(() => people.delete(fid));
   }
@@ -61,3 +69,22 @@ export async function withNames(c) {
   const who = new Map(await Promise.all([...new Set(c.names)].map(async (f) => [f, await person(f).catch(() => null)])));
   return c.text.replace(/@\{(\d+)\}/g, (all, f) => (who.has(Number(f)) ? `@${who.get(Number(f))?.handle || f}` : all));
 }
+
+// ---------- for the home feed ----------
+/** Asks Hypersnap, and the other node only when it does not answer, so the feed does not wait for both. */
+async function either(path) { let down; for (const node of Object.values(NODES)) { try { return await ask(node, path); } catch (e) { down = e; } } throw down; }
+/** The newest posts of a few channels together, each once, newest first. Throws only when every one failed. */
+export async function newest(channels, size = 40) {
+  const got = await Promise.allSettled(channels.filter(isChannel).flatMap(homes).map((url) => either(`/v1/castsByParent?url=${encodeURIComponent(url)}&reverse=true&pageSize=${size}`))), all = new Map();
+  if (got.length && got.every((g) => g.status === 'rejected')) throw got[0].reason;
+  for (const g of got) for (const m of g.value?.messages ?? []) { const c = castOf(m); if (c) all.set(c.key, c); }
+  return [...all.values()].sort((a, b) => b.at - a.at);
+}
+/** One post by its key, or null when it is gone. */
+export async function one(key) { const m = /^([1-9]\d{0,9}):(0x[0-9a-f]{40})$/.exec(key); return m ? castOf(await either(`/v1/castById?fid=${m[1]}&hash=${m[2]}`)) : null; }
+/** Who liked it and how many answered: { likes: [fid], answers }. The nodes give at most a hundred of each. */
+export async function talk({ fid, hash }) {
+  const [l, a] = await Promise.all([either(`/v1/reactionsByCast?target_fid=${fid}&target_hash=${hash}&reaction_type=Like&pageSize=100`), either(`/v1/castsByParent?fid=${fid}&hash=${hash}&pageSize=100`)]);
+  return { likes: [...new Set((l?.messages ?? []).map((m) => m?.data?.fid).filter(Number.isSafeInteger))], answers: (a?.messages ?? []).length };
+}
+export const pageOf = (c) => `https://farcaster.xyz/~/conversations/${c.hash}`;

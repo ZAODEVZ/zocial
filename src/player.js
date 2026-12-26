@@ -1,6 +1,7 @@
 // The player inside a post, and the bar that keeps the song going on every page. One sound for the whole app. The line is written from the sound itself: each stroke is the loudness measured
 // at that moment while it plays. Parts nobody has played stay a thin thread, so jumping ahead leaves an honest gap.
 import{lookup}from'./music.js';
+import{whole}from'./light.js';
 const NS='http://www.w3.org/2000/svg',N=96,calm=matchMedia('(prefers-reduced-motion: reduce)');
 const P={play:'M8 5.2v13.6a1 1 0 0 0 1.5.86l11-6.8a1 1 0 0 0 0-1.72l-11-6.8A1 1 0 0 0 8 5.2z',pause:'M7 4.5h3.2v15H7zM13.8 4.5H17v15h-3.2z',again:'M12 5a7 7 0 1 1-6.7 9h2.6A4.6 4.6 0 1 0 12 7.4V11L6.4 6.2 12 1.5z',x:'M6 6l12 12M18 6L6 18'};
 const svg=(d)=>{const s=document.createElementNS(NS,'svg'),p=document.createElementNS(NS,'path');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');p.setAttribute('d',d);s.append(p);return s};
@@ -25,6 +26,11 @@ export const songAt=({url,title='',site})=>{if(!all.has(url))all.set(url,{url,ti
 export function fill(s){if(s.audio)return Promise.resolve(true);if(!getting.has(s)){const g=lookup(s.url).then((x)=>{if(!x)return false;Object.assign(s,{title:x.title||s.title,artist:x.artist,cover:x.cover,long:x.long||0,audio:x.audio});for(const b of document.querySelectorAll('.sp'))if(b.song===s)b.dress();bar();return true});getting.set(s,g);g.finally(()=>getting.delete(s)).catch(()=>{})}return getting.get(s)}
 let saySomething=()=>{};
 export const onSay=(f)=>{saySomething=f};
+let ended=()=>{},changed=()=>{};
+/** Called when a song has played to its end, and when another song takes over. */
+export const onEnd=(f)=>{ended=f},onChange=(f)=>{changed=f};
+/** For another card that shows a song. It needs .sp, .song, paint() and dress(). */
+export const watch=(box)=>{size.observe(box);eye.observe(box)};
 
 export function card(s,post){
   const box=el('div',{className:'sp'}),key=el('button',{type:'button',className:'sp-key'}),c=el('canvas',{'aria-hidden':'true'}),t=el('span',{className:'t'}),side=el('span');
@@ -34,7 +40,7 @@ export function card(s,post){
     el('div',{className:'sp-low'},el('div',{className:'sp-line'},c,at),el('div',{className:'sp-foot'},t,side))));
   const say=el('span',{className:'sr',role:'status'});box.append(say);
   box.song=s;if(post)s.post=post;
-  box.dress=()=>{name.textContent=s.title;by.textContent=s.artist;at.setAttribute('aria-label',`Place in ${s.title}`);if(s.cover&&!art.firstChild){const i=el('img',{alt:'',decoding:'async'});i.onerror=()=>i.remove();i.src=s.cover;art.append(i)}key.is='';box.paint()};
+  box.dress=()=>{name.textContent=s.title;by.textContent=s.artist;at.setAttribute('aria-label',`Place in ${s.title}`);if(s.cover&&!art.firstChild){const i=el('img',{alt:'',decoding:'async'});const w=whole(i);i.onerror=()=>w.remove();i.src=s.cover;art.append(w)}key.is='';box.paint()};
   box.paint=()=>{
     const v=tune.view(s),long=v.long||s.long||0,p=long?v.now/long:0;box.dataset.s=v.state;
     if(key.is!==v.state){key.is=v.state;const go=v.state==='playing'||v.state==='getting';key.replaceChildren(svg(P[go?'pause':v.state==='ended'||v.state==='failed'?'again':'play']));
@@ -62,7 +68,7 @@ export const tune={song:null,state:'idle',level:0,slow:false,
   paint(){document.querySelectorAll('.sp').forEach((b)=>b.song&&b.paint());bar()},
   press(s){if(this.song===s&&this.state==='playing')return sound.pause();if(this.song===s&&this.state==='getting')return this.stop();
     if(this.song===s&&this.state!=='failed'){if(this.state==='ended')sound.currentTime=0;return this.go(s)}
-    sound.pause();this.song=s;this.set('getting');listen(); // the browser only lets sound start right after a tap
+    sound.pause();this.song=s;changed(s);this.set('getting');listen(); // the browser only lets sound start right after a tap
     if(s.audio){sound.src=s.audio;return this.go(s)}
     fill(s).then((ok)=>{if(this.song!==s||this.state!=='getting')return;if(!ok)return this.set('failed');sound.src=s.audio;this.go(s)},()=>{if(this.song===s)this.set('failed')})},
   go(s){listen();sound.play().catch((e)=>{if(e.name!=='AbortError'&&this.song===s)this.set('failed')})},
@@ -77,7 +83,7 @@ export const tune={song:null,state:'idle',level:0,slow:false,
   hear(){if(ear&&this.song&&!sound.seeking&&sound.duration){ear.getByteTimeDomainData(buf);let q=0;for(const v of buf)q+=((v-128)/128)**2;const r=Math.min(1,(Math.sqrt(q/buf.length)/.52)**1.5);this.level=this.level*.6+r*.4;const i=Math.min(N-1,Math.floor(sound.currentTime/sound.duration*N)),a=line(this.song);if(r>.01&&r>a[i])a[i]=+r.toFixed(2)}}};
 sound.ontimeupdate=()=>{if(document.hidden&&tune.state==='playing')tune.hear()}; // the page draws nothing while it is out of sight, but the song goes on
 const keep=()=>{const s=tune.song;if(s)try{localStorage.setItem('zocial.lines',JSON.stringify([[s.url,line(s)],...saved().filter((x)=>x?.[0]!==s.url)].slice(0,60)))}catch{}};
-sound.onplaying=()=>tune.set('playing');sound.onwaiting=()=>tune.song&&tune.set('getting');sound.onpause=()=>{keep();if(tune.song&&!sound.ended)tune.set('paused')};sound.onended=()=>{keep();tune.set('ended')};sound.onerror=()=>tune.song&&sound.hasAttribute('src')&&tune.set('failed');sound.onseeked=()=>tune.paint();
+sound.onplaying=()=>tune.set('playing');sound.onwaiting=()=>tune.song&&tune.set('getting');sound.onpause=()=>{keep();if(tune.song&&!sound.ended)tune.set('paused')};sound.onended=()=>{keep();const s=tune.song;tune.set('ended');if(s)ended(s)};sound.onerror=()=>tune.song&&sound.hasAttribute('src')&&tune.set('failed');sound.onseeked=()=>tune.paint();
 
 // The bar: it comes up only when the playing post is out of sight, and goes away when you are back at it.
 let dock;const seen=new Set(),eye=new IntersectionObserver((l)=>{for(const e of l){if(e.isIntersecting)fill(e.target.song).catch(()=>{});if(e.intersectionRatio>.35)seen.add(e.target);else seen.delete(e.target);if(!e.target.isConnected)eye.unobserve(e.target)}bar()},{threshold:[0,.35,1],rootMargin:'0px'});

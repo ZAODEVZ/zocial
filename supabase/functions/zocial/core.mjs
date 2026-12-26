@@ -10,7 +10,7 @@
 // There is no password or key to steal: the proof is the post itself, which its writer signed and paid for.
 import * as casual from './casual.mjs';
 import { clip } from './clip.mjs';
-import { find } from './find.mjs';
+import { feed, find } from './find.mjs';
 import * as likes from './likes.mjs';
 export const MAX_PHOTO = 600_000;
 export const REASONS = ['illegal', 'private', 'hate', 'spam', 'stolen'];
@@ -91,6 +91,7 @@ export async function handle(request, deps) {
       const r = await likes[what](ask, deps); return reply(r.status, r.body);
     }
     if (what === 'find' && request.method === 'GET') { const r = await find(url.searchParams, deps); return reply(r.status, r.body); }
+    if (what === 'feed' && request.method === 'GET') { const r = await feed(deps); return reply(r.status, r.body); }
     if (what === 'clip' && request.method === 'GET') { const r = await clip(url.searchParams.get('url'), deps); return reply(r.status, r.body); }
     if (what === 'casual' && request.method === 'GET') { const r = await casual.open(url.searchParams, deps); return reply(r.status, r.body); }
     if (['casual', 'casual-open'].includes(what) && request.method === 'POST') {

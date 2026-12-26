@@ -3,6 +3,8 @@ import * as music from './music.js';
 import * as player from './player.js';
 import { adder, attached, withAdded } from './attach.js';
 import { make as makeCasual } from './casual-ui.js';
+import { KINDS, make as makeFeed } from './feed.js';
+import { whole } from './light.js';
 import * as casualSide from './casual.js';
 import { $, btn, copy, el, hush, icon, option, round, seal, sealSvg, sheet, toast } from './ui.js';
 import * as base from './base.js';
@@ -44,7 +46,7 @@ function shot(p) {
   box.start = async () => {
     try {
       const { url, width, height } = await photo.load(photoOf(p));
-      box.replaceWith(el('a', { class: 'shot', href: `#/photo/${p.id}`, 'aria-label': 'Open the photo' }, el('img', { src: url, width, height, alt: `Photo with post No. ${p.id}` })));
+      box.replaceWith(el('a', { class: 'shot', href: `#/photo/${p.id}`, 'aria-label': 'Open the photo' }, whole(el('img', { src: url, width, height, alt: `Photo with post No. ${p.id}` }))));
     } catch (e) {
       const gone = e.down ? el('div', { class: 'shot none' }, icon('off'), el('p', {}, el('b', { textContent: 'The ZAO took this photo down.' }), p.text ? ' The words are still there.' : ''))
         : el('div', { class: 'shot none' }, icon('photo'), el('p', { textContent: 'This photo is not loading right now.' }), btn('Try again', () => gone.replaceWith(shot(p))));
@@ -65,9 +67,9 @@ function acts(p) {
   const saved = has('saved', p.id);
   const keep = el('button', { type: 'button', class: saved ? 'on' : '', 'aria-label': saved ? 'Saved' : 'Save', onclick: () => { const on = toggle('saved', p.id); toast(on ? 'Saved on this device' : 'Not saved any more'); repaint(p.id); } }, icon('keep', saved));
   return el('div', { class: 'acts' },
+    el('button', { type: 'button', class: mine(p.id) ? 'loved' : '', 'aria-label': 'React', onclick: (e) => openPicker(p, e.currentTarget) }, icon('love')),
     el('button', { type: 'button', 'aria-label': `Answer. ${p.replies} so far`, onclick: () => go(`#/write/${p.id}`) }, icon('talk'), p.replies > 0n ? String(p.replies) : ''),
-    el('button', { type: 'button', 'aria-label': 'React', onclick: (e) => openPicker(p, e.currentTarget) }, icon('face')), keep,
-    el('button', { type: 'button', 'aria-label': 'Share', onclick: () => share({ id: p.id }) }, icon('send')));
+    el('button', { type: 'button', 'aria-label': 'Share', onclick: () => share({ id: p.id }) }, icon('send')), keep);
 }
 const who = (a) => (same(a, me()) ? 'You' : named(a));
 function card(p, { quote = true } = {}) {
@@ -193,14 +195,14 @@ const report = (p) => sheet('Report', (close) => [el('h2', { textContent: 'What 
   const r = await fetch(`${base.cfg.api}/report`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ post: Number(p.id), reason: k }) }).catch(() => null);
   toast(r?.ok ? 'Thank you. The ZAO will look at it' : 'That did not send', r?.ok ? '' : 'Try again in a moment.');
 }))]);
-/** what: a post on Base { id }, or casual words { words, casual }. */
+/** what: a post on Base { id }, casual words { words, casual }, or something from elsewhere { words, url, more }. */
 function share(what) {
-  const p = what.casual ? null : known.get(what.id), text = what.casual ? what.words : p && !isGone(p) ? p.text : '', url = what.casual ? location.href.replace(/#.*$/, '') + '#/casual' : linkTo(what.id);
-  return sheet('Share', (close) => [el('h2', { textContent: 'Share it' }), el('div', { class: 'what' }, what.casual ? icon('talk') : el('span', { class: 'n', textContent: String(what.id) }), el('p', { dir: 'auto', textContent: forPicture(text).slice(0, 110) || 'A photo' })),
+  const other = what.casual || what.url, p = other ? null : known.get(what.id), text = other ? what.words : p && !isGone(p) ? p.text : '', url = what.url ?? (what.casual ? location.href.replace(/#.*$/, '') + '#/casual' : linkTo(what.id));
+  return sheet('Share', (close) => [el('h2', { textContent: 'Share it' }), el('div', { class: 'what' }, other ? icon('talk') : el('span', { class: 'n', textContent: String(what.id) }), el('p', { dir: 'auto', textContent: forPicture(text).slice(0, 110) || 'A photo' })),
     el('p', { textContent: what.casual ? 'Copies you share stay out there, even if you delete the post here.' : 'It opens there with your words and a link back. You press post.' }),
     el('div', { class: 'outs2' }, outward(text, url).map((o) => el('a', { href: o.href, target: '_blank', rel: 'noopener noreferrer', onclick: () => close() }, el('img', { src: `share-${o.name.toLowerCase()}.svg`, alt: '', width: 28, height: 28 }), o.name))),
     option('link', 'Copy the link', '', () => { close(); copy(url, 'Link copied'); }),
-    navigator.share && option('send', 'More ways to share', 'Anything on this device that can share', async () => { close(); try { await navigator.share({ title: what.casual ? 'Zocial' : `Zocial No. ${what.id}`, url }); } catch { /* closed */ } })]);
+    navigator.share && option('send', 'More ways to share', 'Anything on this device that can share', async () => { close(); try { await navigator.share({ title: other ? 'Zocial' : `Zocial No. ${what.id}`, url }); } catch { /* closed */ } }), what.more?.(close)]);
 }
 
 // ---------- the app on your device ----------
@@ -226,7 +228,7 @@ const logo = () => el('a', { class: 'logo', href: '#/' }, el('img', { src: 'zao-
 let fresh = false; // someone answered you
 function frame(r) {
   const small = ['casual', 'small', 'friends'].includes(r.page), pen = small ? '#/small' : '#/write';
-  const on = { latest: 'home', following: 'home', music: 'home', casual: 'home', find: 'find', saved: 'keep', answers: 'bell' }[r.page] ?? (r.page === 'person' && same(r.address, me()) ? 'me' : '');
+  const on = { latest: 'home', following: 'home', music: 'home', people: 'home', battles: 'home', base: 'home', casual: 'home', find: 'find', saved: 'keep', answers: 'bell' }[r.page] ?? (r.page === 'person' && same(r.address, me()) ? 'me' : '');
   const full = ['write', 'done', 'photo', 'small'].includes(r.page);
   document.body.className = full ? '' : `app${on === 'home' ? ' home' : ''}${r.page === 'post' ? ' has-answer' : ''}`;
   document.body.classList.toggle('casual', small); player.tune.paint();
@@ -242,10 +244,11 @@ function frame(r) {
     me() ? el('a', { href: `#/u/${me()}`, 'aria-label': 'You', class: on === 'me' ? 'on' : '' }, seal(me())) : el('button', { type: 'button', 'aria-label': 'Connect wallet', onclick: connect }, icon('face')));
   if (!full && wide.matches) paintAside(r);
 }
-function tabs(on) {
-  return el('header', { class: 'top' },
-    el('div', { class: 'bar' }, logo(), el('div', { class: 'right' }, me() ? el('a', { class: `icon${fresh ? ' dot' : ''}`, href: '#/answers', 'aria-label': fresh ? 'Answers to you, new' : 'Answers to you' }, icon('bell')) : btn('Connect', connect, 'gold'))),
-    el('nav', { class: 'tabs', 'aria-label': 'Feeds' }, [['latest', 'Latest', '#/'], ['following', 'Following', '#/following'], ['music', 'Music', '#/music']].map(([k, t, h]) => el('a', { href: h, class: k === on ? 'on' : '', 'aria-current': k === on ? 'page' : null, textContent: t }))));
+/** under: what goes between the bar and the kinds, such as the row of faces. */
+function tabs(on, under = '') {
+  return el('div', { class: 'heads' }, el('header', { class: 'top' },
+    el('div', { class: 'bar' }, logo(), el('div', { class: 'right' }, el('a', { class: 'icon', href: '#/find', 'aria-label': 'Find' }, icon('find')), me() ? el('a', { class: `icon${fresh ? ' dot' : ''}`, href: '#/answers', 'aria-label': fresh ? 'Answers to you, new' : 'Answers to you' }, icon('bell')) : btn('Connect', connect, 'gold')))), under,
+    el('nav', { class: 'kinds', 'aria-label': 'What to show' }, KINDS.map(([k, t, h]) => el('a', { href: h, class: k === on ? 'on' : '', 'aria-current': k === on ? 'page' : null, textContent: t }))));
 }
 /** A list that grows. next() gives the next posts and says when it is finished. */
 async function list(box, next, stale, { empty, opts } = {}) {
@@ -290,22 +293,25 @@ function search(q) {
   looking = q; route(location.hash).page === 'find' ? show() : go('#/find');
 }
 async function paintAside(r) {
-  const a = $('.aside'); a.replaceChildren(...(r.page === 'find' ? [] : [searchBox(), lucky()]));
+  const a = $('.aside'), here = view; if (['latest', 'music', 'people', 'battles'].includes(r.page)) { if (!$('.stage', a)) a.replaceChildren(); if ($('.stage', a) || (await feed.aside(a)) || here !== view) return; }
+  a.replaceChildren(...(r.page === 'find' ? [] : [searchBox(), lucky()]));
   if (!base.cfg.address || r.page === 'find') return;
   try { const s = await recent(), l = top(s.posts, 3); if (l.length && a.childElementCount === 2) a.append(el('h2', { class: 'h', textContent: 'Most answered' }), some(s) || '', ...l.map(rank)); } catch { /* the feed says it */ }
 }
 
 const casual = makeCasual({ main, go, me, connect, logo, none, share, words, why, show: () => show(), hidden: (who) => hidden.people.has(who) || has('muted', who) });
+const feed = makeFeed({ main, go, me, card, ready, share, none, tabs, isGone, hidden, broken: (e, again) => broken(e, again), bones: (n) => bones(n), show: () => show() });
 player.onSay((post) => go(`#/write/${post}`));
 player.onHome((s) => go(s.post ? `#/p/${s.post}` : '#/music'));
 
 // ---------- pages ----------
 const pages = {
-  async latest(r, stale) {
+  latest: (r, stale) => feed.page(r, stale), music: (r, stale) => feed.page(r, stale), people: (r, stale) => feed.page(r, stale), battles: (r, stale) => feed.page(r, stale),
+  async base(r, stale) {
     const box = el('section'), pill = el('div', { class: 'fresh', hidden: true }, btn('', () => { scrollTo(0, 0); show(); }, 'gold'));
     const inline = me() && el('a', { class: 'inline', href: '#/write' }, seal(me()), el('span', { textContent: 'Say something that stays' }), el('em'));
     casualSide.setMode('base');
-    main.replaceChildren(...[tabs('latest'), casual.modes(false), casual.says('Public, and there for good.', 'Written on Base for a small network fee. Nobody can delete it, not even you.'), appCard(), pill, inline, box].filter(Boolean));
+    main.replaceChildren(...[tabs('base'), casual.modes(false), casual.says('Public, and there for good.', 'Written on Base for a small network fee. Nobody can delete it, not even you.'), appCard(), pill, inline, box].filter(Boolean));
     let next = 0n, seen = null;
     await list(box, async () => { if (next === 1n) return { posts: [], end: true }; const posts = await read('latest', [next, PAGE]); if (posts.length) { next = posts.at(-1).id; seen ??= posts[0].id; } return { posts, end: posts.length < Number(PAGE) || next === 1n }; }, stale,
       { empty: () => none('No posts yet. Yours can be No. 1.', 'Write a few words. They stay for ever.', btn('Write the first one', () => go('#/write'), 'gold'), '0x' + '4'.repeat(40)) });
@@ -320,11 +326,6 @@ const pages = {
     if (!l.length) return box.append(none('Follow someone to fill this page.', 'Who you follow is kept on this device only. Nobody else can see it.', btn('Find people', () => go('#/find'), 'gold'), '0x' + '7'.repeat(40)));
     let pool = null;
     await list(box, async () => { pool ??= (await Promise.all(l.map((a) => read('byAuthor', [a, 0n, 50n])))).flat().sort((a, b) => Number(b.id - a.id)); return { posts: pool.splice(0, 20), end: !pool.length }; }, stale, { empty: () => none('Nothing from them yet.', 'When someone you follow writes, it shows here.') });
-  },
-  async music(r, stale) {
-    const box = el('section'); main.replaceChildren(tabs('music'), el('p', { class: 'hint', textContent: `Songs from the newest ${SCAN} posts.` }), box);
-    let pool = null;
-    await list(box, async () => { pool ??= (await recent()).posts.filter((p) => songOf(p.text)); return { posts: pool.splice(0, 20), end: !pool.length }; }, stale, { empty: () => none('No songs yet.', 'Put a link to a song in a post and it shows here, ready to play.', btn('Write one', () => go('#/write'), 'gold')) });
   },
   async post(r, stale) {
     const dots = el('span'), box = el('section', { class: 'thread' }), top = el('div'); main.replaceChildren(head(`No. ${r.id}`, dots), top, box); top.replaceChildren(...bones(1));
@@ -393,7 +394,9 @@ const pages = {
   },
   async saved(r, stale) {
     const box = el('section'), ids = all('saved').filter((x) => /^[1-9]\d{0,8}$/.test(x)).map(BigInt);
-    main.replaceChildren(head('Saved'), ...(ids.length ? [el('p', { class: 'hint', textContent: 'Kept on this device only. Nobody else sees it.' })] : []), box);
+    const far = el('section', { class: 'list2' }), some2 = ids.length || all('saved').some((x) => x.startsWith('c:')); main.replaceChildren(head('Saved'), ...(some2 ? [el('p', { class: 'hint', textContent: 'Kept on this device only. Nobody else sees it.' })] : []), box, far);
+    feed.saved(stale).then((l) => { if (!stale()) { far.append(...l); feed.look(); } });
+    if (!ids.length && some2) return;
     if (!ids.length) return box.append(none('Nothing saved yet.', 'Tap the bookmark under a post to keep it here. It stays on this device and nobody else sees it.', btn('See the latest', () => go('#/'), 'white')));
     await list(box, async () => { const total = await read('count'), l = ids.splice(0, 20).filter((id) => id <= total); return { posts: l.length ? await read('getMany', [l]) : [], end: !ids.length }; }, stale);
   },
@@ -430,7 +433,7 @@ async function answers() {
   const l = (await Promise.all(mine.map((p) => read('repliesTo', [p.id, p.replies > 20n ? p.replies - 20n : 0n, 20n])))).flat();
   return l.filter((p) => !same(p.author, me()) && !isGone(p)).sort((a, b) => Number(b.id - a.id));
 }
-async function listen() { if (!me() || !base.cfg.address) return; try { const [p] = await answers(); const now = Boolean(p) && Number(p.id) > Number(note('heard.' + me().toLowerCase()) || 0); if (now !== fresh) { fresh = now; const r = route(location.hash); frame(r); if (r.page === 'latest') $('.top .right a')?.classList.toggle('dot', fresh); } } catch { /* next time */ } }
+async function listen() { if (!me() || !base.cfg.address) return; try { const [p] = await answers(); const now = Boolean(p) && Number(p.id) > Number(note('heard.' + me().toLowerCase()) || 0); if (now !== fresh) { fresh = now; const r = route(location.hash); frame(r); if ($('.kinds')) $('.top .right a[href="#/answers"]')?.classList.toggle('dot', fresh); } } catch { /* next time */ } }
 function days(posts) {
   const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), n = new Map(), key = (d) => d.toDateString(); s.setAttribute('viewBox', '0 0 335 49'); s.setAttribute('role', 'img');
   for (const p of posts) { const k = key(new Date(Number(p.time) * 1000)); n.set(k, (n.get(k) ?? 0) + 1); }

@@ -1,7 +1,9 @@
 // One search for things to put in a post (Zaal, 24 Dec 2026): Sparkz songs, Hearths, and MCP tools.
 //   GET /find?in=songs|hearths|tools&q=words      GET /find?song=artist/song   one Sparkz song, for its player
-// It asks three fixed public addresses and nothing else. Lists from Sparkz are kept for five minutes.
+//   GET /feed   songs and finished or live battles, for the home feed
+// It asks four fixed public addresses and nothing else. Lists from Sparkz are kept for five minutes.
 const SPARKZ = 'https://trysparkz.com', TOOLS = 'https://registry.modelcontextprotocol.io/v0/servers', KEEP = 5 * 60_000, MOST = 12;
+const BATTLES = 'https://wavewarz.info/api/public/battles?limit=40', EACH = 4, SONGS = 40, FIGHTS = 10; // songs from one artist, songs in all, battles in all
 const SLUG = /^[a-z0-9][a-z0-9-]{0,80}$/, SONG = /^https:\/\/(?:www\.)?songchainn\.com\/embed\/([a-z0-9-]{1,80})\/([a-z0-9-]{1,120})$/;
 const line = (v, most = 80) => (typeof v === 'string' ? v.replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, most) : '');
 const https = (v) => { try { const u = new URL(v); return u.protocol === 'https:' && !u.username && !u.password ? u.href : ''; } catch { return ''; } };
@@ -9,8 +11,20 @@ export const plain = (q) => String(q ?? '').normalize('NFC').replace(/[^\p{L}\p{
 
 export const songs = (list) => (Array.isArray(list) ? list : []).flatMap((a) => a?.songs ?? []).flatMap((s) => {
   const m = SONG.exec(s?.embedUrl ?? ''), audio = https(s?.audioUrl);
-  return m && audio && line(s.title) ? [{ site: 'Sparkz', title: line(s.title), artist: line(s.artist), url: `https://www.songchainn.com/${m[1]}/${m[2]}`, cover: https(s.artwork), audio }] : [];
+  return m && audio && line(s.title) ? [{ site: 'Sparkz', title: line(s.title), artist: line(s.artist), url: `https://www.songchainn.com/${m[1]}/${m[2]}`, cover: https(s.artwork), audio, plays: Number.isSafeInteger(s.plays) && s.plays > 0 ? s.plays : 0 }] : [];
 });
+/** The most played, but never more than a few from one artist, and only ones with a cover. */
+export function forFeed(all) {
+  const had = new Map();
+  return [...all].filter((s) => s.cover).sort((a, b) => b.plays - a.plays).filter((s) => { const n = had.get(s.artist) ?? 0; had.set(s.artist, n + 1); return n < EACH; }).slice(0, SONGS);
+}
+/** Battles between two different people that are live, or that WaveWarZ itself says somebody won. winnerSide is its final word: trading alone does not decide it. */
+export const battles = (list) => (Array.isArray(list) ? list : []).flatMap((b) => {
+  const url = https(b?.url), won = { artist1: 1, artist2: 2 }[b?.winnerSide] ?? 0, at = Math.floor(Date.parse(b?.createdAt) / 1000), f = b?.factors, votes = [f?.pollVotesArtist1, f?.pollVotesArtist2];
+  const sides = [b?.artist1, b?.artist2].map((a) => ({ song: line(a?.name), artist: line(a?.artistName, 40), cover: https(a?.albumArtUrl), sol: Number(a?.volumeSol) > 0 ? Number(a.volumeSol) : 0 }));
+  if (!url.startsWith('https://wavewarz.info/') || !at || !(won || b.live === true) || sides.some((s) => !s.song || !s.artist || !s.cover) || sides[0].artist === sides[1].artist) return [];
+  return [{ url, at, live: b.live === true, won, votes: votes.every((n) => Number.isSafeInteger(n) && n >= 0) ? votes : null, sides }];
+}).slice(0, FIGHTS);
 export const hearths = (list) => (Array.isArray(list) ? list : []).flatMap((h) => (SLUG.test(h?.slug ?? '') && line(h.name) ? [{ title: line(h.name), about: line(h.bio, 140), url: `${SPARKZ}/c/${h.slug}` }] : []));
 export const tools = (r) => (Array.isArray(r?.servers) ? r.servers : []).flatMap(({ server: s } = {}) => {
   const url = https(s?.websiteUrl) || https(s?.repository?.url); // only tools with a page people can open
@@ -18,14 +32,20 @@ export const tools = (r) => (Array.isArray(r?.servers) ? r.servers : []).flatMap
 });
 const kept = new Map();
 async function list(path, shape, deps) {
-  const had = kept.get(path); if (had && deps.now() - had.at < KEEP) return had.all;
-  try { const r = await deps.look(SPARKZ + path); if (!r?.ok) throw new Error('Sparkz gave nothing'); const all = shape(r.data); kept.set(path, { at: deps.now(), all }); return all; }
+  const whole = path.startsWith('https:'), had = kept.get(path); if (had && deps.now() - had.at < KEEP) return had.all;
+  try { const r = await deps.look(whole ? path : SPARKZ + path); if (!(whole ? r : r?.ok)) throw new Error('that list is empty'); const all = shape(whole ? r.battles : r.data); kept.set(path, { at: deps.now(), all }); return all; }
   catch (e) { if (had) return had.all; throw e; } // an older list is better than none
 }
 export const forget = () => kept.clear();
 const allSongs = (deps) => list('/api/listen?all=1', songs, deps);
 const has = (q, ...where) => { const t = plain(where.join(' ')); return q.split(' ').every((w) => t.includes(w)); };
 
+/** If one of the two is down the other still comes. */
+export async function feed(deps) {
+  const [s, b] = await Promise.allSettled([allSongs(deps), list(BATTLES, battles, deps)]);
+  if (s.status === 'rejected' && b.status === 'rejected') return { status: 502, body: { error: 'That did not answer. Try again in a moment.' } };
+  return { status: 200, body: { songs: forFeed(s.value ?? []), battles: b.value ?? [] } };
+}
 export async function find(query, deps) {
   const one = query.get('song'), q = plain(query.get('q')), where = query.get('in');
   try {
