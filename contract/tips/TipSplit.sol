@@ -97,7 +97,8 @@ contract TipSplit {
     /// seenVersion is the split version the tipper was shown. If the person changed it since, nothing moves.
     /// The tipper first allows this contract to move that much USDC. Every part is paid, or none is.
     function tip(address person, uint256 postId, uint256 amount, uint256 seenVersion) external {
-        if (person == address(0)) revert NoPerson();
+        // Money sent to this contract could never come out again.
+        if (person == address(0) || person == address(this)) revert NoPerson();
         if (amount == 0) revert NoAmount();
         if (version[person] != seenVersion) revert SplitHasChanged();
         (address[] memory to, uint256[] memory amounts) = preview(person, amount);

@@ -143,6 +143,12 @@ test('naming the wrong person for a post does not change the real author\'s tota
   assert.equal((await c.tips(FAN, 'tipped', [9n, IMAN])).value, 0n);
 });
 
+test('a tip to the contract itself is refused, so nothing can get stuck in it', async () => {
+  const { tips, has, tipsAt } = await setup(1);
+  await assert.rejects(tips(FAN, 'tip', [tipsAt, 0n, ONE, 0n]), /NoPerson/);
+  assert.equal(await has(tipsAt), 0n); assert.equal(await has(FAN), 100n * ONE);
+});
+
 test('the largest split, 20 Hearths, still fits easily in one transaction', async () => {
   const c = await setup(20);
   const s = await c.tips(IMAN, 'setSplit', [even(c.vaults)]);

@@ -31,7 +31,8 @@ async function send(msg, again = true) {
   let r; try { r = await put(msg); } catch { if (again) return send(msg, false); throw Object.assign(new Error('Hypersnap did not answer.'), { unsure: true }); }
   if (r.ok) return;
   const said = await r.json().catch(() => null), why = String(said?.details || said?.message || `Hypersnap answered ${r.status}`).slice(0, 160);
-  if (again || !/duplicate|already/i.test(why)) throw new Error(why);
+  if (r.status >= 500 || !again) { if (!again && /duplicate|already/i.test(why)) return; throw Object.assign(new Error(why), { unsure: true }); }
+  throw new Error(why);
 }
 async function look(path) { const r = await fetch(NODES.Hypersnap + path, { cache: 'no-store', signal: AbortSignal.timeout(12_000) }); return r.ok ? r.json() : null; }
 /** The Farcaster account this wallet holds, or 0. An account made in the Farcaster app is held by a wallet inside that app.
@@ -55,7 +56,7 @@ export async function turnOn(fid, address, signTyped, tell = () => {}) {
   try {
     tell('wallet'); const { msg } = await keyAdd(fid, { address, signTyped }, key, Math.floor(Date.now() / 1000));
     tell('node'); await send(msg);
-  } catch (e) { await vault.dropSigner(fid); throw e; }
+  } catch (e) { if (e?.unsure) return 'waiting'; await vault.dropSigner(fid); throw e; }
   for (let i = 0; i < 10; i++) { if (await listed(fid, hex(key.pub))) return 'on'; await new Promise((r) => setTimeout(r, 2000)); }
   return 'waiting';
 }
