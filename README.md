@@ -2,7 +2,7 @@
 
 Our own social app where every post is words written on Base, signed from your own wallet. Asked for by Zaal, 24 Dec 2026.
 
-**State: live at https://zaodevz.github.io/zocial/ (24 Dec 2026).** Contract on Base: `0x81db723b6769aaf2380c45062580fc73ad050d99`.
+**State: live at https://thezocial.vercel.app/ (27 Dec 2026). The old address, zaodevz.github.io/zocial, sends people there.** Contract on Base: `0x81db723b6769aaf2380c45062580fc73ad050d99`.
 
 | Part | What it is |
 | --- | --- |
@@ -35,14 +35,14 @@ The first time you like someone, your wallet signs one free message: this device
 
 The device signs each like with its own key. The browser made that key and does not give it out, and all it can do is like. These likes are kept in our database with their signatures (`allowed` and `likes`), not on Base, so they cost nothing. The rules are in `supabase/functions/zocial/likes.mjs`. If the server does not answer, likes go on Base as before.
 
-To put casual mode and the new feed online: merge to `main`, run `supabase/migrations/20261226140000_casual.sql`, deploy the function, then publish the site, in that order. The publish script stops on any other branch.
+To put casual mode and the new feed online: merge to `main`, run the three `supabase/migrations/20261226*.sql` files in order of name, deploy the function, then publish the site, in that order. The publish script stops on any other branch.
 
 ## Putting it online, in this order
 
 1. `node scripts/launch.mjs` opens a page on this PC that launches the contract from your own wallet and fills in `public/config.json`. Then `node scripts/verify-source.mjs <address>`.
 2. The Supabase project and its tables are done (free org "Zocial", project "zocial"). Put the contract address in `supabase/functions/zocial/index.ts`, then deploy that function.
 3. The database address is already in `public/config.json` and in `connect-src`.
-4. `sh scripts/publish.sh` puts `public/` online. Then test one real post with a photo and one reaction.
+4. `sh scripts/publish.sh` puts `public/` online. Zocial must keep an address of its own: casual mode and Hypersnap keep a key in the browser, and sites on one address can use each other's. Then test one real post with a photo and one reaction.
 
 ## Known limits
 
