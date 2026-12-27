@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BANDS, bandsOf } from '../src/decks.js';
 import * as songs from '../src/songs.js';
-import { meter, report } from '../src/streams.js';
+import { count, meter, report } from '../src/streams.js';
 import { chars, MAX_CHARS, songOf } from '../src/text.js';
 const row = { id: '10', title: 'ME', artist: '7ROO7H', artist_slug: '7roo7h', song_slug: 'me', audio_url: 'https://x.r2.dev/a.wav', artwork: 'https://x.r2.dev/a.jpg', plays: 5 };
 const uuid = '94e4377c-bb84-4bea-8b3f-324e1aded3e5';
@@ -35,6 +35,16 @@ test('search takes any order and no accents', () => {
 test('a play counts once after 30 seconds heard. Skipping and waiting add nothing', () => {
   let n = 0, t = 100, at = 0; const m = meter(() => n++), hear = (s) => { for (let i = 0; i < s * 4; i++) { t += .25; at += .25; m.at(at, t); } };
   m.reset(); hear(20); at = 150; t += .25; m.at(at, t); t += 900; hear(8); assert.equal(n, 0); hear(300); assert.equal(n, 1); m.reset(); at = 0; hear(29); assert.equal(n, 1); hear(3); assert.equal(n, 2);
+});
+test('a song that goes round by itself is one stream. Started again by a person it is another', async () => {
+  const run = async (again) => {
+    const sent = []; songs.use('https://test.example'); globalThis.fetch = async (u) => { sent.push(u); return { ok: true, status: 200 }; };
+    const a = new EventTarget(); a.currentTime = 0; let t = 1000; const real = performance.now; performance.now = () => t;
+    const hear = async (s) => { for (let i = 0; i < s * 4; i++) { t += 250; a.currentTime += .25; a.dispatchEvent(new Event('timeupdate')); } await new Promise((r) => setTimeout(r, 5)); };
+    try { count(a, () => `https://www.songchainn.com/song/${uuid}`, { again }); a.dispatchEvent(new Event('loadstart')); for (let i = 0; i < 20; i++) { await hear(40); a.dispatchEvent(new Event('ended')); a.currentTime = 120; } } finally { performance.now = real; }
+    return sent.length;
+  };
+  assert.equal(await run(false), 1); assert.equal(await run(true), 20);
 });
 test('the report names the song and Zocial, tries again when the server fails, and stops when refused', async () => {
   const sent = []; let codes = [503, 200]; songs.use('https://test.example'); globalThis.fetch = async (u, o) => { sent.push([u, JSON.parse(o.body)]); const status = codes.shift(); return { ok: status === 200, status }; };

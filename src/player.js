@@ -58,7 +58,7 @@ export function card(s,post){
   size.observe(box);eye.observe(box);box.dress();return box}
 const size=new ResizeObserver((l)=>{for(const e of l)if(e.target.isConnected)e.target.paint();else size.unobserve(e.target)});
 
-const sound=new Audio();sound.crossOrigin='anonymous';sound.preload='none';count(sound,()=>tune.song?.url);
+const sound=new Audio();sound.crossOrigin='anonymous';sound.preload='none';count(sound,()=>tune.song?.url,{again:true});
 /** Called when a whole song starts. */
 export const onPlay=(f)=>sound.addEventListener('play',f);
 let ctx,ear,buf;

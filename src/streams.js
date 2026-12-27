@@ -17,8 +17,9 @@ export function meter(done) {
   return { reset() { last = clock = heard = 0; over = false; },
     at(seconds, now = performance.now() / 1000) { const moved = seconds - last, passed = clock ? now - clock : 0; last = seconds; clock = now; if (over || moved <= 0 || moved > passed + 1) return; heard += moved; if (heard >= HEARD) { over = true; done(); } } };
 }
-/** Listens to an audio element. url() gives the link of the song in it. A new song, or the same one started again after its end, is a new play. */
-export function count(audio, url) {
+/** Listens to an audio element. url() gives the link of the song in it. A new song is a new play. again: so is the same one
+ * played after its end, when only a person can start it. A song that goes round by itself is one play, however long it stays on. */
+export function count(audio, url, { again = false } = {}) {
   const m = meter(async () => { const u = url(); if (off || !u) return; try { const id = await idOf(u); if (id) await report(id); } catch (e) { console.warn('That play was not counted.', e); } });
-  audio.addEventListener('loadstart', () => m.reset()); audio.addEventListener('ended', () => m.reset()); audio.addEventListener('timeupdate', () => m.at(audio.currentTime));
+  audio.addEventListener('loadstart', () => m.reset()); if (again) audio.addEventListener('ended', () => m.reset()); audio.addEventListener('timeupdate', () => m.at(audio.currentTime));
 }
