@@ -12,7 +12,7 @@ create table public.profiles (
   name text not null default '' check (char_length(name) <= 30),
   bio text not null default '' check (char_length(bio) <= 160),
   place text not null default '' check (char_length(place) <= 40),
-  links text[] not null default '{}' check (cardinality(links) <= 4 and array_to_string(links, ' ') !~ '(^| )(?!https://)'),
+  links text[] not null default '{}' check (cardinality(links) = 0 or (cardinality(links) <= 4 and array_to_string(links, ' ') !~ '(^| )(?!https://)')),
   song text not null default '' check (song = '' or (song like 'https://%' and length(song) <= 200)),
   pin bigint not null default 0 check (pin >= 0),
   face text not null default '' check (face = '' or face ~ '^[0-9a-f]{64}$'),

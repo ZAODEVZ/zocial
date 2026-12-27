@@ -105,7 +105,7 @@ export async function handle(request, deps) {
     if (what === 'profiles' && request.method === 'GET') { const r = await profile.many(url.searchParams, deps); return reply(r.status, r.body); }
     if (what === 'profile' && request.method === 'GET') { const r = await profile.one(url.searchParams.get('who'), deps); return reply(r.status, r.body); }
     if (['profile', 'profile-report'].includes(what) && request.method === 'POST') {
-      const raw = await read(request, what === 'profile' ? 900_000 : 500); if (!raw) return reply(413, { error: 'That is too big.' });
+      const raw = await read(request, what === 'profile' ? 900_000 : 500); if (!raw) return request.body ? reply(413, { error: 'That is too big.' }) : reply(400, { error: 'That is not complete.' });
       let ask = null; try { ask = JSON.parse(new TextDecoder().decode(raw)); } catch { /* the rules refuse it */ }
       const r = what === 'profile' ? await profile.save(ask, deps, { jpegSize, fingerprint }) : await profile.report(ask, deps); return reply(r.status, r.body);
     }

@@ -11,7 +11,7 @@ import { make as makeSnap } from './snap-ui.js';
 import { make as makeTipping } from './tip-ui.js';
 import { NODES, ofWallet } from './snap.js';
 import * as casualSide from './casual.js';
-import { $, btn, copy, el, hush, icon, option, round, seal, sealSvg, sheet, toast } from './ui.js';
+import { $, btn, copy, el, hush, hushOld, icon, option, round, seal, sealSvg, sheet, toast } from './ui.js';
 import * as base from './base.js';
 import { getAddress } from 'viem';
 import { known, NONE, read, why } from './base.js';
@@ -607,7 +607,7 @@ async function start() {
   base.askWallets(); base.again();
   if (base.chain.practice) base.add('practice', 'Practice wallet', { request: ({ method, params }) => base.client.request({ method, params }) });
   if (base.cfg.address) $('#contract').replaceChildren(base.chain.scan ? el('a', { href: `${base.chain.scan}/address/${base.cfg.address}`, target: '_blank', rel: 'noopener', textContent: 'See the contract' }) : '');
-  addEventListener('hashchange', () => { hush(); scrollTo(0, 0); show(); });
+  addEventListener('hashchange', () => { hushOld(); scrollTo(0, 0); show(); });
   wide.addEventListener('change', show);
   setInterval(() => document.hidden || listen(), 60_000);
   await show(); listen(); photo.finishWaiting();

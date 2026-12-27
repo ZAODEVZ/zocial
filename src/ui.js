@@ -29,11 +29,14 @@ export const btn = (label, onclick, c = '') => el('button', { type: 'button', cl
 export const round = (k, label, onclick, c = '') => el('button', { type: 'button', class: `icon ${c}`, 'aria-label': label, onclick }, icon(k));
 
 let bye;
+let told = 0;
 export function toast(title, text = '', { busy = false, link } = {}) {
-  clearTimeout(bye); $('.toast')?.remove();
+  clearTimeout(bye); $('.toast')?.remove(); told = busy ? 0 : Date.now();
   document.body.append(el('div', { class: 'toast', role: 'status' }, busy && el('span', { class: 'spin' }), el('span', {}, el('b', { textContent: title }), text, link && el('a', { href: link.href, textContent: link.text }))));
   if (!busy) bye = setTimeout(hush, 6000);
 }
+/** When the page changes: a message made just now, like "Your profile is saved", stays for the page it leads to. */
+export const hushOld = () => { if (Date.now() - told > 800) hush(); };
 export const hush = () => { clearTimeout(bye); $('.toast')?.remove(); };
 
 /** Opens a sheet. fill(close) gives what goes in it. Resolves with whatever close was given. */

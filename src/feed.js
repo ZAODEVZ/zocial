@@ -11,7 +11,7 @@ import * as snap from './snap.js';
 import { small } from './snap.js';
 import { songCard, stage } from './songcard.js';
 import { ago, clean, pieces, songOf } from './text.js';
-import { tag } from './profile.js';
+import { tag as nameOf } from './profile.js';
 import { $, btn, el, icon, option, round, seal, sheet, toast } from './ui.js';
 const CHANNELS = ['zao', 'wavewarz'], calm = matchMedia('(prefers-reduced-motion: reduce)'), wide = matchMedia('(min-width: 1240px)');
 export const KINDS = [['latest', 'Everything', '#/'], ['music', 'Music', '#/music'], ['people', 'People', '#/people'], ['battles', 'Battles', '#/battles'], ['base', 'On Base', '#/base'], ['following', 'Following', '#/following']];
@@ -129,7 +129,7 @@ export function make(app) {
   function people(posts, jump) {
     const l = [], had = new Set(), me = app.me(); for (const p of posts) { const k = p.cast ? `f${p.cast.fid}` : p.post.author.toLowerCase(); if (!had.has(k) && k !== me?.toLowerCase()) { had.add(k); l.push(p); } }
     const row = el('div', { class: 'faces2', role: 'group', 'aria-label': 'People here' }, l.slice(0, 16).map((p) => {
-      const f = el('span', { class: `f ${Date.now() / 1000 - p.at < 172_800 ? 'new' : ''}` }, p.cast ? face(p.who) : seal(p.post.author)), b = p.cast ? el('b', { textContent: p.who?.name.split(/[ |]/)[0] ?? '' }) : tag(p.post.author);
+      const f = el('span', { class: `f ${Date.now() / 1000 - p.at < 172_800 ? 'new' : ''}` }, p.cast ? face(p.who) : seal(p.post.author)), b = p.cast ? el('b', { textContent: p.who?.name.split(/[ |]/)[0] ?? '' }) : nameOf(p.post.author);
       if (p.cast && !p.who) snap.person(p.cast.fid).then((w) => { f.replaceChildren(face(w)); b.textContent = w.name.split(/[ |]/)[0]; }, () => {});
       return el('button', { type: 'button', onclick: () => jump(p) }, f, b);
     }));

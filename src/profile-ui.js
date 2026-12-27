@@ -47,6 +47,7 @@ export function make(app) {
     if (yes) go('#/me');
   }
 
+  let picked = null; // pictures chosen but not saved yet: turning a phone or resizing a window draws the page again
   async function page(r, stale) {
     const a = me(), bar = (...k) => el('header', { class: 'top' }, el('div', { class: 'bar' }, el('h1', { textContent: 'Edit your profile' }), k));
     if (!a) return main.replaceChildren(bar(btn('Close', () => go('#/'))), app.none('Connect to set up your profile.', 'Your wallet signs it for free, so nobody else can change it.', btn('Connect wallet', () => app.connect(), 'gold')));
@@ -60,11 +61,12 @@ export function make(app) {
     if (!had.profile) { const k = await known(a); if (stale()) return; v = { ...k.values }; from = k.from; start = k; }
     let typed = [...v.links]; const first = JSON.stringify(v); let kept = null; try { kept = JSON.parse(note(KEY) || 'null'); } catch { /* starts fresh */ }
     if (kept?.n === had.n && kept.v) { v = { ...v, ...kept.v, face: v.face, cover: v.cover }; typed = Array.isArray(kept.typed) ? kept.typed.map(String) : typed; } // words not saved last time
+    const again = picked?.who === a && picked.n === had.n; if (again) { Object.assign(pics, picked.pics); v.face = picked.face; v.cover = picked.cover; }
 
     const top = topOf(a, []), dirty = () => JSON.stringify(v) !== first || Boolean(pics.face || pics.cover) || typed.some((t) => t && !v.links.includes(fitLink(t)));
     const err = el('p', { class: 'wrong', role: 'alert', hidden: true }), hold = btn('Save', () => save(), 'gold');
     const see = () => { const f = fit({ ...v, links: typed.filter((t) => fitLink(t)) }).values; dress(top, a, f ?? { ...v, links: typed.map(fitLink).filter(Boolean) }, pics); };
-    const changed = () => { err.hidden = true; for (const n of form.querySelectorAll('[aria-invalid]')) n.removeAttribute('aria-invalid'); note(KEY, JSON.stringify({ n: had.n, v: { name: v.name, bio: v.bio, place: v.place, song: v.song, pin: v.pin }, typed })); hold.disabled = busy; see(); };
+    const changed = () => { err.hidden = true; for (const n of form.querySelectorAll('[aria-invalid]')) n.removeAttribute('aria-invalid'); note(KEY, JSON.stringify({ n: had.n, v: { name: v.name, bio: v.bio, place: v.place, song: v.song, pin: v.pin }, typed })); picked = { who: a, n: had.n, pics: { ...pics }, face: v.face, cover: v.cover }; hold.disabled = busy; see(); };
     const line = (k, label, most, props = {}, small = '') => {
       const id = 'pf-' + k, left = el('span', { class: 'left' }), i = el(k === 'bio' ? 'textarea' : 'input', { id, value: v[k], maxLength: most * 2, autocomplete: 'off', dir: 'auto', ...props }), count = () => { const n = most - [...i.value].length; left.textContent = n < 25 ? String(n) : ''; left.classList.toggle('over', n < 0); };
       i.oninput = () => { v[k] = i.value; count(); changed(); }; count(); return el('div', { class: 'fld' }, el('label', { htmlFor: id }, label, left), i, small && el('small', { textContent: small }));
@@ -105,10 +107,10 @@ export function make(app) {
     paintSong(); paintPin();
     main.replaceChildren(bar(), el('p', { class: 'hint', textContent: 'This is how others see you.' }), top, form, el('div', { class: 'psave' }, err, el('div', { class: 'row2' }, btn('Cancel', async () => {
       if (dirty() && !(await sheet('Leave without saving', (close) => [el('h2', { textContent: 'Leave without saving?' }), el('p', { textContent: 'Your page stays as it was.' }), btn('Leave', () => close(true), 'white')]))) return;
-      note(KEY, ''); go(`#/u/${a}`);
+      note(KEY, ''); picked = null; go(`#/u/${a}`);
     }), hold), el('small', { textContent: 'Your wallet signs it. Free, and not on Base.' })));
     see();
-    if (start) for (const k of ['face', 'cover']) if (start[k] && !v[k]) take(k, start[k], true); // their own public picture, drawn again here and kept by us
+    if (start && !again) for (const k of ['face', 'cover']) if (start[k] && !v[k]) take(k, start[k], true); // their own public picture, drawn again here and kept by us
 
     async function save() {
       if (busy) return;
@@ -119,7 +121,7 @@ export function make(app) {
       try {
         if (!app.same(a, me())) throw new Error('Your wallet changed. Open this page again.');
         await profile.save(a, had.n, f.values, pics, () => toast('Saving', '', { busy: true }));
-        note(KEY, ''); note('hello.' + a.toLowerCase(), '1'); toast('Your profile is saved'); if (!stale()) go(`#/u/${a}`);
+        note(KEY, ''); picked = null; note('hello.' + a.toLowerCase(), '1'); toast('Your profile is saved'); if (!stale()) go(`#/u/${a}`);
       } catch (e) { console.warn(e); toast('Not saved', e?.code === 4001 ? 'You said no in your wallet. What you typed is still here.' : app.why(e)); }
       finally { busy = false; hold.disabled = false; }
     }

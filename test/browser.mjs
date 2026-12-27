@@ -270,6 +270,18 @@ try {
   await check('casual: report a post, and never your own', async () => {
     await open('#/casual'); await until(async () => (await posts()) >= 2, 'feed'); await press('Report', 'main .post .del'); await until(() => has('dialog'), 'why'); await press('Spam', 'dialog button'); await until(async () => /The ZAO will look/.test(await text('.toast')), 'sent'); assert.ok((await (await fetch(SITE + 'practice/reports')).json()).some((r) => r.casual && r.reason === 'spam'));
   });
+  await check('phone sizes: post words 16 to 18, nothing over 30, one header row of one height', async () => {
+    const other = await js(`fetch('api/profiles?q=night').then(r=>r.json()).then(r=>Object.keys(r.profiles)[0])`), pages = [['home', '#/'], ['base', '#/base'], ['music', '#/music'], ['person', '#/u/' + other], ['post', '#/p/5'], ['casual', '#/casual'], ['bsky', '#/bsky'], ['find', '#/find'], ['write', '#/write'], ['edit', '#/me']], bad = [];
+    for (const w of [320, 360, 390, 430]) for (const [name, h] of pages) {
+      await size(w, 800, true); await open('#/saved'); await open(h); await sleep(650); await shot(`phone-${w}-${name}.png`);
+      bad.push(...(await js(`(()=>{const out=[],px=(n)=>parseFloat(getComputedStyle(n).fontSize),seen=(n)=>n.offsetParent&&n.getBoundingClientRect().width>1;
+        for(const n of document.querySelectorAll('body *')){if(!seen(n)||![...n.childNodes].some(c=>c.nodeType===3&&c.data.trim()))continue;if(px(n)>30)out.push('big '+px(n)+' '+n.className+' '+n.textContent.slice(0,20))}
+        for(const n of document.querySelectorAll('main .words, main .says2'))if(seen(n)&&(px(n)<16||px(n)>18))out.push('words '+px(n)+' '+n.className);
+        const bar=document.querySelector('main .bar');if(bar){const k=[...bar.querySelectorAll('.icon,.btn')].filter(seen).map(n=>Math.round(n.getBoundingClientRect().height));if(new Set(k).size>1)out.push('header '+k);if(bar.getBoundingClientRect().height>56)out.push('header tall')}
+        if(document.documentElement.scrollWidth>innerWidth)out.push('sideways');return out})()`)).map((x) => `${w} ${name}: ${x}`));
+    }
+    await size(1280, 900); assert.deepEqual([...new Set(bad)], []);
+  });
   // ---------- your own profile ----------
   const field = (q, v) => js(`(()=>{const x=document.querySelector(${JSON.stringify(q)});x.value=${JSON.stringify(v)};x.dispatchEvent(new Event('input'))})()`);
   const giveFile = (q, w, h) => js(`(async()=>{const c=document.createElement('canvas');c.width=${w};c.height=${h};const x=c.getContext('2d');for(let i=0;i<${w};i+=40){x.fillStyle='hsl('+i/6+' 70% 45%)';x.fillRect(i,0,40,${h})}x.fillStyle='#fff';x.beginPath();x.arc(${w}/2,${h}/2,Math.min(${w},${h})/3,0,7);x.fill();const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.9)),a=new Uint8Array(await b.arrayBuffer()),n=new TextEncoder().encode('Exif\\0\\0GPS-SECRET-PLACE'),g=new Uint8Array(4+n.length);g.set([255,225,0,n.length+2]);g.set(n,4);const d=new DataTransfer();d.items.add(new File([a.slice(0,2),g,a.slice(2)],'me.jpg',{type:'image/jpeg'}));const i=document.querySelector(${JSON.stringify(q)});i.files=d.files;i.dispatchEvent(new Event('change'))})()`);
