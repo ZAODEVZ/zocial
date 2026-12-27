@@ -27,7 +27,7 @@ test('leaves out people who asked, adult posts, and what is not a post', () => {
 test('popular, a topic and a person: the right address, each post once, no reposts', async () => {
   net(() => ({ feed: [{ post: post(1) }, { post: post(1) }, { post: post(2), reason: {} }], cursor: 'c' })); let r = await bsky.popular(); assert.deepEqual([r.posts.length, r.next], [1, 'c']); assert.match(asked[0], /^https:\/\/public\.api\.bsky\.app\/xrpc\/app\.bsky\.feed\.getFeed\?/); assert.doesNotMatch(asked[0], /cursor/);
   r = await bsky.by('mara.example.com', 'c'); assert.equal(r.posts.length, 1); assert.equal(r.did, D); assert.equal(r.shy, false); assert.match(asked[1], /actor=mara\.example\.com.*cursor=c/);
-  net(() => ({ posts: [post(1)] })); r = await bsky.topic('music'); assert.deepEqual([r.posts.length, r.next], [1, '']); assert.match(asked[0], /^https:\/\/api\.bsky\.app\/.*q=%23music/); await assert.rejects(bsky.topic('no good')); await assert.rejects(bsky.by('../x'));
+  net(() => ({ posts: [post(1)], cursor: 'only for people signed in' })); r = await bsky.topic('music'); assert.deepEqual([r.posts.length, r.next], [1, '']); assert.match(asked[0], /^https:\/\/api\.bsky\.app\/.*q=%23music/); await assert.rejects(bsky.topic('no good')); await assert.rejects(bsky.by('../x'));
   net(() => ({ feed: [{ post: post(1, { author: { labels: [{ val: '!no-unauthenticated' }] } }) }] })); r = await bsky.by(D); assert.ok(r.shy); assert.equal(r.posts.length, 0);
 });
 test('nobody by that name is not the same as no answer', async () => { net(() => ({ status: 400 })); await assert.rejects(bsky.by('nobody.example.com'), (e) => e.gone); net(() => ({ status: 502 })); await assert.rejects(bsky.by('nobody.example.com'), (e) => !e.gone); });

@@ -43,10 +43,12 @@ export function postOf(p) {
 const some = (l) => [...new Map(l.map(postOf).filter(Boolean).map((c) => [c.key, c])).values()];
 // Each of these gives { posts, next }. Give next back as before to get older posts. It is empty at the end.
 export async function popular(before) { const r = await ask(HOSTS.open, 'app.bsky.feed.getFeed', { feed: POPULAR, limit: 30, cursor: before }); return { posts: some((r.feed ?? []).filter((x) => !x.reason).map((x) => x.post)), next: r.cursor || '' }; }
-export async function topic(tag, before) {
+/** The newest 50 about a topic. Bluesky gives older ones only to people signed in there, so there is no next: topicPage has the rest. */
+export async function topic(tag) {
   if (!isTopic(tag)) throw new Error('That is not a topic.');
-  const r = await ask(HOSTS.find, 'app.bsky.feed.searchPosts', { q: `#${tag}`, sort: 'latest', limit: 30, cursor: before }); return { posts: some(r.posts ?? []), next: r.cursor || '' };
+  const r = await ask(HOSTS.find, 'app.bsky.feed.searchPosts', { q: `#${tag}`, sort: 'latest', limit: 50 }); return { posts: some(r.posts ?? []), next: '' };
 }
+export const topicPage = (tag) => `https://bsky.app/hashtag/${tag}`;
 /** One person's own posts. shy: they only show them to people signed in to Bluesky. Throws with gone when nobody has that name. */
 export async function by(who, before) {
   if (!isWho(who)) throw new Error('That is not a name on Bluesky.');

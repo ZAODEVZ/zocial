@@ -21,7 +21,7 @@ export function make(app) {
 
   async function read(r, stale) {
     casual.setMode('bsky'); const { topic, who } = r; if (topic && !TOPICS.includes(topic) && !has('btopics', topic)) toggle('btopics', topic);
-    const get = (before) => (who ? bsky.by(who, before) : topic ? bsky.topic(topic, before) : bsky.popular(before));
+    const get = (before) => (who ? bsky.by(who, before) : topic ? bsky.topic(topic) : bsky.popular(before));
     const box = el('section', { class: 'list2', 'aria-label': who ? 'Posts from one person on Bluesky' : topic ? `Posts about ${topic} on Bluesky` : 'Popular on Bluesky', 'aria-busy': 'true' }, bones());
     const chip = (label, href, on) => el('a', { href, 'aria-current': on ? 'page' : null, textContent: label });
     main.replaceChildren(el('header', { class: 'top' }, el('div', { class: 'bar' }, app.logo())), app.modes('bsky'), el('div', { class: 'saysrow' }, app.says('Read Bluesky here.', 'To like or answer, the post opens on Bluesky.')),
@@ -37,6 +37,7 @@ export function make(app) {
         if (!any) { box.replaceChildren(); box.removeAttribute('aria-busy'); if (who && fresh[0]?.handle) { const a = $('.chan [aria-current]'); if (a) a.textContent = `@${fresh[0].handle}`; } }
         more.remove(); any ||= fresh.length > 0; box.append(...fresh.map((c) => app.sky(c)));
         if (before) box.append(more);
+        else if (topic && any) box.append(el('a', { class: 'askrow', href: bsky.topicPage(topic), target: '_blank', rel: 'noopener noreferrer' }, el('span', { class: 'askbox', textContent: `More about #${topic} on Bluesky` })));
         else if (!any) box.append(shy ? none('Only for people signed in to Bluesky.', 'This person asked apps like Zocial not to show their posts.', btn('Back to popular', () => go('#/bsky'), 'white')) : hid ? none('You hid this person.', 'Only on this device. They do not know.', btn('Show them again', () => { toggle('muted', `bsky:${hid}`); app.show(); }, 'white')) : none(who ? 'No posts to show.' : topic ? `Nothing about #${topic} yet.` : 'Nothing to show right now.', 'Try another topic or name.', btn('Another', pick, 'white')));
         app.look();
       } catch (e) {
