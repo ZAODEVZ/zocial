@@ -135,7 +135,7 @@ test('a kept name is saved only by an exact wallet on the list, and the list is 
   list = namesFrom(JSON.stringify({ 'IMan Afrikah': [p.wallet.address], ZAO: [p.who], Zaal: ['0x12…ab', 'zaal.eth'] })); // capitals in the address make no difference
   await p.get(); assert.deepEqual(p.may, ['IMan Afrikah']); assert.equal((await p.save({ name: 'IMan Afrikah' }))[0], 201);
   assert.equal((await p.save({ name: 'Zaal' }))[0], 403); assert.equal((await p.save({ name: 'ZAO' }))[0], 403); // one name does not open another, and ours open for nobody
-  assert.equal((await other.save({ name: 'IMan Afrikah' }))[0], 403); assert.equal((await other.save({ name: 'lman.Afrikah' }))[0], 403);
+  assert.equal((await other.save({ name: 'IMan Afrikah' }))[0], 403); assert.equal((await other.save({ name: 'lman Afrikah' }))[0], 403);
   assert.equal((await other.save({ name: 'IMan Afrikah' }, { after: { who: p.who } }))[0], 403); // naming the right wallet without its signature
   for (const bad of ['{', 'null', '[]', '"x"', '{"Zaal":"0x' + 'aa'.repeat(20) + '"}', undefined]) assert.deepEqual(namesFrom(bad)('0x' + 'aa'.repeat(20)), []);
   list = namesFrom(''); assert.equal((await p.save({ name: 'IMan Afrikah', bio: 'x' }))[0], 403); assert.equal((await p.save(null))[0], 201);

@@ -34,3 +34,11 @@
   /* a thumb needs 44: the look stays small, the place to press does not */
   :is(button, .btn, .dock a, .tabs a):not(.said *, .toast *) { min-width: 44px; min-height: 44px; } .top .bar :is(.icon, .btn), .heads .icon, .top .btn, .bar :is(.icon, .btn), .quick button, .modes button, .cover .icon, .id .does .btn, .id .row .btn { min-width: 44px; min-height: 44px; } .app .acts :is(button, a:not(.lnk)) { min-width: 47px; min-height: 47px; } /* cards shrink a little as they scroll by */
 }
+/* Tablets: one column in the middle, as on a computer, and nothing stretched from edge to edge */
+@media (min-width: 700px) and (max-width: 999px) {
+  body.app > main, body.app > .end, .write, .pen, .turn, .done { width: 100%; max-width: 640px; margin-inline: auto; }
+  .answer { padding-inline: max(12px, calc(50% - 308px)); } .sheet { max-width: 520px; margin-inline: auto; border-radius: 22px 22px 0 0; }
+  .toast { width: 420px; inset-inline: calc(50% - 210px) auto; }
+}
+/* The first song on Home always shows its Play button, above the bar at the bottom */
+@media (min-width: 700px) and (max-width: 1239px) { .list2 > :first-child .zs .art, .list2 > .zs:first-child .art { max-height: max(190px, calc(100dvh - 470px)); } }
