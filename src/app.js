@@ -1,6 +1,9 @@
 import { ago, bytes, chars, clean, forPicture, outward, MAX_BYTES, MAX_CHARS, pieces, problem, route, short, songOf } from './text.js';
 import * as music from './music.js';
 import * as player from './player.js';
+import * as songs from './songs.js';
+import * as streams from './streams.js';
+import { watch as watchDrops } from './drop.js';
 import { adder, attached, withAdded } from './attach.js';
 import { make as makeBsky } from './bsky-ui.js';
 import { HOSTS } from './bsky.js';
@@ -49,6 +52,11 @@ function words(p, got) {
   if (s) { once(); if (!s.artist) player.fill(s).then(once, () => {}); }
   return n;
 }
+/** The words, the photo and what a link turned into. With a song over the post they become one thing. */
+function inside(p, got) {
+  const w = words(p, got), pic = photoOf(p) && photo.canPhoto() && shot(p);
+  return got?.over ? [got.over({ words: w || null, pic: pic || null })] : [w, got?.node, pic];
+}
 const near = new IntersectionObserver((l) => { for (const e of l) if (e.isIntersecting) { near.unobserve(e.target); e.target.start(); } }, { rootMargin: '600px' });
 function shot(p) {
   const box = el('div', { class: 'shot coming', role: 'img', 'aria-label': 'Photo loading' }, icon('photo'));
@@ -91,7 +99,7 @@ function card(p, { quote = true } = {}) {
     el('div', { class: 'body' },
       el('div', { class: 'who' }, el('a', { href: person, title: p.author }, who(p.author)), el('time', { textContent: ago(p.time).replace(' ago', ''), title: new Date(Number(p.time) * 1000).toLocaleString() }), el('a', { class: 'no', href: `#/p/${p.id}`, textContent: `No. ${p.id}` })),
       parent && el('a', { class: 'quote', href: `#/p/${p.replyTo}`, 'aria-label': `Answering No. ${p.replyTo}` }, seal(parent.author), el('span', { textContent: isGone(parent) ? `No. ${p.replyTo}` : clean(parent.text) || 'A photo' })),
-      words(p, got), got?.node, pic && photo.canPhoto() && shot(p), chips(p), acts(p)));
+      ...inside(p, got), chips(p), acts(p)));
   if (chars(clean(p.text)) < 34 && !got && !pic && !parent) n.classList.add('loud');
   n.quote = quote;
   return n;
@@ -363,7 +371,7 @@ const pages = {
       top.replaceChildren(el('article', { class: 'main-post', 'data-post': String(p.id) },
         el('a', { class: 'who', href: `#/u/${p.author}` }, seal(p.author), el('span', {}, who(p.author), el('time', { textContent: ago(p.time), title: new Date(Number(p.time) * 1000).toLocaleString() }))),
         parent && el('a', { class: 'quote', href: `#/p/${p.replyTo}` }, seal(parent.author), el('span', { textContent: isGone(parent) ? `No. ${p.replyTo}` : clean(parent.text) || 'A photo' })),
-        words(p, got), got?.node, photoOf(p) && photo.canPhoto() && shot(p), chips(p),
+        ...inside(p, got), chips(p),
         el('p', { class: 'stamp' }, `${where()}, ${day(p.time)}. `, check), acts(p)));
       tipping.got(p).then((t) => { if (t && !stale()) $('.main-post .stamp').before(el('p', { class: 'tipped', textContent: t })); });
       main.append(el('div', { class: 'answer' }, el('div', { class: 'quick', role: 'group', 'aria-label': 'React' }, smiles(p)), el('a', { class: 'ask', href: `#/write/${p.id}` }, me() && seal(me()), el('span', { class: 'askbox', textContent: `Answer No. ${p.id}` }))));
@@ -589,7 +597,7 @@ async function show() {
 }
 async function start() {
   const json = async (f) => { const r = await fetch(f, { cache: 'no-store' }); if (!r.ok) throw new Error(f); return r.json(); };
-  base.open(await json('config.json')); music.use(base.cfg.api);
+  base.open(await json('config.json')); music.use(base.cfg.api); songs.use(base.cfg.songs); streams.quiet(base.chain.practice && !base.cfg.songs); watchDrops();
   if (base.chain.practice && base.cfg.snap) NODES.Hypersnap = NODES.Farcaster = base.cfg.snap;
   if (base.chain.practice && base.cfg.bsky) HOSTS.open = HOSTS.find = base.cfg.bsky;
   const hide = (h) => { for (const p of h.posts) hidden.posts.add(String(p)); for (const a of h.people) hidden.people.add(a.toLowerCase()); };

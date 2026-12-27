@@ -15,6 +15,11 @@ import { evenly, USDC } from '../src/tips.js';
 
 const PORT = Number(process.env.PORT || 3420), ROOT = path.resolve(import.meta.dirname, '../public');
 const YOU = '0x' + 'a1'.repeat(20), pal = (n) => '0x' + keccak256(toHex('practice person ' + n)).slice(2, 42);
+// Three practice songs, made here: a kick, a bass line and a hat, so there is something to dance to with no internet.
+const played = [], tones = new Map();
+const beatOf = (n) => { if (!tones.has(n)) { const R = 11025, S = 75, b = Buffer.alloc(44 + R * S, 128), bpm = 96 + n * 12, bass = [55, 65.4, 49, 73.4]; b.write('RIFF', 0); b.writeUInt32LE(36 + R * S, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(R, 24); b.writeUInt32LE(R, 28); b.writeUInt16LE(1, 32); b.writeUInt16LE(8, 34); b.write('data', 36); b.writeUInt32LE(R * S, 40);
+  for (let i = 0; i < R * S; i++) { const t = i / R, q = (t * bpm / 60) % 1, h = (t * bpm / 30 + .5) % 1, f = bass[(Math.floor(t * bpm / 120) + n) % 4]; b[44 + i] = 128 + 100 * Math.max(-1, Math.min(1, Math.sin(2 * Math.PI * 50 * q ** .6) * Math.exp(-q * 7) * .7 + Math.sin(2 * Math.PI * f * 2 * t) * .25 + (Math.sin(i * 12.9898 * i) * Math.exp(-h * 22)) * .2 + Math.sin(2 * Math.PI * f * 8 * t) * .1 * (1 - q))); } tones.set(n, b); } return tones.get(n); };
+const practiceSongs = (host) => [['Back Room', 'Practice One', 900], ['Rain On The Desk', 'Practice Two', 400], ['A Rather Long Name For A Song', 'Practice Two', 120]].map(([title, artist, plays], i) => ({ id: String(i + 1), title, artist, plays, artist_slug: artist.toLowerCase().replace(' ', '-'), song_slug: title.toLowerCase().replaceAll(' ', '-'), audio_url: `http://${host}/songs/${i + 1}.wav`, artwork: `http://${host}/icon-192.png` }));
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg' };
 const chain = await makeChain();
 const receipts = new Map();
@@ -75,6 +80,10 @@ const deps = {
     && (['everyone', 'channel'].includes(p.to) || p.who === who || (p.to === 'friends' && casualFriends.has(p.who + who)))).slice(0, limit).map(({ sent, ...p }) => p),
   counts: async (posts, who) => { const all = {}; for (const l of likes.values()) if (l.kind && posts.includes(l.post)) { const c = (all[l.post] ??= { n: [0, 0, 0, 0, 0, 0], mine: 0 }); c.n[l.kind - 1]++; if (l.who === who) c.mine = l.kind; } return all; },
 };
+// ZOCIAL_SONGS=https://www.songchainn.com uses the real songs, and what is heard there counts. HOST=0.0.0.0 lets a phone on the same Wi-Fi in.
+const realDrops = [
+  [4, 'Windows down, no phone, nobody to call. This one drives itself. https://www.songchainn.com/santana/nyash#t=30', 0n, 4, 'wide.jpg'], [7, 'Dance first. Think later. https://www.songchainn.com/denajah/dance#t=40', 0n, 3],
+  [5, 'Some songs find you at the right time. https://www.songchainn.com/sanchy/midnight#t=45', 0n, 2, 'square.jpg'], [2, 'I wrote this at four in the morning and it still wakes me up. https://www.songchainn.com/7roo7h/the-wirecable#t=35', 0n, 1]];
 const picture = async (name) => { const bytes = fs.readFileSync(new URL('../practice/' + name, import.meta.url)); const hash = await fingerprint(bytes); photos.set(hash, bytes); return '0x' + hash; };
 // [person, words, answers, minutes ago, photo]
 const samples = [
@@ -90,6 +99,7 @@ const samples = [
   [8, 'Found the hum. It was the third fader the whole time.', 0n, 24, 'wide.jpg'],
   [6, 'The quiet one. It has room in it.', 5n, 12],
   [9, 'Soundcheck done.\nDoors at eight.', 0n, 3],
+  ...(process.env.ZOCIAL_SONGS ? realDrops : process.env.ZOCIAL_DROPS ? [[4, 'Windows down, no phone, nobody to call. This one drives itself. Back Room by Practice One https://www.songchainn.com/practice-one/back-room#t=8', 0n, 2, 'wide.jpg'], [7, 'I wrote this at four in the morning and it still wakes me up. Rain On The Desk by Practice Two https://www.songchainn.com/practice-two/rain-on-the-desk#t=5', 0n, 1]] : []),
 ];
 // ZOCIAL_REAL=feed starts with no practice posts, so only the real public feed shows.
 const bare = process.env.ZOCIAL_REAL === 'feed';
@@ -128,7 +138,12 @@ http.createServer(async (req, res) => {
     let body = ''; for await (const c of req) { body += c; if (body.length > 1e6) return reply(413, 'text/plain', 'too big'); }
     try { const q = JSON.parse(body); return reply(200, TYPES['.json'], JSON.stringify(Array.isArray(q) ? await Promise.all(q.map(answer)) : await answer(q))); } catch { return reply(400, 'text/plain', 'bad request'); }
   }
-  if (url.pathname === '/config.json') return reply(200, TYPES['.json'], JSON.stringify({ chainId: 31337, address: chain.address, tips: tipsAt, api: `http://${req.headers.host}/api`, photos: `http://${req.headers.host}/photos`, real: Boolean(process.env.ZOCIAL_REAL), ...(!process.env.ZOCIAL_REAL && { snap: `http://${req.headers.host}/snapnode`, bsky: `http://${req.headers.host}/bskynode` }) }));
+  if (url.pathname === '/config.json') return reply(200, TYPES['.json'], JSON.stringify({ chainId: 31337, address: chain.address, tips: tipsAt, api: `http://${req.headers.host}/api`, photos: `http://${req.headers.host}/photos`, songs: process.env.ZOCIAL_SONGS || `http://${req.headers.host}/songs`, real: Boolean(process.env.ZOCIAL_REAL), ...(!process.env.ZOCIAL_REAL && { snap: `http://${req.headers.host}/snapnode`, bsky: `http://${req.headers.host}/bskynode` }) }));
+  if (url.pathname === '/songs/feed.json') return reply(200, TYPES['.json'], JSON.stringify({ songs: practiceSongs(req.headers.host) }));
+  if (url.pathname === '/songs/feed/play' && req.method === 'POST') { let b = ''; for await (const c of req) b += c; played.push(JSON.parse(b)); return reply(200, TYPES['.json'], '{"ok":true}'); }
+  if (url.pathname === '/practice/played') return reply(200, TYPES['.json'], JSON.stringify(played));
+  const tone = /^\/songs\/(\d)\.wav$/.exec(url.pathname);
+  if (tone) { const all = beatOf(Number(tone[1])), m = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? ''), a = m ? Number(m[1]) : 0, b = m?.[2] ? Math.min(Number(m[2]), all.length - 1) : all.length - 1; res.writeHead(m ? 206 : 200, { 'content-type': 'audio/wav', 'accept-ranges': 'bytes', 'content-length': b - a + 1, ...(m && { 'content-range': `bytes ${a}-${b}/${all.length}` }) }); return res.end(all.subarray(a, b + 1)); }
   if (url.pathname === '/practice/bsky') { sky.set(url.searchParams.get('how')); return reply(200, TYPES['.json'], '{}'); }
   if (url.pathname.startsWith('/bskynode/')) { const [code, body] = sky.handle(url.pathname, url.searchParams); return reply(code, TYPES['.json'], JSON.stringify(body)); }
   if (url.pathname.startsWith('/snapnode/')) { const parts = []; for await (const c of req) parts.push(c); const [code, body] = await node.handle(req.method, url.pathname.slice(9), url.searchParams, Buffer.concat(parts)); return reply(code, TYPES['.json'], JSON.stringify(body)); }
@@ -150,4 +165,4 @@ http.createServer(async (req, res) => {
   const name = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
   if (!/^(fonts\/|hearths\/)?[a-z0-9-]+(\.[a-z0-9]+)+$/i.test(name) || !fs.existsSync(path.join(ROOT, name))) return reply(404, 'text/plain', 'not found');
   reply(200, TYPES[path.extname(name)] ?? 'text/plain', fs.readFileSync(path.join(ROOT, name)));
-}).listen(PORT, '127.0.0.1', () => console.log(`Practice Zocial: http://127.0.0.1:${PORT}`));
+}).listen(PORT, process.env.HOST || '127.0.0.1', () => console.log(`Practice Zocial: http://127.0.0.1:${PORT}`));

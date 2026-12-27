@@ -39,6 +39,16 @@ A person can put a picture, cover, name, words, links, a song and one post on th
 
 Some names are kept. Our own (ZAO, The ZAO, Zocial, ZAO CreatorZ) are for nobody. "Zaal", with BetterCallZaal, and "IMan Afrikah" are only for the wallets in the function's setting `PROTECTED_NAMES`, which is empty at first, so then nobody can use them. It holds whole wallet addresses: `{"Zaal":["0x..."],"IMan Afrikah":["0x..."]}`. Taking a wallet off the list does not remove a name it already saved: hide that profile. It stops exact names and close look-alikes, not every clever spelling, so the wallet beside the name is what counts.
 
+## A song over a post
+
+The Music button on every writing page opens the crate: every song on SONGCHAINN, most played first, each one playing as you flip to it. Then the song plays from the top and you tap when it hits. That is where it starts on your post.
+
+It goes into the post as an ordinary SONGCHAINN link with the second at the end (`#t=72`), so nothing new is kept anywhere and it works on Base, in casual and on Hypersnap. In Zocial the post performs the song: words move with their own part of the sound, a photo breathes with the bass. After one tap for sound, scrolling mixes each post's song into the next (`src/decks.js`). People who ask their device for less motion get the song without the moving.
+
+Every play of a SONGCHAINN song in Zocial counts as a stream: once per play, after 30 seconds heard (`src/streams.js`). Practice songs only count inside practice.
+
+Try it with practice songs: `ZOCIAL_DROPS=1 npm run practice`. With the real ones, where plays do count: `ZOCIAL_SONGS=https://www.songchainn.com npm run practice`. Checks: `node test/drop.mjs`.
+
 ## Likes that do not ask each time
 
 The first time you like someone, your wallet signs one free message: this device may like that person's posts for 90 days. After that a like is one tap. Under Your wallet, Likes, you can pick once for each new person, once for everyone, or every like on Base.

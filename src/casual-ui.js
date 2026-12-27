@@ -43,7 +43,7 @@ export function make(app) {
     const mine = p.who === me()?.toLowerCase(), got = attached(clean(p.text)), person = `#/u/${p.who}`;
     const n = el('article', { class: 'post' }, el('a', { class: 'line', href: person, tabIndex: -1, 'aria-hidden': 'true' }, seal(p.who)), el('div', { class: 'body' },
       el('div', { class: 'who' }, el('a', { href: person, title: p.who }, mine ? el('b', { textContent: 'You' }) : tag(p.who)), el('time', { textContent: ago(p.at).replace(' ago', ''), title: new Date(p.at * 1000).toLocaleString() })),
-      app.words(p.text, got), got?.node,
+      ...(got?.over ? [got.over({ words: app.words(p.text, got) || null })] : [app.words(p.text, got), got?.node]),
       el('div', { class: 'foot' }, el('span', {}, icon(FACE[p.to] ?? 'face'), p.to === 'channel' ? el('a', { href: `#/casual/${p.channel}`, textContent: seenBy(p) }) : seenBy(p)), el('span', {}, mine && el('button', { type: 'button', class: 'del', textContent: 'Delete', onclick: () => remove(p, () => { n.remove(); gone(); }) }), !mine && el('button', { type: 'button', class: 'del', textContent: 'Report', onclick: () => app.report((reason) => casual.report(me(), p.id, reason)) }), p.to === 'everyone' && round('send', 'Share', () => app.share({ words: p.text, casual: true }))))));
     return n;
   }

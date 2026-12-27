@@ -3,6 +3,8 @@
 import{lookup}from'./music.js';
 import{from}from'./light.js';
 import{small}from'./snap.js';
+import*as songs from'./songs.js';
+import{count}from'./streams.js';
 const NS='http://www.w3.org/2000/svg',N=96,calm=matchMedia('(prefers-reduced-motion: reduce)');
 const P={play:'M8 5.2v13.6a1 1 0 0 0 1.5.86l11-6.8a1 1 0 0 0 0-1.72l-11-6.8A1 1 0 0 0 8 5.2z',pause:'M7 4.5h3.2v15H7zM13.8 4.5H17v15h-3.2z',again:'M12 5a7 7 0 1 1-6.7 9h2.6A4.6 4.6 0 1 0 12 7.4V11L6.4 6.2 12 1.5z',x:'M6 6l12 12M18 6L6 18'};
 const svg=(d)=>{const s=document.createElementNS(NS,'svg'),p=document.createElementNS(NS,'path');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');p.setAttribute('d',d);s.append(p);return s};
@@ -24,7 +26,7 @@ const all=new Map(),getting=new Map();
 /** The song behind a link. What we know so far may only be its title. */
 export const songAt=({url,title='',site})=>{if(!all.has(url))all.set(url,{url,title:title||'A song',artist:'',site,cover:'',long:0,audio:''});return all.get(url)};
 /** Asks for the rest: cover, artist, length and where the sound is. Gives false when it is gone or not for everyone. */
-export function fill(s){if(s.audio)return Promise.resolve(true);if(!getting.has(s)){const g=lookup(s.url).then((x)=>{if(!x)return false;Object.assign(s,{title:x.title||s.title,artist:x.artist,cover:x.cover,long:x.long||0,audio:x.audio});for(const b of document.querySelectorAll('.sp'))if(b.song===s)b.dress();bar();return true});getting.set(s,g);g.finally(()=>getting.delete(s)).catch(()=>{})}return getting.get(s)}
+export function fill(s){if(s.audio)return Promise.resolve(true);if(!getting.has(s)){const g=(s.site==='SONGCHAINN'?songs.find(s.url).catch(()=>null):Promise.resolve(null)).then((x)=>x??lookup(s.url)).then((x)=>{if(!x)return false;Object.assign(s,{title:x.title||s.title,artist:x.artist,cover:x.cover,long:x.long||0,audio:x.audio});for(const b of document.querySelectorAll('.sp'))if(b.song===s)b.dress();bar();return true});getting.set(s,g);g.finally(()=>getting.delete(s)).catch(()=>{})}return getting.get(s)}
 let saySomething=()=>{};
 export const onSay=(f)=>{saySomething=f};
 let ended=()=>{},changed=()=>{};
@@ -56,7 +58,9 @@ export function card(s,post){
   size.observe(box);eye.observe(box);box.dress();return box}
 const size=new ResizeObserver((l)=>{for(const e of l)if(e.target.isConnected)e.target.paint();else size.unobserve(e.target)});
 
-const sound=new Audio();sound.crossOrigin='anonymous';sound.preload='none';
+const sound=new Audio();sound.crossOrigin='anonymous';sound.preload='none';count(sound,()=>tune.song?.url);
+/** Called when a whole song starts. */
+export const onPlay=(f)=>sound.addEventListener('play',f);
 let ctx,ear,buf;
 function listen(){if(ctx)return ctx.resume();try{ctx=new(window.AudioContext||window.webkitAudioContext)();ear=ctx.createAnalyser();ear.fftSize=1024;buf=new Uint8Array(1024);ctx.createMediaElementSource(sound).connect(ear);ear.connect(ctx.destination)}catch{ear=null}}
 // The lines of the last 60 songs played stay on this device, so a song you know shows its shape at once.

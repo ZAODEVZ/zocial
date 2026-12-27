@@ -59,7 +59,7 @@ export function make(app) {
     let text = c.words; for (const l of links) text = text.replace(l, ''); if (inside) text = text.replace(inside.text, ''); text = clean(text.replace(/[ \t]+/g, ' '));
     const big = !pic && !inside && text.length < 130, link = !inside && links.find((l) => !text.includes(bare(l)) && !/^https:\/\/(farcaster\.xyz|warpcast\.com)\//.test(l));
     const f = face(who), n = el('article', { class: `post2 cast ${big && text ? 'loud2' : pic || inside ? '' : 'talk2'}`, 'data-cast': c.key }, by(el('button', { type: 'button', class: 'facebtn', 'aria-label': `About ${who.name}`, onclick: () => app.snap().person(c, who) }, f), who.name, `${who.handle ? `@${who.handle}, ` : ''}${when(c.at)}`, tag('Farcaster', 'far')),
-      pic && frame(pic, who.name), inside?.node, text && says(text, big), link && el('a', { class: 'lnk', href: link, target: '_blank', rel: 'noopener noreferrer nofollow ugc' }, icon('up'), el('span', { textContent: bare(link) })), castActs(c));
+      ...(inside?.over ? [inside.over({ words: text ? says(text, false) : null, pic: pic ? frame(pic, who.name) : null })] : [pic && frame(pic, who.name), inside?.node, text && says(text, big)]), link && el('a', { class: 'lnk', href: link, target: '_blank', rel: 'noopener noreferrer nofollow ugc' }, icon('up'), el('span', { textContent: bare(link) })), castActs(c));
     n.light = () => { const p = $('.pic2', n)?.lamp(); if (p) return p; const i = $('.sp-art img', n) || $('.face img', n); return i?.naturalWidth ? i : null; }; n.kind = 'cast'; n.fid = c.fid; return n;
   }
   function battleCard(b) {

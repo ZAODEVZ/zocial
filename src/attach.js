@@ -2,8 +2,11 @@
 import { cut } from '../supabase/functions/zocial/find.mjs';
 import { clipOf } from '../supabase/functions/zocial/clip.mjs';
 import { cfg } from './base.js';
+import { drop, pick } from './drop.js';
 import * as music from './music.js';
 import * as player from './player.js';
+import { bare, lineFor, startOf } from './songs.js';
+import { count } from './streams.js';
 import { pieces, songOf } from './text.js';
 import { btn, el, icon, sheet } from './ui.js';
 
@@ -29,6 +32,8 @@ export function attached(text, post) {
   for (const p of pieces(text)) {
     if (!p.url) continue;
     const song = songOf(p.text), c = clipOf(p.url);
+    // A link with a start is a song over the post. over() gives the post with it, node is the plain player for places with no post around it.
+    if (song && startOf(p.url) !== null) { const s = player.songAt({ ...song, url: bare(p.url) }); return { text: p.text, song: s, over: (o) => drop(p.url, o), get node() { return player.card(s, post); } }; }
     if (song && music.playable(p.url)) { const s = player.songAt(song); return { text: p.text, node: player.card(s, post), song: s }; }
     if (c) {
       const box = el('div', { class: 'put seen' }, bone());
@@ -40,11 +45,11 @@ export function attached(text, post) {
   return null;
 }
 /** What is being added to a post, shown while writing. */
-export const shown = (p) => (p.app ? quoted(p) : thing(p));
+export const shown = (p) => (p.kind === 'Drop' ? drop(lineFor(p).split(' ').at(-1), { still: true }) : p.app ? quoted(p) : thing(p));
 /** The words with what was added at the end. Only a link goes in, with a name when the link does not say one. */
 export function withAdded(words, p) {
   if (!p) return words;
-  const line = p.kind === KIND.Brain ? `${cut(p.about || p.title, 130)}\n${p.url}` : p.app || p.site === 'Audius' ? p.url : p.kind === 'Song' ? `${p.title}${p.artist ? ` by ${p.artist}` : ''} ${p.url}` : `${p.title} ${p.url}`;
+  const line = p.kind === 'Drop' ? lineFor(p) : p.kind === KIND.Brain ? `${cut(p.about || p.title, 130)}\n${p.url}` : p.app || p.site === 'Audius' ? p.url : p.kind === 'Song' ? `${p.title}${p.artist ? ` by ${p.artist}` : ''} ${p.url}` : `${p.title} ${p.url}`;
   return words.trim() ? `${words.trimEnd()}\n${line}` : line;
 }
 
@@ -68,7 +73,7 @@ const HINT = { Songs: 'Type a song or an artist, or paste a song link.', Hearths
 const HOLD = { Songs: 'Song, artist or a link', Hearths: 'Name of a Hearth', Tools: 'What should it do', Brain: 'What do you want to know' }, KIND = { Songs: 'Song', Hearths: 'Hearth', Tools: 'Tool', Brain: 'From the ZAO Brain' };
 /** Gives what was picked, { kind, title, url, ... }, or null. songs: a title for the sheet, when only a song that plays here will do. */
 export function add(songs = '') {
-  const hear = new Audio(); hear.preload = 'none'; player.tune.rest();
+  const hear = new Audio(); hear.preload = 'none'; count(hear, () => playing); player.tune.rest();
   let tab = 'Songs', site = 'All', turn = 0, late, playing = '';
   return sheet(songs || 'Add something', (close) => {
     const inp = el('input', { type: 'search', 'aria-label': 'Search', autocomplete: 'off', autofocus: true }), say = el('p', { class: 'hush', role: 'status' }), list = el('div');
@@ -114,5 +119,5 @@ export function adder(changed) {
   let it = null; const box = el('div', { class: 'put', hidden: true });
   const set = (p) => { it = p; box.replaceChildren(...(p ? [shown(p), el('button', { type: 'button', class: 'icon', 'aria-label': 'Take it out', onclick: () => set(null) }, icon('shut'))] : [])); box.hidden = !p; changed(); };
   const reach = (f) => async () => { const p = await f(); if (p) set(p); };
-  return { box, set, now: () => it, buttons: el('span', { class: 'reach' }, el('button', { type: 'button', class: 'cto', onclick: reach(add) }, icon('plus'), 'Add'), el('button', { type: 'button', class: 'cto', onclick: reach(bringIn) }, icon('get'), 'Bring in')) };
+  return { box, set, now: () => it, buttons: el('span', { class: 'reach' }, el('button', { type: 'button', class: 'cto tune', onclick: reach(pick) }, icon('song'), 'Music'), el('button', { type: 'button', class: 'cto', onclick: reach(add) }, icon('plus'), 'Add'), el('button', { type: 'button', class: 'cto', onclick: reach(bringIn) }, icon('get'), 'Bring in')) };
 }
