@@ -15,6 +15,10 @@ body.snap{--side:#b9a6ff;--bg:#100e17;--up:#1c1926;--up2:#2a2636;--line:#322d40}
 .signs{margin:14px 0;padding:0;list-style:none}.signs li{display:grid;grid-template-columns:40px 1fr;gap:14px;align-items:start;padding:12px 0;border-top:1px solid var(--line)}.signs li>span:first-child{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--up2);font:600 18px var(--show)}.signs .now>span:first-child{background:var(--side);color:#0a0a0a}.signs .ok>span:first-child{color:var(--side)}.signs b{display:block;font:600 18px/1.25 var(--show)}.signs small{display:block;margin-top:3px;font-size:15px;line-height:1.4;color:var(--soft)}
 .fine2{margin:auto 2px 12px;padding-top:12px;font-size:14.5px;line-height:1.4;color:var(--soft)}.plain2{display:grid;place-items:center;width:100%;min-height:48px;color:var(--soft);text-decoration:underline;text-underline-offset:3px}.act .spin{display:inline-block;vertical-align:-4px;margin-right:10px;border-color:#fff3;border-top-color:currentColor}
 @media(min-width:1000px){.turn{padding:24px 28px}.fine2{margin-top:14px}.list2>.h,.askrow{margin-inline:4px}}
-/* Bluesky. A stand-in until the look is made: gold would say Base, and four choices have to fit a small phone. */
-body.bsky{--side:#7db8ff}.tag.sky:before{background:#7db8ff}.bsky :focus-visible{outline-color:var(--side)}
-.modes:has(>:nth-child(4)){gap:2px}.modes:has(>:nth-child(4)) button{flex:1 1 auto;padding:0 3px}@media(max-width:420px){.modes:has(>:nth-child(4)) button{font-size:14px}}
+/* Sky blue means Bluesky: free and open like Hypersnap, but only read here. */
+body.bsky{--side:#4da6ff;--bg:#0a1018;--up:#141d29;--up2:#202c3b;--line:#293646}.tag.sky:before{background:#4da6ff}
+.bsky :focus-visible{outline-color:var(--side)}.app .acts .crowd.count{gap:7px;padding-right:10px;color:var(--soft)}.crowd.count .i{width:20px;height:20px}.crowd.count>b{margin:0;font-variant-numeric:tabular-nums}
+.lnk span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+/* four places to choose from still fit a small phone: each is as wide as its word needs */
+.modes:has(>:nth-child(4)){gap:2px}.modes:has(>:nth-child(4)) button{flex:1 1 auto;padding:0 4px}
+@media(max-width:400px){.modes:has(>:nth-child(4)){margin-inline:10px;padding:3px}.modes:has(>:nth-child(4)) button{padding:0 2px;font-size:14px;letter-spacing:-.02em}}

@@ -175,6 +175,7 @@ export function make(app) {
   const centre = () => { const row = $('.kinds'), on = $('.kinds .on'); if (row && on) row.scrollLeft += on.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - on.offsetWidth) / 2; };
   /** One Farcaster post by itself, for the Hypersnap pages. */
   const cast = (c) => castSoon(ones.get(c.key) ?? ones.set(c.key, { at: c.at, cast: c }).get(c.key));
+  const few = (n) => new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(n); // 1.2K
   /** A post from Bluesky, from bsky.js. It is only read here, so likes are a number and the rest opens on Bluesky. */
   function sky(c) {
     const pic = c.pictures[0], inside = !pic && attached([c.link, c.text].filter(Boolean).join(' ')); // a song shows as itself
@@ -183,9 +184,9 @@ export function make(app) {
     const extra = [c.video && 'Video', c.pictures.length > 1 && !c.video && `${c.pictures.length} pictures`, c.quotes && 'Quotes another post'].filter(Boolean).join(', '), out = (t) => el('a', { class: 'lnk', href: c.page, target: '_blank', rel: 'noopener noreferrer' }, icon('up'), el('span', { textContent: t }));
     const n = el('article', { class: `post2 cast ${big && text ? 'loud2' : pic || inside ? '' : 'talk2'}`, 'data-sky': c.key }, by(el('a', { class: 'facebtn', href: about, 'aria-label': `Posts by ${c.name}` }, face(c)), c.name, `${c.handle ? `@${c.handle}, ` : ''}${when(c.at)}`, tag('Bluesky', 'sky')),
       shown, inside?.node, text && says(text, big), c.link && !inside && !text.includes(bare(c.link)) && el('a', { class: 'lnk', href: c.link, target: '_blank', rel: 'noopener noreferrer nofollow ugc' }, icon('up'), el('span', { textContent: bare(c.link).slice(0, 60) })), extra && out(`${extra}. See it on Bluesky`),
-      el('div', { class: 'acts' }, el('a', { href: `#/bsky/p/${c.key}`, 'aria-label': c.answers ? `Answers. ${c.answers} so far` : 'Answers' }, icon('talk'), c.answers ? String(c.answers) : ''),
+      el('div', { class: 'acts' }, el('a', { href: `#/bsky/p/${c.key}`, 'aria-label': c.answers ? `Answers. ${c.answers} so far` : 'Answers' }, icon('talk'), c.answers ? few(c.answers) : ''),
         el('button', { type: 'button', 'aria-label': 'Share', onclick: () => app.share({ words: c.text, url: c.page, more: (close) => [option('hide', 'Hide this person', 'Only for you, on this device', () => { close(); if (!has('muted', `bsky:${c.did}`)) toggle('muted', `bsky:${c.did}`); app.show(); })] }) }, icon('send')),
-        el('a', { href: c.page, target: '_blank', rel: 'noopener noreferrer', 'aria-label': 'Open on Bluesky' }, icon('out')), c.likes > 0 && el('div', { class: 'crowd', role: 'img', 'aria-label': c.likes === 1 ? '1 like' : `${c.likes} likes` }, el('b', { textContent: c.likes.toLocaleString('en') }))));
+        el('a', { href: c.page, target: '_blank', rel: 'noopener noreferrer', 'aria-label': 'Open on Bluesky' }, icon('out')), c.likes > 0 && el('div', { class: 'crowd count', role: 'img', 'aria-label': c.likes === 1 ? '1 like' : `${c.likes} likes` }, icon('love'), el('b', { textContent: few(c.likes) }))));
     n.light = () => { const p = $('.pic2', n)?.lamp(); if (p) return p; const i = $('.sp-art img', n) || $('.face img', n); return i?.naturalWidth ? i : null; }; n.kind = 'cast'; return n;
   }
   const skyHidden = (did, key) => app.hidden.people.has(`bsky:${did}`) || app.hidden.posts.has(key) || has('muted', `bsky:${did}`);
