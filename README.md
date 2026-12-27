@@ -2,7 +2,7 @@
 
 Our own social app where every post is words written on Base, signed from your own wallet. Asked for by Zaal, 24 Dec 2026.
 
-**State: live at https://thezocial.vercel.app/ (27 Dec 2026). The old address, zaodevz.github.io/zocial, sends people there.** Contract on Base: `0x81db723b6769aaf2380c45062580fc73ad050d99`.
+**State: moving to https://zocial.thezao.com/ (27 Dec 2026, waiting for its DNS record). The old address, zaodevz.github.io/zocial, sends people there.** Contract on Base: `0x81db723b6769aaf2380c45062580fc73ad050d99`.
 
 | Part | What it is |
 | --- | --- |
