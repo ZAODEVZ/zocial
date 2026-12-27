@@ -1,4 +1,5 @@
 // Rules for the words of a post, shared by the page and the tests.
+import { isKey, isTopic, isWho } from './bsky-names.js';
 export const MAX_CHARS = 280;
 export const MAX_BYTES = 1120;
 
@@ -29,7 +30,7 @@ export function ago(seconds, now = Date.now() / 1000) {
 }
 
 // Which page a link points at. Anything we do not know is the feed.
-const PLAIN = ['following', 'music', 'people', 'battles', 'base', 'find', 'saved', 'answers', 'write', 'casual', 'small', 'friends', 'split', 'snap', 'snapwrite', 'snapon'];
+const PLAIN = ['following', 'music', 'people', 'battles', 'base', 'find', 'saved', 'answers', 'write', 'casual', 'small', 'friends', 'split', 'snap', 'snapwrite', 'snapon', 'bsky'];
 export function route(hash) {
   const n = /^#\/(p|write|done|photo|tip)\/([1-9]\d{0,8})$/.exec(hash);
   if (n) return { page: n[1] === 'p' ? 'post' : n[1], id: BigInt(n[2]) };
@@ -43,6 +44,10 @@ export function route(hash) {
   if (s) return { page: 'snap', channel: s[1] };
   const k = /^#\/(cast|snapwrite)\/([1-9]\d{0,9}:0x[0-9a-f]{40})$/.exec(hash); // one post on Hypersnap, or answering it
   if (k) return { page: k[1], cast: k[2] };
+  const b = /^#\/bsky\/([tup])\/([A-Za-z0-9._~:\/-]{1,330})$/.exec(hash); // a topic, a person or one post on Bluesky
+  if (b && b[1] === 't' && isTopic(b[2])) return { page: 'bsky', topic: b[2] };
+  if (b && b[1] === 'u' && isWho(b[2])) return { page: 'bsky', who: b[2] };
+  if (b && b[1] === 'p' && isKey(b[2])) return { page: 'bskypost', sky: b[2] };
   const p = hash.replace(/^#\//, '');
   return { page: PLAIN.includes(p) ? p : 'latest' };
 }

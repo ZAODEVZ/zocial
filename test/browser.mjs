@@ -246,8 +246,19 @@ try {
     await node('slow'); await open('#/snapon'); await until(async () => /Check again|Sign with/.test(await text('.turn')), 'page'); if (/Check again/.test(await text('.turn'))) await press('Start again', '.turn button'); else await press('Sign with your wallet', '.turn button'); await until(async () => /slow to answer/.test(await text('.turn')), 'slow is said', 250); await node('ok'); await press('Check again', '.turn button'); await until(async () => /You can write/.test(await text('.turn')), 'on after all');
     await open('#/snap'); await until(() => has('[aria-label="Hypersnap settings"]'), 'settings'); await click('[aria-label="Hypersnap settings"]'); await until(async () => /for 90 more days/.test(await text('dialog')), 'says how long'); await press('Turn it off', 'dialog button'); await until(async () => (await node()).keys === 0, 'key taken back'); 
   });
+  await check('bluesky: popular, older posts, a topic, a person, one post, hiding, and when it is down', async () => {
+    const casts = () => js(`document.querySelectorAll('.list2 .cast:not(.bone)').length`), how = (h) => fetch(SITE + 'practice/bsky?how=' + h);
+    await open('#/snap'); await until(() => has('.modes'), 'switch'); await press('Bluesky', '.modes button'); await until(async () => (await casts()) === 3, 'popular'); assert.match(await text(), /<b>x<\/b>/); assert.doesNotMatch(await text(), /Not for strangers|labelled one/); await sleep(300); await shot('23-bsky.png');
+    await press('Older posts', '.older button'); await until(async () => (await casts()) === 4 && !(await has('.older')), 'older, then the end');
+    await press('#music', '.chan a'); await until(async () => (await casts()) === 2, 'topic'); await press('Another', '.chan button'); await until(() => has('dialog input'), 'find'); await js(`document.querySelector('dialog input').value='@mara.example.com'`); await press('Open it', 'dialog button'); await until(async () => (await casts()) === 1 && /@mara\.example\.com/.test(await text('.chan')), 'person, no repost');
+    await click('.cast [aria-label^=Answers]'); await until(async () => /1 answer[\s\S]*That last note/i.test(await text()), 'answers'); assert.doesNotMatch(await text(), /Hidden answer/); assert.ok(await js(`document.querySelector('.askrow').href.startsWith('https://bsky.app/profile/')`)); await sleep(200); await shot('24-bsky-post.png');
+    await open('#/bsky'); await until(async () => (await casts()) === 3, 'back'); await click('.cast [aria-label=Share]'); await until(() => has('dialog'), 'share'); await press('Hide this person', 'dialog button'); await until(async () => (await casts()) === 2, 'hidden'); await open('#/bsky/u/mara.example.com'); await until(async () => /You hid this person/.test(await text()), 'says so'); await press('Show them again', 'main button'); await until(async () => (await casts()) === 1, 'shown again');
+    await open('#/bsky/u/quiet.example.com'); await until(async () => /Only for people signed in to Bluesky/.test(await text()), 'shy'); await open('#/bsky/u/nobody.example.com'); await until(async () => /Nobody has that name/.test(await text()), 'nobody');
+    await how('down'); await open('#/bsky'); await until(async () => /Bluesky did not answer/.test(await text()), 'down is said'); await how('ok'); await press('Try again', 'main button'); await until(async () => (await casts()) === 3, 'back up');
+    await js(`document.querySelector('.modes [aria-checked=true]').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true}))`); await until(async () => (await js('location.hash')) === '#/snap', 'arrow keys'); await open('#/snapwrite'); await until(() => has('.modes'), 'writing'); assert.doesNotMatch(await text('.modes'), /Bluesky/);
+  });
   await check('hypersnap screens fit a phone and small windows', async () => {
-    for (const [w, h] of [[375, 812], [320, 568], [1280, 600]]) for (const p of ['#/snap', '#/snapwrite', '#/snapon', '#/casual', '#/write']) {
+    for (const [w, h] of [[375, 812], [320, 568], [1280, 600]]) for (const p of ['#/snap', '#/snapwrite', '#/snapon', '#/casual', '#/bsky', '#/write']) {
       await size(w, h, w < 500); await open('#/base'); await open(p); await sleep(700); if (p !== '#/write') await shot(`21-${p.slice(2)}-${w}.png`); assert.ok(await js(`document.documentElement.scrollWidth <= innerWidth`), `sideways ${w} ${p}`);
       assert.deepEqual(await js(`[...document.querySelectorAll('.modes button')].filter(b=>b.scrollWidth>b.clientWidth).map(b=>b.innerText)`), [], `switch cut ${w} ${p}`);
     } await size(1280, 900);
@@ -260,7 +271,7 @@ try {
     await open('#/casual'); await until(async () => (await posts()) >= 2, 'feed'); await press('Report', 'main .post .del'); await until(() => has('dialog'), 'why'); await press('Spam', 'dialog button'); await until(async () => /The ZAO will look/.test(await text('.toast')), 'sent'); assert.ok((await (await fetch(SITE + 'practice/reports')).json()).some((r) => r.casual && r.reason === 'spam'));
   });
   // The Hypersnap checks break the pretend node on purpose: only those answers from it are left out.
-  await check('no errors on the page', async () => assert.deepEqual(problems.filter((p) => !/favicon|\/photos\/|practice%2Fback-room|practice\.invalid|status of (400|404|503) .*\/snapnode\//.test(p)), []));
+  await check('no errors on the page', async () => assert.deepEqual(problems.filter((p) => !/favicon|\/photos\/|practice%2Fback-room|practice\.invalid|status of (400|404|503) .*\/(snapnode|bskynode)\//.test(p)), []));
   await cdp('Browser.close').catch(() => {});
 } catch (e) { failed++; console.log('STOPPED', e.message); }
 finally { site.kill(); chrome?.kill(); await sleep(800); try { fs.rmSync(profile, { recursive: true, force: true }); } catch {} }

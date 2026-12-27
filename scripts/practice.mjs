@@ -6,6 +6,7 @@ import { keccak256, toHex } from 'viem';
 import { fingerprint, handle } from '../supabase/functions/zocial/core.mjs';
 import { makeChain } from './chain.mjs';
 import { makeNode } from './snapnode.mjs';
+import { makeBsky } from './bskynode.mjs';
 import { encodeDeployData, encodeFunctionData } from 'viem';
 import { compile } from '../contract/tips/build.mjs';
 import { HEARTHS } from '../src/hearths.js';
@@ -23,7 +24,7 @@ const tipsAt = await chain.place(null, encodeDeployData({ ...tipArt, args: [USDC
 await onChain(YOU, USDC, usd.abi, 'mint', [YOU, 25_000_000n]);
 const splitFor = (who, l) => onChain(who, tipsAt, tipArt.abi, 'setSplit', [l.map((h, i) => ({ to: h.to, share: evenly(l.length)[i] }))]);
 await splitFor(pal(9), HEARTHS); await splitFor(pal(6), HEARTHS.slice(0, 3)); await splitFor('0x7234c36a71ec237c2ae7698e8916e0735001e9af', HEARTHS); // Zaal's own wallet, to see a real face in practice
-const node = makeNode({ you: YOU, now: Math.floor(Date.now() / 1000) });
+const node = makeNode({ you: YOU, now: Math.floor(Date.now() / 1000) }), sky = makeBsky({ now: Math.floor(Date.now() / 1000) });
 let height = 100, sayNo = false, odd = ''; // odd: a wallet whose answer gets lost, after sending ('sent') or before ('lost')
 
 const now = Math.floor(Date.now() / 1000);
@@ -115,7 +116,9 @@ http.createServer(async (req, res) => {
     let body = ''; for await (const c of req) { body += c; if (body.length > 1e6) return reply(413, 'text/plain', 'too big'); }
     try { const q = JSON.parse(body); return reply(200, TYPES['.json'], JSON.stringify(Array.isArray(q) ? await Promise.all(q.map(answer)) : await answer(q))); } catch { return reply(400, 'text/plain', 'bad request'); }
   }
-  if (url.pathname === '/config.json') return reply(200, TYPES['.json'], JSON.stringify({ chainId: 31337, address: chain.address, tips: tipsAt, api: `http://${req.headers.host}/api`, photos: `http://${req.headers.host}/photos`, real: Boolean(process.env.ZOCIAL_REAL), ...(!process.env.ZOCIAL_REAL && { snap: `http://${req.headers.host}/snapnode` }) }));
+  if (url.pathname === '/config.json') return reply(200, TYPES['.json'], JSON.stringify({ chainId: 31337, address: chain.address, tips: tipsAt, api: `http://${req.headers.host}/api`, photos: `http://${req.headers.host}/photos`, real: Boolean(process.env.ZOCIAL_REAL), ...(!process.env.ZOCIAL_REAL && { snap: `http://${req.headers.host}/snapnode`, bsky: `http://${req.headers.host}/bskynode` }) }));
+  if (url.pathname === '/practice/bsky') { sky.set(url.searchParams.get('how')); return reply(200, TYPES['.json'], '{}'); }
+  if (url.pathname.startsWith('/bskynode/')) { const [code, body] = sky.handle(url.pathname, url.searchParams); return reply(code, TYPES['.json'], JSON.stringify(body)); }
   if (url.pathname.startsWith('/snapnode/')) { const parts = []; for await (const c of req) parts.push(c); const [code, body] = await node.handle(req.method, url.pathname.slice(9), url.searchParams, Buffer.concat(parts)); return reply(code, TYPES['.json'], JSON.stringify(body)); }
   if (url.pathname.startsWith('/api/')) {
     const r = await handle(new Request(url.href, { method: req.method, headers: { 'content-type': 'application/octet-stream' }, body: req.method === 'POST' ? req : undefined, duplex: 'half' }), deps);

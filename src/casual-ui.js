@@ -11,12 +11,12 @@ const FACE = { everyone: 'face', friends: 'face', me: 'hide', channel: 'talk' };
 /** app: { main, go, me, connect, logo, back, none, share, why, words, hidden } from app.js */
 export function make(app) {
   const { main, go, me, none } = app, on = () => casual.ready(me()), last = () => { try { const w = JSON.parse(note('casualto')); return TO[w?.to] ? w : { to: 'everyone' }; } catch { return { to: 'everyone' }; } };
-  /** The switch: base, casual or snap. write: it is on a writing page, so it goes to the other writing pages. */
-  const SIDES = [['base', 'On Base', '#/base', '#/write'], ['casual', 'Casual', '#/casual', '#/small'], ['snap', 'Hypersnap', '#/snap', '#/snapwrite']];
+  /** The switch: base, casual, snap or bsky. write: it is on a writing page, so it goes to the other writing pages. Bluesky has none. */
+  const SIDES = [['base', 'On Base', '#/base', '#/write'], ['casual', 'Casual', '#/casual', '#/small'], ['snap', 'Hypersnap', '#/snap', '#/snapwrite'], ['bsky', 'Bluesky', '#/bsky']];
   const modes = (at, write) => {
-    const to = ([k, , read, pen]) => { casual.setMode(k); go(write ? pen : read); }, i = SIDES.findIndex(([k]) => k === at);
-    return el('div', { class: 'modes', role: 'radiogroup', 'aria-label': 'Where your posts go', onkeydown: (e) => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (d) { e.preventDefault(); to(SIDES[(i + d + 3) % 3]); setTimeout(() => $('.modes [aria-checked=true]')?.focus(), 80); } } },
-      SIDES.map((s, n) => el('button', { type: 'button', role: 'radio', 'aria-checked': String(n === i), tabIndex: n === i ? 0 : -1, textContent: s[1], onclick: () => n === i || to(s) })));
+    const l = write ? SIDES.filter((s) => s[3]) : SIDES, to = ([k, , read, pen]) => { casual.setMode(k); go(write ? pen : read); }, i = l.findIndex(([k]) => k === at);
+    return el('div', { class: 'modes', role: 'radiogroup', 'aria-label': 'Where your posts go', onkeydown: (e) => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (d) { e.preventDefault(); to(l[(i + d + l.length) % l.length]); setTimeout(() => $('.modes [aria-checked=true]')?.focus(), 80); } } },
+      l.map((s, n) => el('button', { type: 'button', role: 'radio', 'aria-checked': String(n === i), tabIndex: n === i ? 0 : -1, textContent: s[1], onclick: () => n === i || to(s) })));
   };
   const says = (b, t) => el('p', { class: 'says' }, el('b', { textContent: b }), ` ${t}`);
   const fail = (e, title) => { console.error(e); toast(title, app.why(e)); };
