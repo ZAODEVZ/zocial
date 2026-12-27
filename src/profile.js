@@ -8,7 +8,7 @@ import * as photo from './photo.js';
 import { el, seals, sealSvg } from './ui.js';
 export { proof };
 export const works = () => Boolean(cfg?.api && cfg.photos) && !missing;
-const got = new Map(), waiting = new Set(), low = (a) => String(a).toLowerCase(), REST = 60_000;
+const got = new Map(), when = new Map(), OLD = 5 * 60_000, waiting = new Set(), low = (a) => String(a).toLowerCase(), REST = 60_000;
 let missing = false, quietTill = 0, soon = null, told = () => {};
 export const onChange = (f) => { told = f; };
 
@@ -20,7 +20,7 @@ const ask = async (path, body) => {
 };
 /** Only what passes the same rules as on the server is ever shown. */
 const safe = (p) => { const f = p && rules.fit({ ...rules.EMPTY, ...p }); return f?.values && !rules.isEmpty(f.values) ? f.values : null; };
-function keep(who, p) { const k = low(who), now = safe(p), before = got.get(k); got.set(k, now); if (JSON.stringify(before ?? null) !== JSON.stringify(now)) { paint(k); told(k, now, before ?? null); } }
+function keep(who, p) { const k = low(who), now = safe(p), before = got.get(k); got.set(k, now); when.set(k, Date.now()); if (JSON.stringify(before ?? null) !== JSON.stringify(now)) { paint(k); told(k, now, before ?? null); } }
 async function run() {
   soon = null; const now = [...waiting].slice(0, rules.MOST); for (const k of now) waiting.delete(k);
   if (waiting.size) soon = setTimeout(run, 30);
@@ -30,11 +30,12 @@ async function run() {
 /** What this wallet put on its page, or null. Asks the first time, and paints it in when it comes. */
 export function of(a) {
   const k = low(a);
-  if (!got.has(k) && works() && /^0x[0-9a-f]{40}$/.test(k) && Date.now() > quietTill && !waiting.has(k)) { waiting.add(k); soon ??= setTimeout(run, 30); }
+  // Somebody can change their page while this one is open, so what we have is asked for again after a few minutes.
+  if (!(Date.now() - when.get(k) < OLD) && works() && /^0x[0-9a-f]{40}$/.test(k) && Date.now() > quietTill && !waiting.has(k)) { waiting.add(k); soon ??= setTimeout(run, 30); }
   return got.get(k) ?? null;
 }
 /** The same with the number of its last change: { n, hidden, profile }. Always asks, and throws when the server is down. */
-export async function mine(a) { const r = await ask(`profile?who=${low(a)}`); keep(a, r.profile); return { n: r.n, hidden: Boolean(r.hidden), profile: got.get(low(a)) }; }
+export async function mine(a) { const r = await ask(`profile?who=${low(a)}`); keep(a, r.profile); return { n: r.n, hidden: Boolean(r.hidden), profile: got.get(low(a)), may: Array.isArray(r.may) ? r.may : [] }; }
 /** People whose chosen name has these words in it. */
 export async function search(words) { if (!works()) return []; const { profiles } = await ask(`profiles?q=${encodeURIComponent(words)}`); for (const [k, p] of Object.entries(profiles)) keep(k, p); return Object.keys(profiles).filter((k) => got.get(k)); }
 
@@ -50,6 +51,8 @@ seals.dress = (n, a) => {
   if (!face) return n.replaceChildren(sealSvg(a));
   photo.load(face).then(({ url }) => { if (n.face === face) n.replaceChildren(el('img', { src: url, alt: '' })); }, () => { n.face = ''; }); // the wallet's own pattern stays when it does not load
 };
+/** The name this wallet proved came in: put it beside the chosen one. */
+export const proved = (a) => paint(low(a));
 function paint(k) {
   for (const n of document.querySelectorAll(`.seal[data-who="${k}"]`)) seals.dress(n, k);
   for (const n of document.querySelectorAll(`[data-name="${k}"]`)) fillTag(n);

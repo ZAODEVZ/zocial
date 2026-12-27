@@ -316,9 +316,9 @@ async function paintAside(r) {
 }
 
 const casual = makeCasual({ main, go, me, connect, logo, none, share, words, why, report: reportOn, show: () => show(), hidden: (who) => hidden.people.has(who) || has('muted', who) });
-const tipping = makeTipping({ base, me, connect, go, back: () => back(), named: profile.called, why, tidy, faceOf: async (a) => {
+const tipping = makeTipping({ base, me, connect, go, back: () => back(), named: profile.called, proof: profile.proof, wearing, why, tidy, faceOf: async (a) => {
   const p = profile.of(a) ?? (profile.works() ? (await profile.mine(a).catch(() => null))?.profile : null), far = base.chain.practice && !base.cfg.real ? null : await ofWallet(a).catch(() => null);
-  const face = p?.face ? (await photo.load(p.face).catch(() => null))?.url : ''; return p || far ? { handle: far?.handle ?? '', name2: p?.name ?? '', face: face || far?.face || '' } : null;
+  const face = p?.face ? (await photo.load(p.face).catch(() => null))?.url : ''; return p || far ? { handle: far?.handle ?? '', face: face || far?.face || '' } : null;
 } });
 const people = makeProfile({ main, go, me, connect: () => connect(), none, why, same });
 const feed = makeFeed({ main, snap: () => snapSide, go, me, card, ready, share, none, tabs, isGone, hidden, broken: (e, again) => broken(e, again), bones: (n) => bones(n), show: () => show() });
@@ -597,11 +597,12 @@ async function start() {
   if (base.chain.practice || base.chain.test) { $('#mode').hidden = false; $('#mode').textContent = base.chain.practice ? 'Practice mode. Nothing here goes on Base. It is wiped when practice closes.' : 'Test version, on Base Sepolia. Posts here use free test ETH.'; }
   base.onWallet(() => { mineOn.clear(); auto.forget(); fresh = false; const r = route(location.hash); if (!['write', 'small', 'snapwrite'].includes(r.page) || (r.page === 'snapwrite' && !snapSide.self()) || (r.page === 'small' && !casualSide.ready(me()))) show(); listen(); });
   base.onTap((name, text) => sheet(`Sign with ${name}`, (close) => [el('h2', { textContent: `Sign with ${name}` }), el('p', { textContent: text ?? 'Check that it says 0 ETH plus a small network fee, then confirm.' }), btn(`Open ${name}`, () => close(true), 'gold')]));
-  const plainText = (from, to) => { const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); for (let n; (n = w.nextNode());) if (n.data.includes(from) && !n.data.includes(to) && !n.parentElement.closest('.nm, .ptop, .pform, .proof, .tp, .words, .says2, .quote, .t, textarea, .rank p')) n.data = n.data.replaceAll(from, to); };
-  profile.onChange((k, p) => { if (p?.name) plainText(profile.proof(getAddress(k)), named(getAddress(k))); for (const f of wearing) f(k); });
+  const plainText = (from, to) => { const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); for (let n; (n = w.nextNode());) if (n.data.includes(from) && (from.includes(to) || !n.data.includes(to)) && !n.parentElement.closest('.nm, .ptop, .pform, .proof, .tp, .words, .says2, .quote, .t, textarea, .rank p')) n.data = n.data.replaceAll(from, to); };
+  profile.onChange((k, p, before) => { const a = getAddress(k), proof = profile.proof(a), was = before?.name ? `${before.name} (${proof})` : proof, now = named(a); if (was !== now) plainText(was, now); for (const f of wearing) f(k); });
   startNames(base.chain.practice, (a, name) => { // put the name where the short address is, but never inside someone's words
     const from = short(a.length === 42 ? getAddress(a) : a), w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    for (let n; (n = w.nextNode());) if (n.data.includes(from) && !n.parentElement.closest('.words, .says2, .quote, .t, textarea, .rank p')) n.data = n.data.replaceAll(from, name);
+    for (let n; (n = w.nextNode());) if (n.data.includes(from) && !n.parentElement.closest('.nm, .ptop, .tp, .words, .says2, .quote, .t, textarea, .rank p')) n.data = n.data.replaceAll(from, name);
+    profile.proved(a); for (const f of wearing) f(a);
     if (route(location.hash).page === 'person') document.title = document.title.replace(from, name);
   });
   base.askWallets(); base.again();

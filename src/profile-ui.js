@@ -1,5 +1,5 @@
 // The top of a person's page, and the page where you change your own. While you edit you see the very same top that others will see.
-import { EMPTY, BIO, fit, fitLink, isEmpty, LINKS, NAME, PLACE } from '../supabase/functions/zocial/profile.mjs';
+import { EMPTY, BIO, fit, fitLink, isEmpty, LINKS, NAME, notYours, PLACE } from '../supabase/functions/zocial/profile.mjs';
 import { add, attached } from './attach.js';
 import * as base from './base.js';
 import { note } from './device.js';
@@ -32,8 +32,8 @@ export function make(app) {
   const { main, go, me } = app;
   let busy = false;
   /** What we already know about someone, to start from: their linked Farcaster account first, then their ENS name. */
-  async function known(a) {
-    const [f, e] = await Promise.all([ofWallet(a).catch(() => null), records(a).catch(() => null)]), ok = (k, ...l) => l.find((x) => x && !fit({ ...EMPTY, [k]: x }).error) ?? (k === 'links' ? [] : '');
+  async function known(a, may) {
+    const [f, e] = await Promise.all([ofWallet(a).catch(() => null), records(a).catch(() => null)]), ok = (k, ...l) => l.find((x) => x && !fit({ ...EMPTY, [k]: x }).error && !(k === 'name' && notYours(x, may))) ?? (k === 'links' ? [] : '');
     const cut = (s, n) => { const c = [...clean(s ?? '').replace(/\s+/g, ' ')]; return c.length <= n ? c.join('') : c.slice(0, n).join('').replace(/\s+\S*$/, ''); };
     const v = fit({ ...EMPTY, name: ok('name', f?.name, cut(f?.name, NAME), f?.handle, e?.name), bio: ok('bio', cut(f?.bio, BIO), cut(e?.bio, BIO)), place: ok('place', cut(f?.place, PLACE)), links: [f?.link, e?.link].map((l) => fitLink(l ?? '')).filter(Boolean).filter((l, i, all) => all.indexOf(l) === i) }).values ?? EMPTY;
     return { values: v, face: f?.pic || e?.pic || '', cover: f?.cover || '', from: f ? 'Farcaster' : e?.name ? 'ENS' : '' };
@@ -58,7 +58,7 @@ export function make(app) {
     if (had.hidden) return main.replaceChildren(bar(btn('Close', () => go(`#/u/${a}`))), app.none('The ZAO hid your profile.', 'Your posts are still there. You can take the profile away.', btn('Remove my profile', () => remove(had, a), 'white')));
     const pics = { face: null, cover: null }, KEY = 'profile.' + a.toLowerCase();
     let v = had.profile ? { ...had.profile } : { ...EMPTY };
-    if (!had.profile) { const k = await known(a); if (stale()) return; v = { ...k.values }; from = k.from; start = k; }
+    if (!had.profile) { const k = await known(a, had.may); if (stale()) return; v = { ...k.values }; from = k.from; start = k; }
     let typed = [...v.links]; const first = JSON.stringify(v); let kept = null; try { kept = JSON.parse(note(KEY) || 'null'); } catch { /* starts fresh */ }
     if (kept?.n === had.n && kept.v) { v = { ...v, ...kept.v, face: v.face, cover: v.cover }; typed = Array.isArray(kept.typed) ? kept.typed.map(String) : typed; } // words not saved last time
     const again = picked?.who === a && picked.n === had.n; if (again) { Object.assign(pics, picked.pics); v.face = picked.face; v.cover = picked.cover; }
@@ -115,7 +115,7 @@ export function make(app) {
     async function save() {
       if (busy) return;
       const f = fit({ ...v, links: typed.filter(Boolean) });
-      const wrong = f.error ? f : isEmpty(f.values) ? { at: 'name', error: 'Fill in something first.' } : null;
+      const taken = !f.error && notYours(f.values.name, had.may), wrong = f.error ? f : taken ? { at: 'name', error: taken } : isEmpty(f.values) ? { at: 'name', error: 'Fill in something first.' } : null;
       if (wrong) { err.textContent = wrong.error; err.hidden = false; const n = wrong.at === 'links' ? [...links.querySelectorAll('input')].find((i) => i.value && !fitLink(i.value)) : $('#pf-' + wrong.at, form); if (n && n.type !== 'file') { n.setAttribute('aria-invalid', 'true'); n.focus(); } return; }
       busy = true; hold.disabled = true; toast('Waiting for your wallet', 'Read it, then sign. It is free.', { busy: true });
       try {

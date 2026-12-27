@@ -27,7 +27,17 @@ node test/app.mjs       # acts like a phone: install, wallet list, both wallets 
 
 The photo is made smaller on the writer's device, which also removes the hidden place and camera data. Its fingerprint (sha256) goes on Base with the words. Then the file goes to our storage, which takes it only if a post on Base carries that same fingerprint. The app checks the fingerprint again before it shows a photo, so nobody can swap one.
 
-To take a photo down, in the database: delete the file from the `photos` bucket, then `update photos set taken_down_at = now() where hash = '...'`. It can never be sent again. To hide a post or person in the app: add a row to `hidden`. Reports are in `reports`.
+To take a picture down, from a post or a profile, run one line in the database: `update photos set taken_down_at = now() where hash = '...'`. Our pages stop showing it. The function deletes the file itself the next time anyone opens Zocial, and `file_gone_at` then says when. That same file can never be sent again. A copy someone's browser or the network already holds can stay up to a day, and a picture that was saved again with small changes counts as a new one.
+
+To hide something in the app, add a row to `hidden`: kind `post`, `person` (posts and profile) or `profile` (only the picture, name and words, with the wallet as the value).
+
+Reports land in three tables, and nobody is told when one comes in, so look at them: `reports` for posts, `casual_reports` for casual posts, `profile_reports` for profiles. When one is dealt with, set `handled_at`.
+
+## Profiles
+
+A person can put a picture, cover, name, words, links, a song and one post on their page (`#/me`). The wallet signs one free message, and it is kept in `profiles`, not on Base, so it can be changed and removed. The rules are in `supabase/functions/zocial/profile.mjs`. The wallet or its ENS name always shows beside a chosen name.
+
+Some names are kept. Our own (ZAO, The ZAO, Zocial, ZAO CreatorZ) are for nobody. "Zaal", with BetterCallZaal, and "IMan Afrikah" are only for the wallets in the function's setting `PROTECTED_NAMES`, which is empty at first, so then nobody can use them. It holds whole wallet addresses: `{"Zaal":["0x..."],"IMan Afrikah":["0x..."]}`. Taking a wallet off the list does not remove a name it already saved: hide that profile. It stops exact names and close look-alikes, not every clever spelling, so the wallet beside the name is what counts.
 
 ## Likes that do not ask each time
 

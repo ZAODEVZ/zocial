@@ -49,13 +49,17 @@ const postNumber = (x) => (/^[1-9]\d{0,14}$/.test(String(x)) ? String(x) : null)
 
 /**
  * deps: photoOf(post) gives the fingerprint on Base ('' for none, null when there is no such post),
- * find(hash) gives null or { down, loose } (loose: only a profile shows it so far, no post), save(hash, bytes, post), report(post, reason), hidden() gives { posts, people }.
+ * find(hash) gives null or { down, loose } (loose: only a profile shows it so far, no post), save(hash, bytes, post), report(post, reason), hidden() gives { posts, people },
+ * sweep() throws away the files of pictures that were taken down.
  */
 export async function handle(request, deps) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
   const url = new URL(request.url), what = url.pathname.split('/').filter(Boolean).at(-1);
   try {
-    if (what === 'hidden' && request.method === 'GET') return reply(200, await deps.hidden());
+    if (what === 'hidden' && request.method === 'GET') {
+      // Every visit asks for this list, so this is also where files of pictures that were taken down are thrown away.
+      const [list] = await Promise.all([deps.hidden(), deps.sweep?.().catch((e) => console.error('files not thrown away yet', e))]); return reply(200, list);
+    }
     if (what === 'photo' && request.method === 'GET') {
       const hash = url.searchParams.get('hash') ?? '';
       if (!/^[0-9a-f]{64}$/.test(hash)) return reply(400, { error: 'Which photo?' });

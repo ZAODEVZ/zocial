@@ -7,8 +7,10 @@ import { note as keep } from './device.js';
 import { btn, el, icon, sealSvg, sheet, toast } from './ui.js';
 const D = 1_000_000n, SUMS = [1n, 2n, 5n], calm = matchMedia('(prefers-reduced-motion: reduce)'), wide = matchMedia('(min-width: 900px)');
 
-/** app: { base, me, connect, go, back, named, why, tidy, faceOf } */
+/** app: { base, me, connect, go, back, named, proof, wearing, why, tidy, faceOf } */
 export function make(app) {
+  /** A name people choose themselves never stands alone where money moves. */
+  const both = (a, name = app.named(a)) => (name === short(a) ? name : `${name} (${short(a)})`);
   const { base, me } = app, main = document.querySelector('main'), at = () => base.cfg.tips;
   const same = (a, b) => Boolean(a && b) && a.toLowerCase() === b.toLowerCase();
   let money; const tips = () => (money ??= makeTips({ at: at(), me, send: base.send, call: async ({ from, to, data }) => (await base.client.call({ account: from, to, data })).data ?? '0x' }));
@@ -69,10 +71,13 @@ export function make(app) {
     if (r.id) { try { person = (base.known.get(r.id) ?? (await base.read('get', [r.id]))).author; } catch { return stale() || app.go(`#/p/${r.id}`); } if (stale()) return; }
     if (same(person, me())) { history.replaceState(null, '', '#/split'); return split(r, stale); }
     const stage = { mode: 'still', push: 0, cv: null, row: null, parts: [], own: false }; flow(stage);
-    let q = null, sum = going && same(going.person, person) ? going.sum : D, name = app.named(person), other = false;
-    const pic = el('div', { class: 'tp-ph' }, el('div', { class: 'tp-bk' }, sealSvg(person, true)), el('div', { class: 'tp-pic' }, sealSvg(person, true))), title = el('b', { textContent: name }), wallet = el('small', { class: 'tp-at', textContent: name === short(person) ? '' : short(person) }); // the wallet always shows, whatever the name says
+    let q = null, sum = going && same(going.person, person) ? going.sum : D, name = '', other = false, handle = '';
+    const pic = el('div', { class: 'tp-ph' }, el('div', { class: 'tp-bk' }, sealSvg(person, true)), el('div', { class: 'tp-pic' }, sealSvg(person, true))), title = el('b'), wallet = el('small', { class: 'tp-at' });
+    // The chosen name, then what the wallet proved, and always the wallet itself.
+    const tell = () => { const s = short(person), at = handle && `@${handle}`, proof = app.proof(person); name = app.named(person); if (name === s && at) name = at; title.textContent = name; wallet.textContent = name === s ? '' : [proof, at, s].filter((x, i, l) => x && x !== name && l.indexOf(x) === i).join(', '); };
+    const heard = (k) => { if (same(k, person) && !stale()) tell(); }; tell(); app.wearing.add(heard); app.tidy.push(() => app.wearing.delete(heard));
     app.faceOf(person).then((f) => { // the picture this wallet proved is its own, on Farcaster
-      if (!f || stale()) return; if (name === short(person) && (f.name2 || f.handle)) { name = f.name2 || `@${f.handle}`; title.textContent = name; wallet.textContent = short(person); }
+      if (!f || stale()) return; handle = f.handle; tell();
       if (f.face) { const i = new Image(); i.onload = () => { if (!stale()) pic.replaceChildren(el('img', { class: 'tp-bk', src: f.face, alt: '' }), el('img', { class: 'tp-pic', src: f.face, alt: `${name}` })); }; i.src = f.face; }
     }).catch(() => {});
 
@@ -119,8 +124,8 @@ export function make(app) {
         radios.forEach((b, i) => { const on = i === 3 ? other : !other && ok === SUMS[i] * D; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; });
         if (stage.row) { const a = ok ? sharesOf(q.parts, ok) : null; [...stage.row.children].forEach((n, i) => { n.children[1].textContent = a ? dollars(a[i]) : '$0.00'; }); }
         if (!other) B.replaceChildren(much(sum)); else if (!B.contains(type)) B.replaceChildren(type, err);
-        const warn = st === 'changed' ? note(`${name} just changed who gets it`, 'Nothing was sent. This is the new split.', true) : st === 'no' ? note('You said no in your wallet', 'Nothing was sent.') : st === 'failed' ? note('That did not go through', x.said, true) : st === 'short' ? note(`You have ${dollars(x.has)} USDC on Base`, 'Add some, or tip less.', true) : null;
-        const go = !me() ? el('button', { type: 'button', class: 'tp-go', textContent: 'Connect your wallet to tip', onclick: app.connect }) : !ok ? busy('Type an amount') : st === 'short' && ok > x.has ? busy('Not enough USDC') : hold(`Hold to send ${dollars(ok)}`, [`Send ${dollars(ok)} to ${name}?`, 'It is USDC on Base, and a tip cannot be taken back. Your wallet asks you to confirm.', `Send ${dollars(ok)}`], () => send(ok));
+        const warn = st === 'changed' ? note(`${both(person, name)} just changed who gets it`, 'Nothing was sent. This is the new split.', true) : st === 'no' ? note('You said no in your wallet', 'Nothing was sent.') : st === 'failed' ? note('That did not go through', x.said, true) : st === 'short' ? note(`You have ${dollars(x.has)} USDC on Base`, 'Add some, or tip less.', true) : null;
+        const go = !me() ? el('button', { type: 'button', class: 'tp-go', textContent: 'Connect your wallet to tip', onclick: app.connect }) : !ok ? busy('Type an amount') : st === 'short' && ok > x.has ? busy('Not enough USDC') : hold(`Hold to send ${dollars(ok)}`, [`Send ${dollars(ok)} to ${both(person, name)}?`, 'It is USDC on Base, and a tip cannot be taken back. Your wallet asks you to confirm.', `Send ${dollars(ok)}`], () => send(ok));
         go.held = (on) => { stage.mode = on ? 'hold' : st === 'short' ? 'still' : 'idle'; };
         C.replaceChildren(...[warn, bill(), go, el('p', { class: 'tp-fine', textContent: `${q.own ? 'It all goes to their own wallet. ' : q.parts.length > 6 ? `${q.parts.length} share this, swipe to see them all. ` : ''}USDC on Base, all of it or none. A tip cannot be taken back.` })].filter(Boolean));
       }
@@ -143,14 +148,14 @@ export function make(app) {
           if (s !== 'allow') { rec = { at: at(), from, person, sum: String(amount), hash, when: Date.now(), own: seen.own, parts: seen.parts.map((p) => ({ to: p.to, share: Number(p.share) })) }; remember(person, rec); } // from here on it may go, whatever happens to this page
           step(s === 'tip' ? 'wallet' : s, { hash });
         });
-        remember(person, null); going = null; say('Your tip got there', `${dollars(amount)} to ${name}.`); step('sent', got);
+        remember(person, null); going = null; say('Your tip got there', `${dollars(amount)} to ${both(person, name)}.`); step('sent', got);
       } catch (e) {
         console.error(e); going = null;
         if (e.sent) { if (rec) { rec.hash = e.hash ?? rec.hash; remember(person, rec); } say('We cannot tell yet if your tip went', 'Look in your wallet before you tip again.'); step('unsure', { rec, job }); return settle(rec, job); }
         remember(person, null);
         if (e.code === 4001 || e.cause?.code === 4001) { say('Not sent', 'You said no in your wallet.'); return step('no'); }
         if (e.name === 'Short') { say('Not sent', 'Not enough USDC on Base.'); return step('short', { has: e.has }); }
-        if (e.name === 'SplitHasChanged') { say('Not sent', `${name} changed who gets it.`); const n = await tips().quote(person, D).catch(() => null); return n ? step('changed', { q: n }) : step('unread'); }
+        if (e.name === 'SplitHasChanged') { say('Not sent', `${both(person, name)} changed who gets it.`); const n = await tips().quote(person, D).catch(() => null); return n ? step('changed', { q: n }) : step('unread'); }
         say('Not sent', app.why(e)); step('failed', { said: app.why(e) });
       }
     }
@@ -201,7 +206,7 @@ export function make(app) {
   }
 
   return { works, page, split,
-    button: (p) => works() && !same(p.author, me()) && el('a', { class: 'tipbtn', href: `#/tip/${p.id}`, 'aria-label': `Tip ${app.named(p.author)}`, textContent: 'Tip' }),
+    button: (p) => works() && !same(p.author, me()) && el('a', { class: 'tipbtn', href: `#/tip/${p.id}`, 'aria-label': `Tip ${both(p.author)}`, textContent: 'Tip' }),
     /** What a post was tipped so far, in words, or ''. */
     got: async (p) => { if (!works()) return ''; const n = await tips().tipped(p.id, p.author).catch(() => 0n); return n ? `${dollars(n)} tipped` : ''; } };
 }

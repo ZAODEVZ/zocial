@@ -1,9 +1,12 @@
 -- What people put on their own page. Not on Base, so it can be changed and removed. Only the server reads or writes it.
 -- To hide one profile: insert into public.hidden (kind, value, note) values ('profile', '0x...', 'why'). Hiding the person hides it too.
--- To take down one picture: update public.photos set taken_down_at = now() where hash = '...'. It then never shows and can never be sent again.
+-- To take down one picture: update public.photos set taken_down_at = now() where hash = '...'. Our pages stop showing it at once, the function deletes
+-- the file on the next visit by anyone (file_gone_at says when), and that same picture can never be sent again.
 
 -- A picture can now belong to a profile and to no post.
 alter table public.photos alter column post_id drop not null;
+alter table public.photos add column file_gone_at timestamptz;
+create index photos_to_delete on public.photos (hash) where taken_down_at is not null and file_gone_at is null;
 
 create table public.profiles (
   who text primary key check (who ~ '^0x[0-9a-f]{40}$'),

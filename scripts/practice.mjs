@@ -4,6 +4,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { keccak256, toHex } from 'viem';
 import { fingerprint, handle } from '../supabase/functions/zocial/core.mjs';
+import { namesFrom } from '../supabase/functions/zocial/profile.mjs';
 import { makeChain } from './chain.mjs';
 import { makeNode } from './snapnode.mjs';
 import { makeBsky } from './bskynode.mjs';
@@ -45,6 +46,7 @@ const deps = {
   find: async (hash) => (photos.has(hash) ? { down: photos.get(hash) === null, loose: loose.has(hash) } : null),
   save: async (hash, bytes) => { photos.set(hash, bytes); loose.delete(hash); },
   // Profiles, with the same rules as profile_save and profiles_of in the database.
+  namesOf: namesFrom(process.env.PROTECTED_NAMES),
   profileOf: async (who) => ({ n: profiles.get(who)?.n ?? 0, hidden: false, profile: seenAs(who) }), profiles: async (l) => Object.fromEntries(l.map((w) => [w, seenAs(w)]).filter(([, p]) => p)),
   profileFind: async (w) => Object.fromEntries([...profiles].filter(([, p]) => p.values?.name.toLowerCase().includes(w.toLowerCase())).map(([k]) => [k, seenAs(k)])),
   profileSave: async (p) => { const had = profiles.get(p.who); if (had?.n === p.n && had.signature === p.signature) return 'ok'; if (p.n !== (had?.n ?? 0) + 1) return 'old'; profiles.set(p.who, p); return 'ok'; },

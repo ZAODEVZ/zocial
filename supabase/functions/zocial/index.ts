@@ -3,6 +3,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.58.0';
 import { createPublicClient, fallback, http, parseAbi } from 'npm:viem@2.47.2';
 import { handle } from './core.mjs';
+import { namesFrom } from './profile.mjs';
 
 const RPC = ['https://mainnet.base.org', 'https://base-rpc.publicnode.com'];
 const address = '0x81db723b6769aaf2380c45062580fc73ad050d99'; // the same as in public/config.json
@@ -71,6 +72,7 @@ const deps = {
   },
   async report(post: string, reason: string) { ok(await db.rpc('report_post', { p_post: Number(post), p_reason: reason })); },
   // What people put on their own page. The database decides what is shown: never a hidden profile or a picture that was taken down.
+  namesOf: namesFrom(Deno.env.get('PROTECTED_NAMES')), // {"IMan Afrikah": ["0x..."]}, a setting of this function, see README
   async profileOf(who: string) { return ok(await db.rpc('profile_of', { p_who: who })); },
   async profiles(who: string[]) { return ok(await db.rpc('profiles_of', { p_who: who })); },
   async profileFind(words: string) { return ok(await db.rpc('profile_find', { p_words: words })); },
@@ -85,8 +87,14 @@ const deps = {
     ok(await db.storage.from('photos').remove(loose.map((h) => `${h}.jpg`)));
     ok(await db.from('photos').delete().in('hash', loose).is('post_id', null).is('taken_down_at', null));
   },
+  // Taking a picture down is one line in the database. The file itself goes here, on the next visit by anyone. When that fails it is tried again.
+  async sweep() {
+    const rows = ok(await db.from('photos').select('hash').not('taken_down_at', 'is', null).is('file_gone_at', null).limit(50)) as { hash: string }[]; if (!rows.length) return;
+    const hashes = rows.map((r) => r.hash); ok(await db.storage.from('photos').remove(hashes.map((h) => `${h}.jpg`)));
+    ok(await db.from('photos').update({ file_gone_at: new Date().toISOString() }).in('hash', hashes).not('taken_down_at', 'is', null));
+  },
   async hidden() {
-    const rows = ok(await db.from('hidden').select('kind, value').limit(1000)) as { kind: string; value: string }[];
+    const rows = ok(await db.from('hidden').select('kind, value').in('kind', ['post', 'person']).limit(1000)) as { kind: string; value: string }[];
     return { posts: rows.filter((r) => r.kind === 'post').map((r) => r.value), people: rows.filter((r) => r.kind === 'person').map((r) => r.value) };
   },
 };

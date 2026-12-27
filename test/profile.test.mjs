@@ -5,7 +5,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { verifyMessage } from 'viem';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { fingerprint, handle, jpegSize } from '../supabase/functions/zocial/core.mjs';
-import { badName, EMPTY, fit, fitLink, fitSong, removeText, saveText, SITE } from '../supabase/functions/zocial/profile.mjs';
+import { badName, EMPTY, namesFrom, notYours, fit, fitLink, fitSong, removeText, saveText, SITE } from '../supabase/functions/zocial/profile.mjs';
 
 let db; const q = async (sql, args) => (await db.query(sql, args)).rows;
 before(async () => {
@@ -19,7 +19,10 @@ const b64 = (b) => Buffer.from(b).toString('base64');
 const contract = '0x81db723b6769aaf2380c45062580fc73ad050d99', authors = new Map(), empty = new Set(), files = new Map(), onBase = new Map(), smart = new Set();
 let clock = Date.UTC(2026, 11, 27);
 const v = async (sql, args) => (await q(`select ${sql} as v`, args))[0].v;
+let list = namesFrom('');
 const deps = {
+  namesOf: (who) => list(who), hidden: async () => ({ posts: [], people: [] }),
+  sweep: async () => { for (const { hash } of await q('select hash from photos where taken_down_at is not null and file_gone_at is null')) { files.delete(hash); await q('update photos set file_gone_at = now() where hash=$1', [hash]); } },
   contract, now: () => clock, canLike: async (who) => !empty.has(who), authorOf: async (p) => authors.get(p) ?? null, photoOf: async (p) => onBase.get(p) ?? null,
   signed: async (address, message, signature) => smart.has(address + message + signature) || verifyMessage({ address, message, signature }).catch(() => false),
   find: async (hash) => { const [r] = await q('select taken_down_at, post_id from photos where hash=$1', [hash]); return r ? { down: r.taken_down_at !== null, loose: r.post_id === null } : null; },
@@ -33,7 +36,7 @@ const call = async (method, path, body) => { const r = await handle(new Request(
 function person() {
   const wallet = privateKeyToAccount(generatePrivateKey()), who = wallet.address.toLowerCase(); let n = 0;
   const p = { who, wallet, async make(values, over = {}) { const a = { who, n: n + 1, at: clock, values: values && { ...EMPTY, ...values }, ...over }; return { ...a, signature: await (over.by ?? wallet).signMessage({ message: (values ? saveText : removeText)({ ...a, contract }) }), by: undefined }; },
-    async save(values, over = {}) { const r = await call('POST', '/profile', { ...(await p.make(values, over)), ...over.after }); if (r[0] === 201) n = r[1].n; return r; }, get: async () => (await call('GET', '/profile?who=' + who))[1] };
+    async save(values, over = {}) { const r = await call('POST', '/profile', { ...(await p.make(values, over)), ...over.after }); if (r[0] === 201) n = r[1].n; return r; }, get: async () => { const { may, ...r } = (await call('GET', '/profile?who=' + who))[1]; p.may = may; return r; } };
   return p;
 }
 
@@ -67,14 +70,14 @@ test('an old or repeated change does nothing, even after removing', async () => 
 });
 test('nobody can save for another wallet, change what was signed, or use another site or time', async () => {
   const p = person(), thief = person();
-  assert.equal((await p.save({ name: 'Zaal' }, { by: thief.wallet }))[0], 403);
-  assert.equal((await p.save({ name: 'Zaal' }, { after: { who: thief.who } }))[0], 403);
-  assert.equal((await p.save({ name: 'Zaal' }, { after: { values: { ...EMPTY, name: 'Not Zaal' } } }))[0], 403);
-  assert.equal((await p.save({ name: 'Zaal' }, { after: { n: 2 } }))[0], 403);
-  assert.equal((await p.save({ name: 'Zaal' }, { after: { values: null } }))[0], 403); // saving can never be turned into removing
-  const a = await p.make({ name: 'Zaal' }); a.signature = await p.wallet.signMessage({ message: saveText({ ...a, contract }).replace(SITE, 'https://evil.example') }); assert.equal((await call('POST', '/profile', a))[0], 403);
-  assert.equal((await p.save({ name: 'Zaal' }, { at: clock - 16 * 60_000 }))[0], 400); assert.equal((await p.save({ name: 'Zaal' }, { at: clock + 16 * 60_000 }))[0], 400);
-  empty.add(p.who); assert.equal((await p.save({ name: 'Zaal' }))[0], 403); empty.delete(p.who);
+  assert.equal((await p.save({ name: 'Ada' }, { by: thief.wallet }))[0], 403);
+  assert.equal((await p.save({ name: 'Ada' }, { after: { who: thief.who } }))[0], 403);
+  assert.equal((await p.save({ name: 'Ada' }, { after: { values: { ...EMPTY, name: 'Not Ada' } } }))[0], 403);
+  assert.equal((await p.save({ name: 'Ada' }, { after: { n: 2 } }))[0], 403);
+  assert.equal((await p.save({ name: 'Ada' }, { after: { values: null } }))[0], 403); // saving can never be turned into removing
+  const a = await p.make({ name: 'Ada' }); a.signature = await p.wallet.signMessage({ message: saveText({ ...a, contract }).replace(SITE, 'https://evil.example') }); assert.equal((await call('POST', '/profile', a))[0], 403);
+  assert.equal((await p.save({ name: 'Ada' }, { at: clock - 16 * 60_000 }))[0], 400); assert.equal((await p.save({ name: 'Ada' }, { at: clock + 16 * 60_000 }))[0], 400);
+  empty.add(p.who); assert.equal((await p.save({ name: 'Ada' }))[0], 403); empty.delete(p.who);
   for (const bad of [null, {}, { who: p.who }, 'x', { ...a, signature: '0x' }, { ...a, values: { name: 'x' } }, { ...a, values: { ...EMPTY, links: 'x' } }]) assert.equal((await call('POST', '/profile', bad))[0], 400);
   assert.equal((await p.save({}))[0], 400); assert.equal((await p.get()).profile, null);
 });
@@ -83,12 +86,12 @@ test('a smart wallet, whose signature is long and checked on Base, works too', a
   assert.equal((await call('POST', '/profile', a))[0], 403); smart.add(who + saveText({ ...a, contract }) + a.signature); assert.equal((await call('POST', '/profile', a))[0], 201);
 });
 test('names: plain ones pass, and ones made to look like somebody else do not', () => {
-  for (const good of ['Zaal', 'IMan Afrikah', 'José', 'Ngũgĩ', "O'Brien", 'DJ 2-Tone', '李小龙', 'Иван', 'محمد', 'राम', 'さくら Rock', 'Low End 🎧', 'A. B. Ade']) assert.equal(badName(good), '', good);
-  for (const bad of ['Zааl', 'ZaaI\u200b'.replace('\u200b', '✅'), 'аса', 'zaal.eth', 'thezao.com', '0x1234…abcd', 'Ｚaal', '𝐙aal', 'ᴢaal', 'Ｚ', '...', 'Z\u0337aal', 'x'.repeat(31), 'Zaal ✓', 'Zaal ☑', '<b>x</b>', 'zɑal']) assert.ok(badName(bad.normalize('NFC')), bad);
+  for (const good of ['Zaal', 'IMan Afrikah', 'José', 'Ngũgĩ', "O'Brien", 'DJ 2-Tone', '李小龙', 'Иван', 'محمد', 'राम', 'さくら Rock', 'Low End 🎧', 'A. B. Ade', 'Foxface 9', 'Oxbow', 'Beth', 'Cafe Noir']) assert.equal(badName(good), '', good);
+  for (const bad of ['Zааl', 'ZaaI\u200b'.replace('\u200b', '✅'), 'аса', 'zaal.eth', 'thezao.com', '0x1234…abcd', 'Ada 0x1234', 'Ada 0X12', 'ada Ox12ab', 'ada eth', 'ada_eth', 'a1b2..c3d4', 'f734 0000 1111 2222 a8ea', 'No. 1', 'Ｚaal', '𝐙aal', 'ᴢaal', 'Ｚ', '...', 'Z\u0337aal', 'x'.repeat(31), 'Zaal ✓', 'Zaal ☑', '<b>x</b>', 'zɑal']) assert.ok(badName(bad.normalize('NFC')), bad);
 });
 test('hidden characters never get through, in any field', async () => {
   const p = person();
-  for (const [k, x] of [['name', 'Za\u200bal'], ['name', '\u202Elaaz'], ['bio', 'hi\u2066there'], ['bio', 'two\nlines'], ['place', 'Lus\u00ADaka'], ['bio', 'x\u{E0041}'], ['name', ' Zaal']]) { assert.equal((await p.save({ [k]: x }))[0], 400, k + JSON.stringify(x)); assert.ok(fit({ ...EMPTY, [k]: x }).values, 'the app mends it before signing'); }
+  for (const [k, x] of [['name', 'Ad\u200ba'], ['name', '\u202Elaaz'], ['bio', 'hi\u2066there'], ['bio', 'two\nlines'], ['place', 'Lus\u00ADaka'], ['bio', 'x\u{E0041}'], ['name', ' Ada']]) { assert.equal((await p.save({ [k]: x }))[0], 400, k + JSON.stringify(x)); assert.ok(fit({ ...EMPTY, [k]: x }).values, 'the app mends it before signing'); }
   assert.equal(fit({ ...EMPTY, bio: ' a\u200b  b\nc ' }).values.bio, 'a b c'); assert.equal(fit({ ...EMPTY, bio: 'I ❤️ music' }).values.bio, 'I ❤️ music'); assert.equal(fit({ ...EMPTY, bio: 'pаypal' }).at, 'bio'); assert.equal(fit({ ...EMPTY, bio: 'Привет from Lusaka' }).at, undefined);
   assert.equal(fit({ ...EMPTY, bio: 'x'.repeat(161) }).at, 'bio'); assert.equal(fit({ ...EMPTY, place: 'x'.repeat(41) }).at, 'place');
 });
@@ -114,6 +117,28 @@ test('pictures: kept only when they are the ones that were signed, clean and sma
   const other = person(), g = jpeg(480, 480, 7), gh = await fingerprint(g); await other.save({ face: gh }, { after: { pictures: { face: b64(g) } } });
   await q('update photos set taken_down_at = now() where hash=$1', [gh]); assert.equal((await other.get()).profile.face, ''); assert.equal((await other.save({ face: gh }, { after: { pictures: { face: b64(g) } } }))[0], 410);
   await other.save(null); assert.equal((await q('select 1 from photos where hash=$1', [gh])).length, 1);
+});
+test('taking a picture down also throws the file away, on the next visit by anyone', async () => {
+  const p = person(), g = jpeg(480, 480, 8), h = await fingerprint(g); await p.save({ face: h }, { after: { pictures: { face: b64(g) } } }); assert.ok(files.has(h));
+  await q('update photos set taken_down_at = now() where hash=$1', [h]); assert.equal((await call('GET', '/hidden'))[0], 200); assert.ok(!files.has(h));
+  const [row] = await q('select file_gone_at from photos where hash=$1', [h]); assert.ok(row.file_gone_at); assert.equal((await p.save({ name: 'Ada', face: h }, { after: { pictures: { face: b64(g) } } }))[0], 410); assert.ok(!files.has(h));
+  const was = deps.sweep; deps.sweep = async () => { throw new Error('storage is down'); }; assert.equal((await call('GET', '/hidden'))[0], 200); deps.sweep = was; // the list still comes
+});
+test('names that are kept: every look-alike is refused, and ordinary names are not', () => {
+  for (const n of ['Zaal', 'zaal', 'ZAAL', 'ZaaI', 'Zaa1', 'Z4al', 'Žaal', 'Zaał', 'Zaaal', 'Zzaall', 'Z a a l', 'Z.a.a.l', 'Z-aal', 'Zaal Official', 'The Real Zaal', 'ZaalOfficial', 'realzaal', 'Zaal99', '🔥Zaal🔥', 'Заал', 'BetterCallZaal', 'Better Call Zaal', 'better.call.zaaI', 'bettercallzaal2', 'IMan Afrikah', 'iman afrikah', 'lman Afr1kah', 'ImanAfrikah', 'Iman.Afrikah', 'IMan Afrikaah', 'The IMan Afrikah']) assert.match(notYours(n), /kept for (Zaal|IMan Afrikah)/, n);
+  for (const n of ['ZAO', 'The ZAO', 'TheZAO', 'the zao', 'Z.A.O', 'ZA0', 'ZAO CreatorZ', 'ZAO Support', 'ZAOSupport', 'zaosupport', 'Zocial', 'Z0cial', 'Zociai', 'Zocial Team', 'zocialhelp', 'Zaal from the ZAO']) assert.match(notYours(n, ['Zaal']), /kept for The ZAO/, n);
+  for (const n of ['You', 'YOU', 'y0u', 'Me', 'm e', 'None']) assert.match(notYours(n), /confuse/, n);
+  for (const n of ['', 'Zaalberg', 'Zall', 'Zara O', 'Zaoui', 'Iman', 'IMan', 'Afrika', 'Imani Africa', 'Mee', 'Youssef', 'Low End', 'Amelia', 'Social Club', 'Studio Late', 'Night Desk', 'Ciao', '李小龙', 'Иван', 'You and Me']) assert.equal(notYours(n), '', n);
+});
+test('a kept name is saved only by an exact wallet on the list, and the list is empty until someone fills it in', async () => {
+  const p = person(), other = person(); assert.equal((await p.save({ name: 'IMan Afrikah' }))[0], 403); assert.equal((await p.get()).profile, null); assert.deepEqual(p.may, []);
+  list = namesFrom(JSON.stringify({ 'IMan Afrikah': [p.wallet.address], ZAO: [p.who], Zaal: ['0x12…ab', 'zaal.eth'] })); // capitals in the address make no difference
+  await p.get(); assert.deepEqual(p.may, ['IMan Afrikah']); assert.equal((await p.save({ name: 'IMan Afrikah' }))[0], 201);
+  assert.equal((await p.save({ name: 'Zaal' }))[0], 403); assert.equal((await p.save({ name: 'ZAO' }))[0], 403); // one name does not open another, and ours open for nobody
+  assert.equal((await other.save({ name: 'IMan Afrikah' }))[0], 403); assert.equal((await other.save({ name: 'lman.Afrikah' }))[0], 403);
+  assert.equal((await other.save({ name: 'IMan Afrikah' }, { after: { who: p.who } }))[0], 403); // naming the right wallet without its signature
+  for (const bad of ['{', 'null', '[]', '"x"', '{"Zaal":"0x' + 'aa'.repeat(20) + '"}', undefined]) assert.deepEqual(namesFrom(bad)('0x' + 'aa'.repeat(20)), []);
+  list = namesFrom(''); assert.equal((await p.save({ name: 'IMan Afrikah', bio: 'x' }))[0], 403); assert.equal((await p.save(null))[0], 201);
 });
 test('only your own post can be on top', async () => {
   const p = person(); authors.set(20, '0x' + 'aa'.repeat(20)); assert.equal((await p.save({ name: 'x1', pin: 20 }))[0], 403); assert.equal((await p.save({ name: 'x1', pin: 999 }))[0], 403);

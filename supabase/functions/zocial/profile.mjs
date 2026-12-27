@@ -30,11 +30,41 @@ function letters(s) {
 export function badName(n) {
   if (!n) return '';
   if ([...n].length > NAME) return `That name is too long. The most is ${NAME} letters.`;
-  if (/^0x|…/i.test(n) || /\.\p{L}{2,}/u.test(n)) return 'A name cannot look like a wallet address or a web address.';
+  if (/0x|…|\.\./i.test(n) || /(?<![\p{L}\p{N}])o\s?x\s?(?=[0-9a-f]*\d)[0-9a-f]{3,}/iu.test(n) || /[0-9a-f]{16}/i.test(n.replace(/[ ._-]/g, '')) || /\.\p{L}{2,}/u.test(n) || /[ ._-]eth$/i.test(n)) return 'A name cannot look like a wallet address or a web address.';
+  if (/^no[. ]*\d+$/i.test(n)) return 'That looks like a post number. Pick another name.';
   if (!/[\p{L}\p{N}]/u.test(n)) return 'A name needs at least one letter or number.';
   if (/[A-Za-z\u00C0-\u024F]\p{M}/u.test(n)) return 'Use plain letters in your name.';
   if ([...n].some((c) => !/[\p{L}\p{M}\p{Nd} .'’&!_-]/u.test(c) && !(/\p{Emoji_Presentation}/u.test(c) && c !== '✅')) || n.normalize('NFKC') !== n) return 'Use letters, numbers and simple signs in your name.';
   return letters(n);
+}
+// ---------- names that belong to somebody ----------
+// A person's name is only for the exact wallets on the server's own list (PROTECTED_NAMES, empty until someone fills it in).
+// Our own names are for nobody. Look-alikes, spaces, dots, capitals and extra letters make no difference.
+const PEOPLE = { Zaal: ['zaal', 'bettercallzaal'], 'IMan Afrikah': ['imanafrikah'] }, OURS = ['zao', 'thezao', 'zocial', 'zaocreatorz'], NOBODY = ['you', 'me', 'none'];
+const SAME = { 0: 'o', 1: 'i', l: 'i', 2: 'z', 3: 'e', 4: 'a', 5: 's', 7: 't', 8: 'b', ł: 'i', ı: 'i', ø: 'o', đ: 'd', ħ: 'h', æ: 'ae', ƶ: 'z', з: 'z', а: 'a', л: 'i', о: 'o', и: 'i', м: 'm', н: 'n', е: 'e', р: 'r', к: 'k', х: 'h', ф: 'f', т: 't', с: 's', ц: 'c', ζ: 'z', α: 'a', λ: 'i', ο: 'o', ι: 'i', μ: 'm', ν: 'n' };
+const fold = (s) => [...s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()].map((c) => SAME[c] ?? c).join('').replace(/[^\p{L}\p{N}]/gu, '').replace(/rn/g, 'm').replace(/vv/g, 'w');
+const pattern = (w) => fold(w).replace(/(.)\1*/g, (run, c) => `${c}{${run.length},}`), AROUND = `(?:${['the', 'real', 'its', 'im', 'iam', 'mr', 'official', 'team', 'support', 'help', 'admin', 'dao', 'devz', 'hq', 'eth', 'app', 'stock', 'music', 'wallet', 'tips', 'xyz'].map(fold).join('|')})`;
+const rule = (w) => (w.length > 5 ? new RegExp(pattern(w), 'u') : new RegExp(`^${AROUND}*${pattern(w)}${AROUND}*$`, 'u'));
+const GUARDED = [...Object.entries(PEOPLE).flatMap(([who, l]) => l.map((w) => ({ who, is: rule(w) }))), ...OURS.map((w) => ({ who: '', is: rule(w) }))];
+/** Every word of a name, and every run of words read as one, so "Z a a l" and "Zaal Official" are seen too. */
+function runs(n) {
+  const out = new Set(), cut = (s) => s.split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean);
+  for (const l of [cut(n), cut(n.replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2').replace(/(\p{Lu})(\p{Lu}\p{Ll})/gu, '$1 $2'))]) for (let i = 0; i < l.length; i++) for (let j = i, w = ''; j < l.length; j++) { w += l[j]; out.add(fold(w)); out.add(fold(w.replace(/^\d+|\d+$/g, ''))); }
+  return [...out];
+}
+/** Why this wallet cannot use this name, or ''. mine: the people's names this wallet is on the list for. */
+export function notYours(name, mine = []) {
+  if (!name) return '';
+  if (NOBODY.some((w) => fold(w) === fold(name))) return 'That name would confuse people. Pick another one.';
+  const l = runs(name), hit = GUARDED.filter((g) => l.some((w) => g.is.test(w)));
+  if (hit.some((g) => !g.who)) return 'That name is kept for The ZAO. Pick another one.';
+  const other = hit.find((g) => !mine.includes(g.who)); return other ? `That name is kept for ${other.who}. Pick another one.` : '';
+}
+/** Reads the server's list, {"IMan Afrikah": ["0x..."]}, and gives the names one wallet may use. Anything odd in it opens nothing. */
+export function namesFrom(text) {
+  let l = null; try { l = JSON.parse(text || '{}'); } catch { console.error('PROTECTED_NAMES is not readable, so nobody is on the list'); }
+  const ok = Object.keys(PEOPLE).map((who) => [who, Array.isArray(l?.[who]) ? l[who].map((w) => String(w).toLowerCase()).filter((w) => WALLET.test(w)) : []]);
+  return (wallet) => ok.filter(([, w]) => w.includes(wallet)).map(([who]) => who);
 }
 function badWords(s, most, what) {
   if ([...s].length > most) return `${what} is too long. The most is ${most} letters.`;
@@ -116,6 +146,7 @@ export function hasNotes(b) {
  * deps: contract, now(), signed(who, text, signature), canLike(who) is it a wallet in use, authorOf(post),
  * profileOf(who) gives { n, hidden, profile }, profiles([who]) gives { who: profile }, profileFind(words) gives { who: profile },
  * profileSave({ who, n, at, signature, values }) gives 'ok', 'old' or 'slow' (values null: removed), profileReport(who, reason) gives false when there is none,
+ * namesOf(who) gives the protected names this wallet may use,
  * find(hash), profilePicture(hash, bytes) keeps a file, profileTidy([hash]) lets go of files that nothing shows any more.
  * jpegSize and fingerprint come from core.mjs.
  */
@@ -128,6 +159,7 @@ export async function save(a, deps, { jpegSize, fingerprint }) {
   // What was signed has to be exactly what is saved, so nothing is quietly mended here.
   if (values && JSON.stringify(KEYS.map((k) => a.values[k])) !== JSON.stringify(KEYS.map((k) => values[k]))) return no(400, 'Those words have something hidden in them.');
   if (values && isEmpty(values)) return no(400, 'Fill in something first.');
+  if (values) { const e = notYours(values.name, deps.namesOf(a.who)); if (e) return no(403, e); }
   if (Math.abs(now - a.at) > FRESH) return no(400, 'That took too long, or the clock on this device is wrong. Save again.');
   if (!(await deps.signed(a.who, (remove ? removeText : saveText)({ ...a, values, contract: deps.contract }), a.signature))) return no(403, 'Your wallet did not sign that.');
   const had = await deps.profileOf(a.who);
@@ -157,7 +189,7 @@ export async function save(a, deps, { jpegSize, fingerprint }) {
   if (done === 'old') return no(409, 'Your profile was changed somewhere else. Open it again first.');
   return yes({ ok: true, n: a.n }, 201);
 }
-export async function one(who, deps) { return WALLET.test(who ?? '') ? yes(await deps.profileOf(who)) : no(400, 'Whose profile?'); }
+export async function one(who, deps) { return WALLET.test(who ?? '') ? yes({ ...(await deps.profileOf(who)), may: deps.namesOf(who) }) : no(400, 'Whose profile?'); }
 export async function many(q, deps) {
   if (q.has('q')) { const w = tidy(q.get('q')).replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim().slice(0, NAME); return yes({ profiles: [...w].length > 1 ? await deps.profileFind(w) : {} }); }
   const who = [...new Set((q.get('who') ?? '').split(','))];
