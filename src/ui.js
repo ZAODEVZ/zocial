@@ -14,6 +14,7 @@ const PATHS = {
   send: 'M21 3.500L10.500 14M21 3.500l-6.500 17-4-6.500-6.500-4z', back: 'M15 5l-7 7 7 7', play: 'M8 5l11 7-11 7z', pause: 'M8 5v14M16 5v14', more: 'M5 12h.1M12 12h.1M19 12h.1', shut: 'M6 6l12 12M18 6L6 18',
   song: 'M9 18V6l11-2v12M9 18a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0M20 16a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0', dice: 'M5 5h14v14H5zM9 9v.1M15 15v.1M15 9v.1M9 15v.1',
   get: 'M12 4v11M7.500 10.500L12 15l4.500-4.500M5 13v7h14v-7', photo: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.500 9v.1', off: 'M4 5h16v14H4zM4 4l16 16', link: 'M10 14l4-4M8 11l-3 3a3.500 3.500 0 0 0 5 5l3-3M16 13l3-3a3.500 3.500 0 0 0-5-5l-3 3',
+  spot: 'M12 21s6.500-6 6.500-11a6.500 6.500 0 1 0-13 0c0 5 6.500 11 6.500 11zM12 8v.1M12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4', pen: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3',
   again: 'M5 9.500h11a3 3 0 0 1 3 3M8 6.500l-3 3 3 3M19 14.500H8a3 3 0 0 1-3-3M16 11.500l3 3-3 3',
   check: 'M4 12.500l5 5L20 6.500', hide: 'M3 12s3.500-6 9-6 9 6 9 6-3.500 6-9 6-9-6-9-6M4 4l16 16', flag: 'M6 21V4h12l-3 4 3 4H6', out: 'M14 4H5v16h9M10 12h11M17.500 8.500L21 12l-3.500 3.500',
 };
@@ -21,7 +22,9 @@ const PATHS = {
 const shape = (html) => { const t = document.createElement('template'); t.innerHTML = html; return t.content.firstChild; };
 export const icon = (k, full) => shape(`<svg class="i${full ? ' full' : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[k]}"/></svg>`);
 export const sealSvg = (a, fine, gold) => shape(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" aria-hidden="true">${sealOf(a, fine, gold)}</svg>`);
-export const seal = (a) => el('span', { class: 'seal' }, sealSvg(a));
+/** Every small round picture of a wallet. seals.dress puts the picture in that the person chose, when there is one. */
+export const seals = { dress: () => {} };
+export const seal = (a) => { const n = el('span', { class: 'seal', 'data-who': String(a).toLowerCase() }, sealSvg(a)); seals.dress(n, a); return n; };
 export const btn = (label, onclick, c = '') => el('button', { type: 'button', class: `btn ${c}`, textContent: label, onclick });
 export const round = (k, label, onclick, c = '') => el('button', { type: 'button', class: `icon ${c}`, 'aria-label': label, onclick }, icon(k));
 

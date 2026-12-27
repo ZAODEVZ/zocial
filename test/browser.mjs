@@ -45,7 +45,7 @@ try {
     assert.match(await text('.post .said'), /🔥 3\s*🎶 1/);
   });
   await check('nobody can post without a wallet, and connecting shows the address', async () => {
-    assert.ok(!(await has('.inline'))); await press('Connect wallet'); await until(() => has('.meb'), 'connected'); assert.match(await text('.meb'), /0xa1a1…a1a1/i); await until(() => has('.inline'), 'inline');
+    assert.ok(!(await has('.inline'))); await press('Connect wallet'); await until(() => has('.meb'), 'connected'); await until(async () => /Set up your profile/.test(await text('dialog')), 'offers a profile'); await sleep(300); await shot('25-welcome.png'); await press('Close', 'dialog button'); assert.match(await text('.meb'), /0xa1a1…a1a1/i); await until(() => has('.inline'), 'inline');
   });
   await check('likes: the wallet is asked once for a new person, then never for them', async () => {
     const first = `main .post:not(.bone)`, n = () => js(`document.querySelector('${first} .said')?.innerText.replace(/\\s+/g,' ')`);
@@ -270,8 +270,46 @@ try {
   await check('casual: report a post, and never your own', async () => {
     await open('#/casual'); await until(async () => (await posts()) >= 2, 'feed'); await press('Report', 'main .post .del'); await until(() => has('dialog'), 'why'); await press('Spam', 'dialog button'); await until(async () => /The ZAO will look/.test(await text('.toast')), 'sent'); assert.ok((await (await fetch(SITE + 'practice/reports')).json()).some((r) => r.casual && r.reason === 'spam'));
   });
+  // ---------- your own profile ----------
+  const field = (q, v) => js(`(()=>{const x=document.querySelector(${JSON.stringify(q)});x.value=${JSON.stringify(v)};x.dispatchEvent(new Event('input'))})()`);
+  const giveFile = (q, w, h) => js(`(async()=>{const c=document.createElement('canvas');c.width=${w};c.height=${h};const x=c.getContext('2d');for(let i=0;i<${w};i+=40){x.fillStyle='hsl('+i/6+' 70% 45%)';x.fillRect(i,0,40,${h})}x.fillStyle='#fff';x.beginPath();x.arc(${w}/2,${h}/2,Math.min(${w},${h})/3,0,7);x.fill();const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.9)),a=new Uint8Array(await b.arrayBuffer()),n=new TextEncoder().encode('Exif\\0\\0GPS-SECRET-PLACE'),g=new Uint8Array(4+n.length);g.set([255,225,0,n.length+2]);g.set(n,4);const d=new DataTransfer();d.items.add(new File([a.slice(0,2),g,a.slice(2)],'me.jpg',{type:'image/jpeg'}));const i=document.querySelector(${JSON.stringify(q)});i.files=d.files;i.dispatchEvent(new Event('change'))})()`);
+  const YOU = '0x' + 'a1'.repeat(20), api = async (p) => (await fetch(SITE + 'api/' + p)).json();
+  await check('profile: starts filled in, shows what others will see, says what is wrong, and saves with one signature', async () => {
+    await size(1366, 768); await open('#/u/' + YOU); if (!(await has('.meb'))) { await press('Connect', 'button'); await until(() => has('.meb'), 'connected'); await sleep(400); if (await has('dialog')) await press('Close', 'dialog button'); }
+    await until(async () => /Set up your profile/.test(await text('.id .does')), 'offered on your own page'); await press('Set up your profile', '.does button'); await until(() => has('.pform'), 'form');
+    assert.equal(await js(`document.querySelector('#pf-name').value`), 'Test Person'); assert.equal(await js(`document.querySelector('#pf-bio').value`), 'I test things. All day.'); assert.equal(await js(`document.querySelector('#pf-place').value`), 'Kitwe'); assert.match(await text('.ptop'), /Test Person\s*0xa1a1…a1a1/i);
+    await giveFile('#pf-face', 900, 1300); await until(() => has('.id .seal img'), 'picture shown'); await giveFile('#pf-cover', 2000, 1500); await until(() => has('.cover.pic img'), 'cover shown'); assert.ok(await has('.move-face input') && await has('.move-cover input'));
+    await field('#pf-name', 'zaal.eth'); await press('Save', '.psave button'); assert.match(await text('.wrong'), /cannot look like/); assert.ok(!(await has('.toast .spin')));
+    await field('#pf-name', 'Studio Late'); await field('.pform input[type=url]', 'http://bad.example'); await press('Save', '.psave button'); assert.match(await text('.wrong'), /starts with https/); await field('.pform input[type=url]', 'studio.example/late');
+    await press('Pick a song', '.pform button'); await until(() => has('dialog input'), 'songs'); assert.ok(!(await has('dialog .modes'))); await js(`(()=>{const i=document.querySelector('dialog input');i.value='back';i.dispatchEvent(new Event('input'))})()`); await until(() => has('dialog .add'), 'found'); await click('dialog .add'); await until(() => has('.mysong .sp'), 'song on the page');
+    await press('Pick a post', '.pform button'); await until(() => has('dialog'), 'posts'); if (await has('dialog .opt')) await click('dialog .opt'); else await press('Close', 'dialog button');
+    await sleep(400); await shot('26-edit-1366.png'); for (const w of [390, 320]) { await size(w, 780, true); await sleep(350); await js('scrollTo(0,0)'); await sleep(150); await shot(`26-edit-${w}.png`); await js(`document.querySelector('#pf-name').scrollIntoView({block:'center'})`); await sleep(150); await shot(`27-form-${w}.png`); assert.ok(await js('document.documentElement.scrollWidth <= innerWidth'), 'sideways ' + w); } await size(1366, 768);
+    await js(`window.sent=0;window.said='';{const f=window.fetch;window.fetch=(u,o)=>{if(String(o?.body).includes('eth_sendTransaction'))window.sent++;if(String(o?.body).includes('personal_sign'))window.said=JSON.stringify(o.body);return f(u,o)}};0`);
+    await press('Save', '.psave button'); await until(async () => /Your profile is saved/.test(await text('.toast')), 'saved'); assert.equal(await js('window.sent'), 0);
+    const p = (await api('profile?who=' + YOU)); assert.equal(p.n, 1); assert.equal(p.profile.name, 'Studio Late'); assert.deepEqual(p.profile.links, ['https://studio.example/late']);
+    for (const k of ['face', 'cover']) { const b = Buffer.from(await (await fetch(SITE + 'photos/' + p.profile[k] + '.jpg')).arrayBuffer()); assert.ok(b.length > 1000 && b.length < 400_000 && !b.includes('GPS-SECRET'), k); }
+    await until(async () => /Studio Late/.test(await text('.id h1')), 'on the page'); await sleep(500); await shot('28-page-1366.png');
+  });
+  await check('profile: the name and picture show everywhere, always with the wallet beside it', async () => {
+    await until(() => has('.meb .seal img'), 'side'); assert.match(await text('.meb'), /Studio Late\s*0xa1a1…a1a1/i); await open('#/find'); await until(() => has('form.find'), 'find'); await js(`(()=>{const i=document.querySelector('main .find input');i.value='night';i.closest('form').requestSubmit()})()`); await until(async () => /People[\s\S]*Night Desk\s*0x/.test(await text()), 'found by name'); await sleep(200); await shot('29-search.png');
+    await open('#/base'); await until(async () => /Night Desk\s*0x\w{4}…\w{4}/.test(await text()), 'in the feed'); const bad = await js(`[...document.querySelectorAll('.nm')].filter(n=>!/0x|\\.eth/.test(n.innerText)).length`); assert.equal(bad, 0); await sleep(200); await shot('30-feed.png');
+    await open('#/'); await until(() => has('.faces2 .nm'), 'faces'); await sleep(500); await shot('31-home.png');
+  });
+  await check('profile: someone else sees it without Edit, can follow, tip and report it, and what is kept on top is first', async () => {
+    const other = await js(`fetch('api/profiles?q=night').then(r=>r.json()).then(r=>Object.keys(r.profiles)[0])`); await open('#/u/' + other); await until(async () => /Night Desk/.test(await text('.id h1')), 'page'); await until(async () => /Kept on top[\s\S]*Found the hum/.test(await text('.pinned')), 'on top'); assert.doesNotMatch(await text('.id .does'), /Edit|Set up/); assert.match(await text('.id .does'), /Follow[\s\S]*Tip/);
+    for (const [w, h] of [[320, 640], [390, 844], [1366, 768]]) { await size(w, h, w < 500); await sleep(500); await js('scrollTo(0,0)'); await sleep(100); await shot(`32-other-${w}.png`); assert.ok(await js('document.documentElement.scrollWidth <= innerWidth'), 'sideways ' + w); }
+    await click('.cover .r'); await until(() => has('dialog'), 'menu'); await press('Report this profile', 'dialog button'); await until(async () => /What is wrong/.test(await text('dialog')), 'why'); await press('Spam', 'dialog button'); await until(async () => /The ZAO will look/.test(await text('.toast')), 'sent'); assert.ok((await (await fetch(SITE + 'practice/reports')).json()).some((r) => r.profile === other && r.reason === 'spam'));
+    await open('#/tip/' + other); await until(async () => /Night Desk\s*0x/.test(await text('.tp-them')), 'tip page names both'); 
+  });
+  await check('profile: saying no keeps the words, a server that is down breaks nothing, and removing brings the old page back', async () => {
+    await open('#/me'); await until(() => has('.pform'), 'form'); assert.equal(await js(`document.querySelector('#pf-name').value`), 'Studio Late'); await field('#pf-bio', 'Changed words');
+    await fetch(SITE + 'practice/profiles?how=down'); await press('Save', '.psave button'); await until(async () => /Not saved/.test(await text('.toast')), 'says so', 200); assert.equal(await js(`document.querySelector('#pf-bio').value`), 'Changed words');
+    await cdp('Page.navigate', { url: SITE + '?down#/base' }); await until(async () => (await posts()) > 5, 'feed still works'); assert.doesNotMatch(await text(), /Night Desk/); await open('#/me'); await until(async () => /did not open/.test(await text()), 'the editor says so');
+    await fetch(SITE + 'practice/profiles?how=ok'); await press('Try again', 'main button'); await until(() => has('.pform'), 'back'); assert.equal(await js(`document.querySelector('#pf-bio').value`), 'Changed words'); // kept on this device
+    await press('Remove my profile', '.pform button'); await until(() => has('dialog'), 'sure'); await press('Remove it', 'dialog button'); await until(async () => /Your profile is gone/.test(await text('.toast')), 'gone'); assert.equal((await api('profile?who=' + YOU)).profile, null); await until(async () => /0xa1a1…a1a1/i.test(await text('.id h1')), 'today\'s page again'); await size(1280, 900);
+  });
   // The Hypersnap checks break the pretend node on purpose: only those answers from it are left out.
-  await check('no errors on the page', async () => assert.deepEqual(problems.filter((p) => !/favicon|\/photos\/|practice%2Fback-room|practice\.invalid|status of (400|404|503) .*\/(snapnode|bskynode)\//.test(p)), []));
+  await check('no errors on the page', async () => assert.deepEqual(problems.filter((p) => !/favicon|\/photos\/|practice%2Fback-room|practice\.invalid|status of (400|404|503) .*\/(snapnode|bskynode|api\/profile)/.test(p)), []));
   await cdp('Browser.close').catch(() => {});
 } catch (e) { failed++; console.log('STOPPED', e.message); }
 finally { site.kill(); chrome?.kill(); await sleep(800); try { fs.rmSync(profile, { recursive: true, force: true }); } catch {} }

@@ -3,7 +3,8 @@ import { ago, clean } from './text.js';
 import { adder, attached, withAdded } from './attach.js';
 import * as casual from './casual.js';
 import { all, has, note, toggle } from './device.js';
-import { addressOf, named } from './names.js';
+import { addressOf } from './names.js';
+import { tag } from './profile.js';
 import { $, btn, el, icon, option, round, seal, sheet, toast } from './ui.js';
 const TO = { everyone: ['Everyone', 'Anyone who opens Zocial'], friends: ['Friends', 'People on your friends list'], me: ['Only me', 'Nobody else sees it on Zocial'], channel: ['A channel', 'Everyone reading that channel'] };
 const FACE = { everyone: 'face', friends: 'face', me: 'hide', channel: 'talk' };
@@ -41,7 +42,7 @@ export function make(app) {
   function post(p, gone) {
     const mine = p.who === me()?.toLowerCase(), got = attached(clean(p.text)), person = `#/u/${p.who}`;
     const n = el('article', { class: 'post' }, el('a', { class: 'line', href: person, tabIndex: -1, 'aria-hidden': 'true' }, seal(p.who)), el('div', { class: 'body' },
-      el('div', { class: 'who' }, el('a', { href: person, title: p.who }, el('b', { textContent: mine ? 'You' : named(p.who) })), el('time', { textContent: ago(p.at).replace(' ago', ''), title: new Date(p.at * 1000).toLocaleString() })),
+      el('div', { class: 'who' }, el('a', { href: person, title: p.who }, mine ? el('b', { textContent: 'You' }) : tag(p.who)), el('time', { textContent: ago(p.at).replace(' ago', ''), title: new Date(p.at * 1000).toLocaleString() })),
       app.words(p.text, got), got?.node,
       el('div', { class: 'foot' }, el('span', {}, icon(FACE[p.to] ?? 'face'), p.to === 'channel' ? el('a', { href: `#/casual/${p.channel}`, textContent: seenBy(p) }) : seenBy(p)), el('span', {}, mine && el('button', { type: 'button', class: 'del', textContent: 'Delete', onclick: () => remove(p, () => { n.remove(); gone(); }) }), !mine && el('button', { type: 'button', class: 'del', textContent: 'Report', onclick: () => app.report((reason) => casual.report(me(), p.id, reason)) }), p.to === 'everyone' && round('send', 'Share', () => app.share({ words: p.text, casual: true }))))));
     return n;
@@ -106,7 +107,7 @@ export function make(app) {
   async function friends(r, stale) {
     if (!on()) return go('#/casual');
     const err = el('p', { class: 'err', role: 'status' }), inp = el('input', { 'aria-label': 'Wallet address or name', placeholder: 'Wallet address or name', autocapitalize: 'none', autocomplete: 'off', spellcheck: false }), plus = el('button', { textContent: 'Add' }), list = el('section'); let pals = [];
-    const fill = () => list.replaceChildren(...(pals.length ? pals.map((a) => el('div', { class: 'pal' }, seal(a), el('b', { textContent: named(a), title: a }), btn('Remove', async (e) => { e.currentTarget.disabled = true; try { await casual.friend(me(), a, false); pals = pals.filter((x) => x !== a); toast('Removed', 'They cannot read your friends posts now.'); } catch (x) { fail(x, 'Not removed'); } fill(); }))) : [none('Nobody here yet.', 'Add someone and they can read the posts you mark for friends.')]));
+    const fill = () => list.replaceChildren(...(pals.length ? pals.map((a) => el('div', { class: 'pal' }, seal(a), tag(a), btn('Remove', async (e) => { e.currentTarget.disabled = true; try { await casual.friend(me(), a, false); pals = pals.filter((x) => x !== a); toast('Removed', 'They cannot read your friends posts now.'); } catch (x) { fail(x, 'Not removed'); } fill(); }))) : [none('Nobody here yet.', 'Add someone and they can read the posts you mark for friends.')]));
     const add = async (e) => {
       e.preventDefault(); const v = inp.value.trim(); err.textContent = '';
       if (!/^(0x[0-9a-f]{40}|[a-z0-9-]+(\.[a-z0-9-]+)+)$/i.test(v)) { err.textContent = 'That is not a wallet address or a name like zaal.eth.'; return; }

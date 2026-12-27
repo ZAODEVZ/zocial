@@ -17,12 +17,16 @@ import { getAddress } from 'viem';
 import { known, NONE, read, why } from './base.js';
 import * as photo from './photo.js';
 import * as auto from './auto.js';
-import { named, start as startNames } from './names.js';
+import { start as startNames } from './names.js';
+import * as profile from './profile.js';
+import { named, tag } from './profile.js';
+import { dress, make as makeProfile, topOf } from './profile-ui.js';
 import { all, has, note, toggle } from './device.js';
 
 const SMILES = ['🔥', '🎶', '👏', '😂', '💛', '🎧'], PAGE = 20n, SCAN = 300;
 const main = $('main'), phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent)), wide = matchMedia('(min-width: 1000px)');
 const me = () => base.wallet?.address, same = (a, b) => Boolean(a && b) && a.toLowerCase() === b.toLowerCase();
+const wearing = new Set(); // pages that show one person, told when that person's profile comes in
 let hidden = { posts: new Set(), people: new Set() }, view = 0, tidy = [];
 const mineOn = new Map(); // post number -> the reaction this wallet has on it
 const mine = (id) => mineOn.get(id) || auto.mine(id); // on Base, or one of the likes that do not ask
@@ -76,7 +80,7 @@ function acts(p) {
     el('button', { type: 'button', 'aria-label': `Answer. ${p.replies} so far`, onclick: () => go(`#/write/${p.id}`) }, icon('talk'), p.replies > 0n ? String(p.replies) : ''),
     el('button', { type: 'button', 'aria-label': 'Share', onclick: () => share({ id: p.id }) }, icon('send')), keep, tipping.button(p));
 }
-const who = (a) => (same(a, me()) ? 'You' : named(a));
+const who = (a) => (same(a, me()) ? el('b', { textContent: 'You' }) : tag(a));
 function card(p, { quote = true } = {}) {
   const key = { 'data-post': String(p.id) }, person = `#/u/${p.author}`;
   if (hidden.posts.has(String(p.id)) || hidden.people.has(p.author.toLowerCase())) return el('div', { class: 'hid', ...key }, el('span', { textContent: `This post is hidden in this app. It is still on ${base.chain.name}.` }));
@@ -85,7 +89,7 @@ function card(p, { quote = true } = {}) {
   const n = el('article', { class: 'post', ...key },
     el('a', { class: 'line', href: person, tabIndex: -1, 'aria-hidden': 'true' }, seal(p.author)),
     el('div', { class: 'body' },
-      el('div', { class: 'who' }, el('a', { href: person, title: p.author }, el('b', { textContent: who(p.author) })), el('time', { textContent: ago(p.time).replace(' ago', ''), title: new Date(Number(p.time) * 1000).toLocaleString() }), el('a', { class: 'no', href: `#/p/${p.id}`, textContent: `No. ${p.id}` })),
+      el('div', { class: 'who' }, el('a', { href: person, title: p.author }, who(p.author)), el('time', { textContent: ago(p.time).replace(' ago', ''), title: new Date(Number(p.time) * 1000).toLocaleString() }), el('a', { class: 'no', href: `#/p/${p.id}`, textContent: `No. ${p.id}` })),
       parent && el('a', { class: 'quote', href: `#/p/${p.replyTo}`, 'aria-label': `Answering No. ${p.replyTo}` }, seal(parent.author), el('span', { textContent: isGone(parent) ? `No. ${p.replyTo}` : clean(parent.text) || 'A photo' })),
       words(p, got), got?.node, pic && photo.canPhoto() && shot(p), chips(p), acts(p)));
   if (chars(clean(p.text)) < 34 && !got && !pic && !parent) n.classList.add('loud');
@@ -165,7 +169,11 @@ const likes = () => sheet('Likes', (close) => [el('h2', { textContent: 'Likes' }
 }))]);
 
 // ---------- sheets ----------
-async function connect() {
+async function connect(e) {
+  const w = await pickWallet(); if (w && e?.type) people.welcome(); // only after someone pressed Connect, never in the middle of a post or a like
+  return w;
+}
+async function pickWallet() {
   const l = base.choices();
   const kit = (key, name, small) => {
     const b = el('button', { type: 'button', class: 'pick', disabled: true, onclick: () => ready && close(ready) }, el('span', { class: 'w', textContent: name[0] }), el('span', {}, name, el('small', { textContent: 'Getting ready' })));
@@ -182,8 +190,9 @@ async function connect() {
   try { return await base.use(w); } catch (e) { toast('Not connected', e?.code === 4001 ? 'You can try again any time.' : why(e)); return null; }
 }
 const account = () => (me() ? sheet('Your wallet', (close) => [
-  el('div', { class: 'self' }, seal(me()), el('div', {}, el('h2', { textContent: named(me()) }), el('p', { textContent: `Connected on ${base.chain.name}` }))),
+  el('div', { class: 'self' }, seal(me()), el('div', {}, el('h2', {}, tag(me())), el('p', { textContent: `Connected on ${base.chain.name}` }))),
   option('home', 'Your posts', 'Your page, as others see it', () => { close(); go(`#/u/${me()}`); }),
+  profile.works() && option('pen', 'Edit your profile', 'Your picture, name and a few words', () => { close(); go('#/me'); }),
   tipping.works() && option('send', 'Your tips', 'Choose where they go', () => { close(); go('#/split'); }),
   auto.works() && option('face', 'Likes', LIKES[auto.mode()], () => { close(); likes(); }),
   option('link', 'Copy address', 'The full address of this wallet', () => { copy(me(), 'Address copied'); close(); }),
@@ -197,7 +206,7 @@ const menu = (p) => sheet(`Post No. ${p.id}`, (close) => [
 ]);
 const REASONS = [['illegal', 'Against the law'], ['private', 'Shares someone’s private life'], ['hate', 'Hate or threats'], ['spam', 'Spam or a scam'], ['stolen', 'Someone else’s work']];
 /** send(reason) sends it. Only the post and the reason go, not who sent it. */
-const reportOn = (send) => sheet('Report', (close) => [el('h2', { textContent: 'What is wrong with it?' }), el('p', { textContent: 'We only keep the post number and the reason, not who sent it.' }), ...REASONS.map(([k, t]) => option('flag', t, '', async () => {
+const reportOn = (send, kept = 'We only keep the post number and the reason, not who sent it.') => sheet('Report', (close) => [el('h2', { textContent: 'What is wrong with it?' }), el('p', { textContent: kept }), ...REASONS.map(([k, t]) => option('flag', t, '', async () => {
   close(); let ok = false; try { ok = (await send(k)) !== false; } catch (e) { console.warn(e); }
   toast(ok ? 'Thank you. The ZAO will look at it' : 'That did not send', ok ? '' : 'Try again in a moment.');
 }))]);
@@ -236,7 +245,7 @@ let fresh = false; // someone answered you
 function frame(r) {
   const small = ['casual', 'small', 'friends'].includes(r.page), sn = ['snap', 'cast', 'snapwrite', 'snapon'].includes(r.page), sky = ['bsky', 'bskypost'].includes(r.page), pen = sn ? '#/snapwrite' : small ? '#/small' : '#/write', homeAt = sn ? '#/snap' : sky ? '#/bsky' : small ? '#/casual' : '#/';
   const on = { latest: 'home', following: 'home', music: 'home', people: 'home', battles: 'home', base: 'home', casual: 'home', snap: 'home', bsky: 'home', find: 'find', saved: 'keep', answers: 'bell' }[r.page] ?? (r.page === 'person' && same(r.address, me()) ? 'me' : '');
-  const full = ['write', 'done', 'photo', 'small', 'tip', 'split', 'snapwrite', 'snapon'].includes(r.page);
+  const full = ['write', 'done', 'photo', 'small', 'tip', 'split', 'me', 'snapwrite', 'snapon'].includes(r.page);
   document.body.className = full ? '' : `app${on === 'home' ? ' home' : ''}${r.page === 'post' ? ' has-answer' : ''}`;
   document.body.classList.toggle('casual', small); document.body.classList.toggle('snap', sn); document.body.classList.toggle('bsky', sky); player.tune.paint();
   main.className = '';
@@ -245,7 +254,7 @@ function frame(r) {
   const get = canGet() && el('button', { type: 'button', class: 'getit', onclick: getApp }, icon('get'), 'Get the app');
   $('.side').replaceChildren(logo(), item('home', 'Home', homeAt), item('find', 'Find', '#/find'), item('bell', 'Answers to you', '#/answers'), item('keep', 'Saved', '#/saved'),
     me() ? el('a', { class: 'btn gold', href: pen, textContent: 'Write' }) : btn('Connect wallet', connect, 'gold'), get || '',
-    me() ? el('button', { type: 'button', class: 'meb', onclick: account }, seal(me()), el('span', {}, named(me()), el('small', { textContent: 'Your wallet' }))) : '');
+    me() ? el('button', { type: 'button', class: 'meb', onclick: account }, seal(me()), el('span', {}, tag(me()), el('small', { textContent: 'Your wallet' }))) : '');
   const tab = (k, label, href, c = '') => el('a', { href, 'aria-label': label, class: `${c}${k === on ? ' on' : ''}`, 'aria-current': k === on ? 'page' : null }, icon(k));
   $('.dock').replaceChildren(tab('home', 'Home', homeAt), tab('find', 'Find', '#/find'), tab('plus', 'Write', pen, 'new'), tab('keep', 'Saved', '#/saved'),
     me() ? el('a', { href: `#/u/${me()}`, 'aria-label': 'You', class: on === 'me' ? 'on' : '' }, seal(me())) : el('button', { type: 'button', 'aria-label': 'Connect wallet', onclick: connect }, icon('face')));
@@ -290,7 +299,7 @@ const rank = (p) => el('a', { class: 'rank', href: `#/p/${p.id}` }, seal(p.autho
 const top = (posts, n) => posts.filter((p) => p.replies > 0n && !isGone(p)).sort((a, b) => Number(b.replies - a.replies) || Number(b.id - a.id)).slice(0, n);
 const lucky = () => el('button', { type: 'button', class: 'lucky', onclick: async () => { try { const n = Number(await read('count')); if (n) go(`#/p/${1 + Math.floor(Math.random() * n)}`); else toast('No posts yet'); } catch (e) { toast('Not now', why(e)); } } }, el('b', {}, 'Open a post', el('br'), 'from the past'), icon('dice'));
 function searchBox(value = '') {
-  const i = el('input', { type: 'search', value, placeholder: 'Words, wallet or number', 'aria-label': 'Words, wallet or number', enterKeyHint: 'search' });
+  const i = el('input', { type: 'search', value, placeholder: 'Words, names or a number', 'aria-label': 'Words, names, a wallet or a number', enterKeyHint: 'search' });
   return el('form', { class: 'find', role: 'search', onsubmit: (e) => { e.preventDefault(); search(i.value.trim()); } }, icon('find'), i);
 }
 let looking = '';
@@ -307,7 +316,11 @@ async function paintAside(r) {
 }
 
 const casual = makeCasual({ main, go, me, connect, logo, none, share, words, why, report: reportOn, show: () => show(), hidden: (who) => hidden.people.has(who) || has('muted', who) });
-const tipping = makeTipping({ base, me, connect, go, back: () => back(), named, why, tidy, faceOf: async (a) => (base.chain.practice && !base.cfg.real ? null : ofWallet(a)) });
+const tipping = makeTipping({ base, me, connect, go, back: () => back(), named: profile.called, why, tidy, faceOf: async (a) => {
+  const p = profile.of(a) ?? (profile.works() ? (await profile.mine(a).catch(() => null))?.profile : null), far = base.chain.practice && !base.cfg.real ? null : await ofWallet(a).catch(() => null);
+  const face = p?.face ? (await photo.load(p.face).catch(() => null))?.url : ''; return p || far ? { handle: far?.handle ?? '', name2: p?.name ?? '', face: face || far?.face || '' } : null;
+} });
+const people = makeProfile({ main, go, me, connect: () => connect(), none, why, same });
 const feed = makeFeed({ main, snap: () => snapSide, go, me, card, ready, share, none, tabs, isGone, hidden, broken: (e, again) => broken(e, again), bones: (n) => bones(n), show: () => show() });
 const snapSide = makeSnap({ main, go, me, connect, logo, none, why, modes: casual.modes, says: casual.says, back: () => back(), show: () => show(), face: feed.face, cast: feed.cast, look: feed.look, hidden: feed.hidden });
 const bskySide = makeBsky({ main, go, logo, none, modes: casual.modes, says: casual.says, back: () => back(), show: () => show(), sky: feed.sky, look: feed.look, hidden: feed.skyHidden });
@@ -348,7 +361,7 @@ const pages = {
       if (check) base.recordOf(p).then((u) => { check.href = u; });
       dots.replaceWith(round('more', 'More', () => menu(p)));
       top.replaceChildren(el('article', { class: 'main-post', 'data-post': String(p.id) },
-        el('a', { class: 'who', href: `#/u/${p.author}` }, seal(p.author), el('span', {}, el('b', { textContent: who(p.author) }), el('time', { textContent: ago(p.time), title: new Date(Number(p.time) * 1000).toLocaleString() }))),
+        el('a', { class: 'who', href: `#/u/${p.author}` }, seal(p.author), el('span', {}, who(p.author), el('time', { textContent: ago(p.time), title: new Date(Number(p.time) * 1000).toLocaleString() }))),
         parent && el('a', { class: 'quote', href: `#/p/${p.replyTo}` }, seal(parent.author), el('span', { textContent: isGone(parent) ? `No. ${p.replyTo}` : clean(parent.text) || 'A photo' })),
         words(p, got), got?.node, photoOf(p) && photo.canPhoto() && shot(p), chips(p),
         el('p', { class: 'stamp' }, `${where()}, ${day(p.time)}. `, check), acts(p)));
@@ -363,8 +376,17 @@ const pages = {
     const a = r.address, own = same(a, me()), facts = el('div', { class: 'facts' }), year = el('div', { class: 'year' }), box = el('section');
     const follow = () => { const on = has('following', a); return btn(on ? 'Following' : 'Follow', (e) => { const now = toggle('following', a); e.currentTarget.replaceWith(follow()); toast(now ? 'Following' : 'Not following any more', 'Kept on this device only.'); }, on ? '' : 'white'); };
     const bar = el('nav', { class: 'tabs', 'aria-label': 'Their posts' });
-    main.replaceChildren(el('div', { class: 'cover' }, sealSvg(a, true), round('back', 'Back', back, 'l'), round('more', 'More', () => sheet('This wallet', (close) => [option('link', 'Copy link', 'To this page', () => { close(); copy(location.href, 'Link copied'); }), option('link', 'Copy address', a, () => { close(); copy(a, 'Address copied'); }), !own && option('hide', has('muted', a) ? 'Show this person again' : 'Hide this person', 'Only for you, on this device', () => { close(); toggle('muted', a); show(); })]), 'r')),
-      el('section', { class: 'id' }, el('div', { class: 'row' }, seal(a), own ? btn('Wallet', account, 'white') : follow(), !own && tipping.works() && el('a', { class: 'tipbtn', href: `#/tip/${a}`, textContent: 'Tip' })), el('h1', { textContent: named(a), title: a }), facts, year), bar, box);
+    const menu2 = () => sheet('This wallet', (close) => [own && profile.works() && option('pen', 'Edit your profile', '', () => { close(); go('#/me'); }), option('link', 'Copy link', 'To this page', () => { close(); copy(location.href, 'Link copied'); }), option('link', 'Copy address', a, () => { close(); copy(a, 'Address copied'); }), !own && option('hide', has('muted', a) ? 'Show this person again' : 'Hide this person', 'Only for you, on this device', () => { close(); toggle('muted', a); show(); }),
+      !own && profile.of(a) && option('flag', 'Report this profile', 'The picture, the name or the words', () => { close(); reportOn((reason) => profile.report(a, reason), 'We only keep the wallet and the reason, not who sent it.'); })]);
+    const edit = own && profile.works() && btn(profile.of(a) ? 'Edit profile' : 'Set up your profile', () => go('#/me'), 'white');
+    const top = topOf(a, [own ? edit || btn('Wallet', account, 'white') : follow(), !own && tipping.works() && el('a', { class: 'tipbtn', href: `#/tip/${a}`, textContent: 'Tip' })], [round('back', 'Back', back, 'l'), round('more', 'More', menu2, 'r')]), pinned = el('section', { class: 'pinned' });
+    $('.id', top).append(facts, year); main.replaceChildren(top, pinned, bar, box);
+    const wear = () => {
+      const p = has('muted', a) ? null : profile.of(a); dress(top, a, p); if (edit) edit.textContent = p ? 'Edit profile' : 'Set up your profile';
+      if (!p?.pin) return pinned.replaceChildren();
+      const id = BigInt(p.pin); read('get', [id]).then(async (q) => { if (stale() || !same(q.author, a)) return; await ready([q]); if (!stale() && profile.of(a)?.pin === p.pin) pinned.replaceChildren(el('p', { class: 'pinl' }, icon('keep', true), 'Kept on top'), card(q)); }).catch(() => {});
+    };
+    wear(); const heard = (k) => { if (same(k, a) && !stale()) { wear(); document.title = `${named(a)} | Zocial`; } }; wearing.add(heard); tidy.push(() => wearing.delete(heard));
     box.replaceChildren(...bones(2));
     try {
       const total = Number(await read('countBy', [a])), jobs = [];
@@ -386,7 +408,8 @@ const pages = {
   async find(r, stale) {
     const box = el('section'), q = looking; main.replaceChildren(el('header', { class: 'top' }, el('div', { class: 'bar' }, el('h1', { textContent: 'Find' }))), searchBox(q), box);
     if (!q) box.append(lucky());
-    const rest = el('section'); box.append(rest); rest.replaceChildren(...bones(2));
+    const rest = el('section'), folk = el('section'); box.append(folk, rest);
+    if (q) profile.search(q).then((l) => { const go2 = l.filter((a) => !hidden.people.has(a) && !has('muted', a)); if (!stale() && go2.length) folk.replaceChildren(el('h2', { class: 'h', textContent: 'People' }), el('div', { class: 'faces' }, go2.map((a) => el('a', { href: `#/u/${a}` }, seal(a), tag(a))))); }).catch(() => {}); rest.replaceChildren(...bones(2));
     try {
       const s = await recent(); if (stale()) return;
       if (q) {
@@ -400,7 +423,7 @@ const pages = {
       const counts = s.total > SCAN ? await Promise.all(people.map((a) => read('countBy', [a]))) : people.map((a) => BigInt(by.get(a)));
       if (stale()) return;
       const fresh = people.filter((a, i) => counts[i] === BigInt(by.get(a))), t = top(s.posts, 10);
-      rest.replaceChildren(...(fresh.length ? [el('h2', { class: 'h', textContent: 'New here' }), el('div', { class: 'faces' }, fresh.map((a) => el('a', { href: `#/u/${a}` }, seal(a), named(a))))] : []), ...(t.length ? [el('h2', { class: 'h', textContent: 'Most answered' }), some(s) || '', ...t.map(rank)] : []));
+      rest.replaceChildren(...(fresh.length ? [el('h2', { class: 'h', textContent: 'New here' }), el('div', { class: 'faces' }, fresh.map((a) => el('a', { href: `#/u/${a}` }, seal(a), tag(a))))] : []), ...(t.length ? [el('h2', { class: 'h', textContent: 'Most answered' }), some(s) || '', ...t.map(rank)] : []));
       if (!rest.childElementCount) rest.append(none('Nobody here yet.', 'The first posts will show here.'));
     } catch (e) { if (!stale()) rest.replaceChildren(broken(e, show)); }
   },
@@ -436,7 +459,7 @@ const pages = {
   },
   casual: (r, stale) => casual.feed(r, stale), small: (r, stale) => casual.write(r, stale), friends: (r, stale) => casual.friends(r, stale),
   snap: (r, stale) => snapSide.read(r, stale), cast: (r, stale) => snapSide.one(r, stale), snapwrite: (r, stale) => snapSide.write(r, stale), snapon: (r, stale) => snapSide.turnOn(r, stale), bsky: (r, stale) => bskySide.read(r, stale), bskypost: (r, stale) => bskySide.one(r, stale),
-  tip: (r, stale) => tipping.page(r, stale), split: (r, stale) => tipping.split(r, stale),
+  tip: (r, stale) => tipping.page(r, stale), split: (r, stale) => tipping.split(r, stale), me: (r, stale) => people.page(r, stale),
   write: writePage,
   done: donePage,
 };
@@ -559,7 +582,7 @@ async function show() {
   const at = ++view, r = route(location.hash), stale = () => at !== view;
   for (const f of tidy.splice(0)) f(); quickFor = null; $('.picker')?.remove();
   if (r.page !== 'find') looking = '';
-  document.title = { post: `No. ${r.id} | Zocial`, person: `${named(r.address ?? '')} | Zocial`, find: 'Find | Zocial', saved: 'Saved | Zocial', casual: 'Casual | Zocial', small: 'Write | Zocial', friends: 'Friends list | Zocial', snap: 'Hypersnap | Zocial', cast: 'Post | Zocial', snapwrite: 'Write | Zocial', snapon: 'Hypersnap | Zocial', bsky: 'Bluesky | Zocial', bskypost: 'Post | Zocial', answers: 'Answers to you | Zocial', write: 'Write | Zocial', done: `No. ${r.id} | Zocial`, tip: 'Tip | Zocial', split: 'Your tips | Zocial' }[r.page] ?? 'Zocial: words on Base';
+  document.title = { post: `No. ${r.id} | Zocial`, person: `${named(r.address ?? '')} | Zocial`, find: 'Find | Zocial', saved: 'Saved | Zocial', casual: 'Casual | Zocial', small: 'Write | Zocial', friends: 'Friends list | Zocial', snap: 'Hypersnap | Zocial', cast: 'Post | Zocial', snapwrite: 'Write | Zocial', snapon: 'Hypersnap | Zocial', bsky: 'Bluesky | Zocial', bskypost: 'Post | Zocial', answers: 'Answers to you | Zocial', write: 'Write | Zocial', done: `No. ${r.id} | Zocial`, tip: 'Tip | Zocial', split: 'Your tips | Zocial', me: 'Edit your profile | Zocial' }[r.page] ?? 'Zocial: words on Base';
   frame(r);
   if (!base.cfg.address) { main.replaceChildren(tabs('latest'), none('Zocial is not on Base yet.', 'The feed opens as soon as it is.')); return; }
   await pages[r.page](r, stale);
@@ -574,6 +597,8 @@ async function start() {
   if (base.chain.practice || base.chain.test) { $('#mode').hidden = false; $('#mode').textContent = base.chain.practice ? 'Practice mode. Nothing here goes on Base. It is wiped when practice closes.' : 'Test version, on Base Sepolia. Posts here use free test ETH.'; }
   base.onWallet(() => { mineOn.clear(); auto.forget(); fresh = false; const r = route(location.hash); if (!['write', 'small', 'snapwrite'].includes(r.page) || (r.page === 'snapwrite' && !snapSide.self()) || (r.page === 'small' && !casualSide.ready(me()))) show(); listen(); });
   base.onTap((name, text) => sheet(`Sign with ${name}`, (close) => [el('h2', { textContent: `Sign with ${name}` }), el('p', { textContent: text ?? 'Check that it says 0 ETH plus a small network fee, then confirm.' }), btn(`Open ${name}`, () => close(true), 'gold')]));
+  const plainText = (from, to) => { const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); for (let n; (n = w.nextNode());) if (n.data.includes(from) && !n.data.includes(to) && !n.parentElement.closest('.nm, .ptop, .pform, .proof, .tp, .words, .says2, .quote, .t, textarea, .rank p')) n.data = n.data.replaceAll(from, to); };
+  profile.onChange((k, p) => { if (p?.name) plainText(profile.proof(getAddress(k)), named(getAddress(k))); for (const f of wearing) f(k); });
   startNames(base.chain.practice, (a, name) => { // put the name where the short address is, but never inside someone's words
     const from = short(a.length === 42 ? getAddress(a) : a), w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let n; (n = w.nextNode());) if (n.data.includes(from) && !n.parentElement.closest('.words, .says2, .quote, .t, textarea, .rank p')) n.data = n.data.replaceAll(from, name);

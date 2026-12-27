@@ -31,3 +31,9 @@ export async function addressOf(name) {
   if (!on) throw new Error('Names do not work in practice. Use a wallet address.');
   return (await client.getEnsAddress({ name: name.toLowerCase() }))?.toLowerCase() ?? '';
 }
+/** What the owner of an ENS name wrote about themselves: { name, bio, link, pic }, or null. */
+export async function records(a) {
+  if (!on) return null; const name = fitName(await client.getEnsName({ address: a })); if (!name) return null;
+  const [bio, link, pic] = await Promise.all(['description', 'url', 'avatar'].map((key) => client.getEnsText({ name, key }).catch(() => ''))), web = (u) => (/^https:\/\//.test(u ?? '') ? u : '');
+  return { name: name.replace(/\.eth$/, ''), bio: bio ?? '', link: web(link), pic: web(pic) };
+}

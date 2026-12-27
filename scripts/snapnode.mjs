@@ -41,6 +41,7 @@ export function makeNode({ you, now }) {
       if (method === 'POST') { try { return path === '/v1/submitMessage' ? await take(body) : [404, {}]; } catch (e) { return [400, { details: e.message }]; } }
       switch (path) {
         case '/v2/farcaster/user/custody-address': return q.get('custody_address') === you ? [200, { user: { fid: 777, custody_address: you } }] : [404, {}];
+        case '/v2/farcaster/user/bulk-by-address': return q.get('addresses') === you ? [200, { [you]: [{ username: 'tester', display_name: 'Test Person', profile: { bio: { text: 'I test things.\nAll day.' }, location: { address: { city: 'Kitwe' } } }, url: 'https://tester.example/', verified_addresses: { eth_addresses: [you] } }] }] : [404, {}];
         case '/v1/signer': { const k = keys.get(`${fid}${q.get('signer').slice(2)}`); return k && k.shows < 1 ? [200, { signer: { key: q.get('signer'), fid } }] : [404, {}]; }
         case '/v1/userDataByFid': { const u = users[fid]; return page(u?.[0] ? [['USERNAME', u[0]], ['DISPLAY', u[1]]].map(([t, value]) => ({ data: { userDataBody: { type: `USER_DATA_TYPE_${t}`, value } } })) : []); }
         case '/v1/userNameProofByName': { const u = Object.entries(users).find(([, [h]]) => h && h === q.get('name')); return u ? [200, { fid: Number(u[0]) }] : [404, {}]; }

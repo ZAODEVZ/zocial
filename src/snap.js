@@ -56,14 +56,14 @@ export function person(fid) {
   }
   return people.get(fid);
 }
-/** The Farcaster account that proved this wallet is its own: { handle, face }, or null. Only for showing: money never goes by this. */
+/** The Farcaster account that proved this wallet is its own: { handle, face, and what they wrote about themselves }, or null. Only for showing: money never goes by this. */
 const wallets = new Map();
 export function ofWallet(a) {
   const k = String(a).toLowerCase();
   if (!wallets.has(k)) {
     const p = ask(NODES.Hypersnap, `/v2/farcaster/user/bulk-by-address?addresses=${k}`).then((r) => {
       const l = Array.isArray(r?.users) ? r.users : Object.values(r ?? {}).flat(), u = l.find((x) => x?.verified_addresses?.eth_addresses?.some((e) => String(e).toLowerCase() === k)), handle = clean(u?.username ?? '');
-      return /^[a-z0-9][a-z0-9.-]{0,39}$/.test(handle) ? { handle, face: small(u.pfp_url, 900) } : null;
+      return /^[a-z0-9][a-z0-9.-]{0,39}$/.test(handle) ? { handle, face: small(u.pfp_url, 900), pic: small(u.pfp_url, 900) && u.pfp_url, cover: small(u.profile?.banner?.url, 1500) && u.profile.banner.url, name: clean(u.display_name ?? ''), bio: clean(u.profile?.bio?.text ?? ''), place: clean(u.profile?.location?.address?.city ?? ''), link: String(u.url ?? '') } : null;
     }); wallets.set(k, p); p.catch(() => wallets.delete(k));
   }
   return wallets.get(k);

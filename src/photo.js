@@ -1,5 +1,6 @@
 // Photos: made smaller on the writer's own device, then sent after the post is on Base. Every photo shown is checked against its fingerprint.
 import { cfg, read } from './base.js';
+import { small } from './snap.js';
 export const canPhoto = () => Boolean(cfg.api && cfg.photos);
 export const hashOf = async (blob) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()))].map((x) => x.toString(16).padStart(2, '0')).join('');
 const LIMIT = 500_000, shown = new Map(); // hash -> promise of { url, width, height }
@@ -64,4 +65,21 @@ export async function finishWaiting() {
     if (p) await send(w.hash, w.blob, p.id, 2);
     else if (mine && Date.now() - w.at > 86_400_000) await drop(w.hash); // it was never posted
   }
+}
+
+// ---------- pictures for a profile ----------
+/** A file somebody chose, or the address of their own public picture somewhere else, ready to draw. */
+export async function open(file, remote) {
+  if (!remote) { try { return await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch { throw new Error('This browser cannot open that file. Try a JPG or PNG photo.'); } }
+  for (const url of [small(file, 1500), `https://wsrv.nl/?url=${encodeURIComponent(file)}&w=1500&we&output=jpg`]) {
+    try { const i = new Image(); i.crossOrigin = 'anonymous'; await new Promise((ok, no) => { i.onload = ok; i.onerror = no; i.src = url; }); return await createImageBitmap(i); } catch { /* the next one */ }
+  }
+  throw new Error('That picture is not there any more.');
+}
+/** Fills a frame of this size and drops the rest. at: 0 to 1, which part to keep. Drawing it again drops everything hidden in the file. */
+export async function fill(bmp, w, h, at, most) {
+  const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = w; c.height = h; x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.imageSmoothingQuality = 'high';
+  const s = Math.max(w / bmp.width, h / bmp.height), dw = bmp.width * s, dh = bmp.height * s; x.drawImage(bmp, (w - dw) * at, (h - dh) * at, dw, dh);
+  for (const q of [0.86, 0.76, 0.66, 0.5, 0.35]) { const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', q)); if (blob && blob.size <= most) { const hash = await hashOf(blob); keep(hash, blob, w, h); return { blob, hash }; } }
+  throw new Error('That picture is too big. Try another one.');
 }

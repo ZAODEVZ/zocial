@@ -37,10 +37,20 @@ const casual = [[5, 3, 'Anyone else still up?', 'everyone', null, 4], [4, 2, 'Ro
 const cover = 'https://practice.invalid/cover.jpg', songs = [{ songs: [['Back Room', 'Practice One', 40], ['A Rather Long Name For A Song', 'Practice Two', 1200]].map(([title, artist, plays], i) => ({ title, artist, plays, artwork: cover, embedUrl: `https://www.songchainn.com/embed/practice/song-${i}`, audioUrl: 'https://practice.invalid/song.mp3' })) }];
 const library = [{ n: 1, topic: 'fractals', title: '1 - What a practice fractal is', goal: 'A practice answer: small groups talk, then rank who helped most.', path: 'research/fractals/1-practice/', text: '' }];
 const battles = [{ url: 'https://wavewarz.info/battles/1', live: false, winnerSide: 'artist2', createdAt: new Date(Date.now() - 36e5).toISOString(), factors: { pollVotesArtist1: 1, pollVotesArtist2: 4 }, artist1: { name: 'Back Room', artistName: 'Practice One', albumArtUrl: cover, volumeSol: 0.5 }, artist2: { name: 'Front Room', artistName: 'Practice Two', albumArtUrl: cover, volumeSol: 0.4 } }];
+const profiles = new Map(), loose = new Set(), seenAs = (who) => { const v = profiles.get(who)?.values; return v ? { ...v, face: photos.get(v.face) ? v.face : '', cover: photos.get(v.cover) ? v.cover : '' } : null; };
+profiles.set(pal(8), { n: 1, values: { name: 'Night Desk', bio: 'Sound for small rooms. Doors at eight, home by two.', place: 'Livingstone', links: ['https://thezao.com/'], song: 'https://audius.co/practice/back-room-take-nine', pin: 10, face: '', cover: '' } });
+let profilesDown = false;
 const deps = {
   photoOf: async (post) => { if (BigInt(post) > (await chain.call(YOU, 'count')).value) return null; const { photo } = (await chain.call(YOU, 'get', [BigInt(post)])).value; return photo === NONE ? '' : photo; },
-  find: async (hash) => (photos.has(hash) ? { down: photos.get(hash) === null } : null),
-  save: async (hash, bytes) => { photos.set(hash, bytes); },
+  find: async (hash) => (photos.has(hash) ? { down: photos.get(hash) === null, loose: loose.has(hash) } : null),
+  save: async (hash, bytes) => { photos.set(hash, bytes); loose.delete(hash); },
+  // Profiles, with the same rules as profile_save and profiles_of in the database.
+  profileOf: async (who) => ({ n: profiles.get(who)?.n ?? 0, hidden: false, profile: seenAs(who) }), profiles: async (l) => Object.fromEntries(l.map((w) => [w, seenAs(w)]).filter(([, p]) => p)),
+  profileFind: async (w) => Object.fromEntries([...profiles].filter(([, p]) => p.values?.name.toLowerCase().includes(w.toLowerCase())).map(([k]) => [k, seenAs(k)])),
+  profileSave: async (p) => { const had = profiles.get(p.who); if (had?.n === p.n && had.signature === p.signature) return 'ok'; if (p.n !== (had?.n ?? 0) + 1) return 'old'; profiles.set(p.who, p); return 'ok'; },
+  profileReport: async (who, reason) => { if (!seenAs(who)) return false; reports.push({ profile: who, reason }); return true; },
+  profilePicture: async (hash, bytes) => { if (!photos.has(hash)) loose.add(hash); photos.set(hash, bytes); },
+  profileTidy: async (l) => { for (const h of l) if (loose.has(h) && photos.get(h) && ![...profiles.values()].some((p) => p.values?.face === h || p.values?.cover === h)) { photos.delete(h); loose.delete(h); } },
   report: async (post, reason) => { reports.push({ post, reason }); },
   hidden: async () => ({ posts: [], people: [] }),
   contract: chain.address, now: () => Date.now(), canLike: async () => true,
@@ -120,6 +130,8 @@ http.createServer(async (req, res) => {
   if (url.pathname === '/practice/bsky') { sky.set(url.searchParams.get('how')); return reply(200, TYPES['.json'], '{}'); }
   if (url.pathname.startsWith('/bskynode/')) { const [code, body] = sky.handle(url.pathname, url.searchParams); return reply(code, TYPES['.json'], JSON.stringify(body)); }
   if (url.pathname.startsWith('/snapnode/')) { const parts = []; for await (const c of req) parts.push(c); const [code, body] = await node.handle(req.method, url.pathname.slice(9), url.searchParams, Buffer.concat(parts)); return reply(code, TYPES['.json'], JSON.stringify(body)); }
+  if (url.pathname === '/practice/profiles') { profilesDown = url.searchParams.get('how') === 'down'; return reply(200, TYPES['.json'], '{}'); }
+  if (profilesDown && url.pathname.startsWith('/api/profile')) return reply(503, TYPES['.json'], '{"error":"Practice: the server is down."}');
   if (url.pathname.startsWith('/api/')) {
     const r = await handle(new Request(url.href, { method: req.method, headers: { 'content-type': 'application/octet-stream' }, body: req.method === 'POST' ? req : undefined, duplex: 'half' }), deps);
     res.writeHead(r.status, Object.fromEntries(r.headers)); return res.end(await r.text());

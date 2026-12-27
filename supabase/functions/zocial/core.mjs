@@ -6,6 +6,7 @@
 //   POST /allow /like /off, GET /likes?ids=1,2&who=0x...   likes without asking each time, see likes.mjs
 //   GET /casual, POST /casual-open /casual /casual-report   posts that are not on Base, see casual.mjs
 //   GET  /clip?url=...    a post from another app, to show inside one of ours, see clip.mjs
+//   GET /profile /profiles, POST /profile /profile-report   what people put on their own page, see profile.mjs
 //   GET  /find?in=songs&q=...    Sparkz songs, Hearths and tools to put in a post, see find.mjs
 // There is no password or key to steal: the proof is the post itself, which its writer signed and paid for.
 import * as casual from './casual.mjs';
@@ -13,6 +14,7 @@ import { REASONS } from './casual.mjs';
 import { clip } from './clip.mjs';
 import { feed, find } from './find.mjs';
 import * as likes from './likes.mjs';
+import * as profile from './profile.mjs';
 export const MAX_PHOTO = 600_000;
 export { REASONS };
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'content-type' };
@@ -47,7 +49,7 @@ const postNumber = (x) => (/^[1-9]\d{0,14}$/.test(String(x)) ? String(x) : null)
 
 /**
  * deps: photoOf(post) gives the fingerprint on Base ('' for none, null when there is no such post),
- * find(hash) gives null or { down }, save(hash, bytes, post), report(post, reason), hidden() gives { posts, people }.
+ * find(hash) gives null or { down, loose } (loose: only a profile shows it so far, no post), save(hash, bytes, post), report(post, reason), hidden() gives { posts, people }.
  */
 export async function handle(request, deps) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
@@ -69,7 +71,7 @@ export async function handle(request, deps) {
       if (!size || !size.width || !size.height || size.width > 4096 || size.height > 4096) return reply(415, { error: 'That is not a photo we can take.' });
       const hash = await fingerprint(bytes), had = await deps.find(hash);
       if (had?.down) return reply(410, { error: 'This photo was taken down.' });
-      if (had) return reply(200, { hash });
+      if (had && !had.loose) return reply(200, { hash });
       const onBase = await deps.photoOf(post);
       if (onBase === null) return reply(404, { error: 'That post is not on Base yet.' });
       if (onBase.replace(/^0x/, '').toLowerCase() !== hash) return reply(403, { error: 'This is not the photo of that post.' });
@@ -99,6 +101,13 @@ export async function handle(request, deps) {
       const raw = await read(request, 16_000);
       let ask = null; try { ask = JSON.parse(new TextDecoder().decode(raw)); } catch { /* the rules refuse it */ }
       const r = await ({ casual: casual.ask, 'casual-open': casual.start, 'casual-report': casual.report })[what](ask, deps); return reply(r.status, r.body);
+    }
+    if (what === 'profiles' && request.method === 'GET') { const r = await profile.many(url.searchParams, deps); return reply(r.status, r.body); }
+    if (what === 'profile' && request.method === 'GET') { const r = await profile.one(url.searchParams.get('who'), deps); return reply(r.status, r.body); }
+    if (['profile', 'profile-report'].includes(what) && request.method === 'POST') {
+      const raw = await read(request, what === 'profile' ? 900_000 : 500); if (!raw) return reply(413, { error: 'That is too big.' });
+      let ask = null; try { ask = JSON.parse(new TextDecoder().decode(raw)); } catch { /* the rules refuse it */ }
+      const r = what === 'profile' ? await profile.save(ask, deps, { jpegSize, fingerprint }) : await profile.report(ask, deps); return reply(r.status, r.body);
     }
     return reply(404, { error: 'Nothing here.' });
   } catch (e) {

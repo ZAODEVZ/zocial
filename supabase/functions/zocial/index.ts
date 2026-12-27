@@ -16,6 +16,8 @@ const abi = parseAbi([
 ]);
 type Allow = { who: string; person: string; device: string; until: number; signature: string };
 type Like = { who: string; post: number; kind: number; at: number; device: string; signature: string };
+type Values = { name: string; bio: string; place: string; links: string[]; song: string; pin: number; face: string; cover: string };
+type Profile = { who: string; n: number; at: number; signature: string; values: Values | null };
 const ok = <T>({ data, error }: { data: T; error: unknown }) => { if (error) throw error; return data; };
 
 const deps = {
@@ -59,15 +61,30 @@ const deps = {
     return /^0x0+$/.test(photo) ? '' : photo;
   },
   async find(hash: string) {
-    const row = ok(await db.from('photos').select('taken_down_at').eq('hash', hash).maybeSingle()) as { taken_down_at: string | null } | null;
-    return row && { down: row.taken_down_at !== null };
+    const row = ok(await db.from('photos').select('taken_down_at, post_id').eq('hash', hash).maybeSingle()) as { taken_down_at: string | null; post_id: number | null } | null;
+    return row && { down: row.taken_down_at !== null, loose: row.post_id === null };
   },
   async save(hash: string, bytes: Uint8Array, post: string) {
     // The file goes first, so a row never points at a file that is not there. Sending the same file twice does no harm.
     ok(await db.storage.from('photos').upload(`${hash}.jpg`, bytes, { contentType: 'image/jpeg', cacheControl: '86400', upsert: true }));
-    ok(await db.from('photos').upsert({ hash, post_id: Number(post), bytes: bytes.length }, { onConflict: 'hash', ignoreDuplicates: true }));
+    ok(await db.from('photos').upsert({ hash, post_id: Number(post), bytes: bytes.length }, { onConflict: 'hash' }));
   },
   async report(post: string, reason: string) { ok(await db.rpc('report_post', { p_post: Number(post), p_reason: reason })); },
+  // What people put on their own page. The database decides what is shown: never a hidden profile or a picture that was taken down.
+  async profileOf(who: string) { return ok(await db.rpc('profile_of', { p_who: who })); },
+  async profiles(who: string[]) { return ok(await db.rpc('profiles_of', { p_who: who })); },
+  async profileFind(words: string) { return ok(await db.rpc('profile_find', { p_words: words })); },
+  async profileSave(p: Profile) { return ok(await db.rpc('profile_save', { p_who: p.who, p_n: p.n, p_at: p.at, p_signature: p.signature, p_values: p.values })) as string; },
+  async profileReport(who: string, reason: string) { return ok(await db.rpc('profile_report', { p_who: who, p_reason: reason })) as boolean; },
+  async profilePicture(hash: string, bytes: Uint8Array) {
+    ok(await db.storage.from('photos').upload(`${hash}.jpg`, bytes, { contentType: 'image/jpeg', cacheControl: '86400', upsert: true }));
+    ok(await db.from('photos').upsert({ hash, post_id: null, bytes: bytes.length }, { onConflict: 'hash', ignoreDuplicates: true }));
+  },
+  async profileTidy(hashes: string[]) {
+    const loose = ok(await db.rpc('profile_loose', { p_hashes: hashes })) as string[]; if (!loose.length) return;
+    ok(await db.storage.from('photos').remove(loose.map((h) => `${h}.jpg`)));
+    ok(await db.from('photos').delete().in('hash', loose).is('post_id', null).is('taken_down_at', null));
+  },
   async hidden() {
     const rows = ok(await db.from('hidden').select('kind, value').limit(1000)) as { kind: string; value: string }[];
     return { posts: rows.filter((r) => r.kind === 'post').map((r) => r.value), people: rows.filter((r) => r.kind === 'person').map((r) => r.value) };

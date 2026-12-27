@@ -66,11 +66,11 @@ export const bringIn = () => sheet('Bring in a post', (close) => {
 
 const HINT = { Songs: 'Type a song or an artist, or paste a song link.', Hearths: 'Hearths are the homes of projects on Sparkz.', Tools: 'Tools that AI helpers can use. Each opens its own page.', Brain: 'Ask the ZAO Brain. It looks in our public research and gives you the answer to post.' };
 const HOLD = { Songs: 'Song, artist or a link', Hearths: 'Name of a Hearth', Tools: 'What should it do', Brain: 'What do you want to know' }, KIND = { Songs: 'Song', Hearths: 'Hearth', Tools: 'Tool', Brain: 'From the ZAO Brain' };
-/** Gives what was picked, { kind, title, url, ... }, or null. */
-export function add() {
+/** Gives what was picked, { kind, title, url, ... }, or null. songs: a title for the sheet, when only a song that plays here will do. */
+export function add(songs = '') {
   const hear = new Audio(); hear.preload = 'none'; player.tune.rest();
   let tab = 'Songs', site = 'All', turn = 0, late, playing = '';
-  return sheet('Add something', (close) => {
+  return sheet(songs || 'Add something', (close) => {
     const inp = el('input', { type: 'search', 'aria-label': 'Search', autocomplete: 'off', autofocus: true }), say = el('p', { class: 'hush', role: 'status' }), list = el('div');
     const picks = el('div', { class: 'picks', role: 'group', 'aria-label': 'Where to look for songs' }), tabs = el('div', { class: 'modes in', role: 'radiogroup', 'aria-label': 'What to add' });
     const quiet = () => { hear.pause(); playing = ''; }, to = (t) => { quiet(); tab = t; chips(); run(); };
@@ -96,7 +96,7 @@ export function add() {
       try {
         let got = [], missing = [], other = null;
         if (tab !== 'Songs') got = (await ask(`find?in=${tab.toLowerCase()}&q=${encodeURIComponent(q)}`)).found;
-        else if (link) { const s = await music.lookup(q); got = s ? [s] : []; other = !s && songOf(q); }
+        else if (link) { const s = await music.lookup(q); got = s ? [s] : []; other = !songs && !s && songOf(q); }
         else ({ songs: got, missing } = await music.search(q, site));
         if (mine !== turn) return;
         got = got.slice(0, 20); list.replaceChildren(...got.map(tab === 'Songs' ? song : page));
@@ -106,7 +106,7 @@ export function add() {
     };
     inp.oninput = () => { clearTimeout(late); turn++; late = setTimeout(run, 450); }; inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(late); run(); } };
     chips(); run();
-    return [el('h2', { textContent: 'Add something' }), tabs, el('label', { class: 'field' }, icon('find'), inp), picks, say, list];
+    return [el('h2', { textContent: songs || 'Add something' }), !songs && tabs, el('label', { class: 'field' }, icon('find'), inp), picks, say, list];
   }).then((v) => { hear.pause(); hear.removeAttribute('src'); clearTimeout(late); turn++; return v; });
 }
 /** The two buttons and the place for what was added. now() gives it, set(p) puts it, changed() is called after. */

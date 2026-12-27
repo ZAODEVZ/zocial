@@ -72,7 +72,7 @@ export function make(app) {
     let q = null, sum = going && same(going.person, person) ? going.sum : D, name = app.named(person), other = false;
     const pic = el('div', { class: 'tp-ph' }, el('div', { class: 'tp-bk' }, sealSvg(person, true)), el('div', { class: 'tp-pic' }, sealSvg(person, true))), title = el('b', { textContent: name }), wallet = el('small', { class: 'tp-at', textContent: name === short(person) ? '' : short(person) }); // the wallet always shows, whatever the name says
     app.faceOf(person).then((f) => { // the picture this wallet proved is its own, on Farcaster
-      if (!f || stale()) return; if (name === short(person)) { name = `@${f.handle}`; title.textContent = name; wallet.textContent = short(person); }
+      if (!f || stale()) return; if (name === short(person) && (f.name2 || f.handle)) { name = f.name2 || `@${f.handle}`; title.textContent = name; wallet.textContent = short(person); }
       if (f.face) { const i = new Image(); i.onload = () => { if (!stale()) pic.replaceChildren(el('img', { class: 'tp-bk', src: f.face, alt: '' }), el('img', { class: 'tp-pic', src: f.face, alt: `${name}` })); }; i.src = f.face; }
     }).catch(() => {});
 
