@@ -86,6 +86,12 @@ test('closing works at once, and a live pass cannot be opened on top', async () 
   c.later(31n * DAY); await c.open({ limit: 2n * ONE, most: ONE }); assert.equal(await c.left(), 2n * ONE); // a pass that is over can be opened again
 });
 
+test('two passes and an approval that covers one: the approval is the real ceiling', async () => {
+  const c = await world(), two = who('66'); await c.usd(FAN, 'approve', [c.tipsAt, 10n * ONE]); await c.open(); await c.open({ device: two });
+  await c.pay(5n * ONE); await c.pay(4n * ONE, { device: two }); await assert.rejects(c.pay(2n * ONE)); await c.pay(ONE, { device: two }); await assert.rejects(c.pay(1n)); await assert.rejects(c.pay(1n, { device: two }));
+  assert.deepEqual([await c.has(FAN), await c.left(), await c.left(FAN, two)], [90n * ONE, 5n * ONE, 5n * ONE]); await c.empty();
+});
+
 test('refuses a pass that makes no sense', async () => {
   const c = await world(), code = await c.deploy(USD.bytecode), bad = (over, why) => assert.rejects(c.open(over), why);
   await bad({ limit: 0n }, /BadPass/); await bad({ most: 0n }, /BadPass/); await bad({ limit: ONE, most: ONE + 1n }, /BadPass/); await bad({ limit: 100n * ONE + 1n }, /BadPass/); await bad({ limit: 2n ** 96n + ONE }, /BadPass/);
