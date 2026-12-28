@@ -30,7 +30,7 @@ export function make(app) {
     const box = el('section', { class: 'apps', 'aria-label': 'Apps', 'aria-busy': 'true' }, bones()), say = el('p', { class: 'sr', role: 'status' });
     const inp = el('input', { type: 'search', value: words, placeholder: 'Feeds, audio, iPhone', 'aria-label': 'Find an app', enterKeyHint: 'search', maxLength: 60, autocomplete: 'off' });
     const row = el('div', { class: 'chan', role: 'group', 'aria-label': 'Kind of app' }, KINDS.map(([k, t]) => el('button', { type: 'button', class: 'other', 'data-kind': k, textContent: t, onclick: () => { kind = k; paint(); } })));
-    main.replaceChildren(app.head('Apps'), el('p', { class: 'says' }, el('b', { textContent: 'More ways into Farcaster and Hypersnap.' }), ' The list is by ', el('a', { href: 'https://castcaster.com', ...away, textContent: 'Castcaster' }), '.'),
+    main.replaceChildren(app.head('Apps'), el('p', { class: 'says' }, el('b', { textContent: 'More ways into Farcaster and Hypersnap.' }), ' The list is by ', el('a', { href: 'https://castcaster.com', ...away, textContent: 'Castcaster' }), '. Tap plus on two or three to compare them.'),
       el('form', { class: 'find', role: 'search', onsubmit: (e) => { e.preventDefault(); inp.blur(); } }, icon('find'), inp), row, say, box, tray());
     try { await load(); } catch (e) { return stale() || sorry(e); } if (stale()) return; box.removeAttribute('aria-busy');
     const nodes = new Map(all.map((a, i) => { const n = el('div', { class: 'aapp' }, el('a', { href: `#/apps/${a.id}` }, pic(a), el('span', {}, el('b', { textContent: a.name }), el('small', { textContent: a.good }))), picker(a)); n.style.setProperty('--i', i); return [a.id, n]; }));

@@ -1,7 +1,7 @@
 // The apps for Farcaster and Hypersnap. castcaster.com keeps the list; this reads it. No screens in here.
 import { clean } from './text.js';
 export const FROM = 'https://castcaster.com', MOST = 3; // MOST: how many fit side by side
-export const KINDS = [['all', 'All'], ['social', 'Social'], ['community', 'Community'], ['tools', 'Tools'], ['hypersnap', 'On Hypersnap'], ['saved', 'Saved']];
+export const KINDS = [['all', 'All'], ['social', 'Social'], ['community', 'Community'], ['tools', 'Tools'], ['hypersnap', 'Hypersnap'], ['saved', 'Saved']];
 const line = (v, most) => clean(typeof v === 'string' ? v : '').replace(/\s+/g, ' ').slice(0, most), lines = (v) => (Array.isArray(v) ? v : []).map((x) => line(x, 400)).filter(Boolean).slice(0, 6);
 const link = (v) => { try { const u = new URL(v, FROM + '/'); return u.protocol === 'https:' && !u.username ? u.href : ''; } catch { return ''; } };
 /** The list as we use it. It comes from another site, so every part is checked, and an app without a name or a link is left out. */
