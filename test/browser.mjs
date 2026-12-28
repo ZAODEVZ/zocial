@@ -213,7 +213,7 @@ try {
   await check('your tips: share them out, only saved when it is whole, and there after a reload', async () => {
     const say = () => text('.tp-sum span'); await open('#/split'); await until(() => has('.tp-parts'), 'split'); assert.match(await text('.tp-parts li'), /Your own wallet\s*\$1\.00/); assert.ok(await js(`document.querySelector('.tp-under .tp-go').disabled`));
     await click('[aria-label="More to Zoostr"]'); assert.match(await say(), /5% too much/); await press('Share evenly'); assert.match(await say(), /All 100%/); await click('[aria-label="Less to Zoostr"]'); assert.match(await say(), /5% still to give/); assert.ok(await js(`document.querySelector('.tp-under .tp-go').disabled`));
-    await press('Share evenly'); await sleep(600); await shot('15-split.png'); await mouse('.tp-under .tp-go', 1500); await until(async () => /Saved on Base/.test(await text('.toast')), 'saved'); await open('#/base'); await open('#/split'); await until(async () => /\$0\.50 per/.test(await text('.tp-parts')), 'kept');
+    await press('Share evenly'); await sleep(600); await shot('15-split.png'); await mouse('.tp-under .tp-go', 1500); await until(async () => /Saved on Base/.test(await text('.toast')), 'saved'); await sleep(6500); assert.match(await text('.toast'), /Saved on Base/, 'still there to read'); await click('.toast'); assert.ok(!(await has('.toast')), 'a tap puts it away'); await open('#/base'); await open('#/split'); await until(async () => /\$0\.50 per/.test(await text('.tp-parts')), 'kept');
   });
   await check('tip screens fit a phone and small windows, pictures whole', async () => {
     for (const [w, h] of [[375, 812], [360, 640], [320, 568], [1280, 480], [1024, 768]]) for (const p of ['#/tip/12', '#/tip/7', '#/split']) {

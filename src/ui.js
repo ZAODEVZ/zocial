@@ -31,13 +31,18 @@ export const round = (k, label, onclick, c = '') => el('button', { type: 'button
 
 let bye;
 let told = 0;
+/** How long a notice stays: long enough to read it slowly. Two sentences get about 14 seconds. */
+export const readingTime = (words) => Math.min(18_000, Math.max(8000, 4000 + words.length * 80));
 export function toast(title, text = '', { busy = false, link } = {}) {
   clearTimeout(bye); $('.toast')?.remove(); told = busy ? 0 : Date.now();
-  document.body.append(el('div', { class: 'toast', role: 'status' }, busy && el('span', { class: 'spin' }), el('span', {}, el('b', { textContent: title }), text, link && el('a', { href: link.href, textContent: link.text }))));
-  if (!busy) bye = setTimeout(hush, 6000);
+  const box = el('div', { class: 'toast', role: 'status' }, busy && el('span', { class: 'spin' }), el('span', {}, el('b', { textContent: title }), text, link && el('a', { href: link.href, textContent: link.text })));
+  document.body.append(box); if (busy) return;
+  const go = (ms) => { clearTimeout(bye); bye = setTimeout(() => { if (box.isConnected) hush(); }, ms); }; go(readingTime(title + text));
+  box.onpointerenter = () => clearTimeout(bye); box.onpointerleave = box.onpointercancel = () => box.isConnected && go(4000); // it waits under a finger or a mouse
+  box.onclick = (e) => { if (!e.target.closest('a')) hush(); }; // a tap puts it away
 }
 /** When the page changes: a message made just now, like "Your profile is saved", stays for the page it leads to. */
-export const hushOld = () => { if (Date.now() - told > 800) hush(); };
+export const hushOld = () => { if (Date.now() - told > 5000) hush(); };
 export const hush = () => { clearTimeout(bye); $('.toast')?.remove(); };
 
 /** Opens a sheet. fill(close) gives what goes in it. Resolves with whatever close was given. */
