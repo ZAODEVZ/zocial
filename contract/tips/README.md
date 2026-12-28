@@ -2,7 +2,7 @@
 
 Zaal's idea, 24 Dec 2026: tip someone a dollar, and it goes to the communities they are part of. With 5 Hearths, each treasury gets 20 cents. The person picks the percentages.
 
-**State:** written and tested. Not launched, not wired into the app, no outside review.
+**State:** written and tested. The app is ready for it on the `tips-launch` branch. Not launched, no outside review.
 
 ## How it works
 
@@ -16,11 +16,11 @@ The contract never holds money. It has no owner, no admin and no fee. If one par
 
 ```
 node contract/tips/build.mjs           # TipSplit.sol to TipSplit.json
-node --test contract/tips/tips.test.mjs   # 12 tests on a small chain on this PC
+node --test contract/tips/*.test.mjs   # 23 tests on a small chain on this PC
 node contract/tips/simulate-base.mjs   # dry run on live Base, real USDC and treasuries, sends nothing
 ```
 
-Checked 26 Dec 2026 on live Base: 1 USDC to 5 real treasuries gave each 0.20. It used about 225,000 gas, near $0.002 that day. Launching uses about 905,000 gas, near $0.01.
+Checked 26 Dec 2026 on live Base: 1 USDC to 5 real treasuries gave each 0.20. It used about 225,000 gas, near $0.002 that day. With the pass (28 Dec) launching uses about 1,313,000 gas, and a tip with a pass to 5 treasuries about 153,000 in the dry run.
 
 ## What the app must do
 
@@ -32,7 +32,15 @@ Checked 26 Dec 2026 on live Base: 1 USDC to 5 real treasuries gave each 0.20. It
 
 ## Tips without signing each time
 
-The tipper is whoever sends the transaction. A Base Account sub account with a spend limit should be able to send tips with no prompt. That is not tested yet. With MetaMask the tipper allows an amount of USDC once, but still confirms each tip.
+A pass, for any wallet. Off until the tipper turns it on, under Your tips.
+
+- They pick 5, 10 or 20 dollars, and 1, 7 or 30 days. The wallet asks twice: allow exactly that much USDC, then open the pass
+- The browser makes a small key, which stays in that browser. Its tips go at once. The wallet is not asked
+- When the pass is over, empty, out of fee money, or the tip is above 5 dollars, the wallet is asked as before, and the page says why
+- Turning it off needs only the wallet: close, take back the approval, then bring back what is left for fees
+- For a lost phone, one button closes every pass
+
+Whoever has the browser can spend the rest of the pass. The page says so before it is turned on. It works only on the address in `home` in `public/config.json`, never on a shared address like github.io.
 
 ## Before launch
 

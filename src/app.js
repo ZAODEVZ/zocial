@@ -252,10 +252,11 @@ const back = () => (history.length > 1 ? history.back() : go('#/'));
 const head = (title, ...right) => el('header', { class: 'top' }, el('div', { class: 'bar' }, round('back', 'Back', back), el('h1', { textContent: title }), right));
 const logo = () => el('a', { class: 'logo', href: '#/' }, el('img', { src: 'zao-logo.png', alt: 'The ZAO', width: 36, height: 36 }), 'Zocial');
 let fresh = false; // someone answered you
+const FULL = ['write', 'done', 'photo', 'small', 'tip', 'split', 'me', 'snapwrite', 'snapon', 'farwrite']; // pages that take the whole screen
 function frame(r) {
   const small = ['casual', 'small', 'friends'].includes(r.page), sn = ['snap', 'cast', 'snapwrite', 'snapon'].includes(r.page), sky = ['bsky', 'bskypost'].includes(r.page), far = ['far', 'fcast', 'farwrite'].includes(r.page), pen = sn ? '#/snapwrite' : far ? '#/farwrite' : small ? '#/small' : '#/write', homeAt = sn ? '#/snap' : far ? '#/far' : sky ? '#/bsky' : small ? '#/casual' : '#/';
   const on = { latest: 'home', following: 'home', music: 'home', people: 'home', battles: 'home', base: 'home', casual: 'home', snap: 'home', far: 'home', bsky: 'home', apps: 'apps', app: 'apps', appsvs: 'apps', find: 'find', saved: 'keep', answers: 'bell' }[r.page] ?? (r.page === 'person' && same(r.address, me()) ? 'me' : '');
-  const full = ['write', 'done', 'photo', 'small', 'tip', 'split', 'me', 'snapwrite', 'snapon', 'farwrite'].includes(r.page);
+  const full = FULL.includes(r.page);
   document.body.className = full ? '' : `app${on === 'home' ? ' home' : ''}${r.page === 'post' ? ' has-answer' : ''}`;
   document.body.classList.toggle('casual', small); document.body.classList.toggle('snap', sn); document.body.classList.toggle('bsky', sky); document.body.classList.toggle('far', far); document.body.classList.toggle('vs', r.page === 'appsvs'); player.tune.paint();
   main.className = '';
@@ -622,7 +623,7 @@ async function start() {
   if (base.chain.practice) base.add('practice', 'Practice wallet', { request: ({ method, params }) => base.client.request({ method, params }) });
   if (base.cfg.address) $('#contract').replaceChildren(base.chain.scan ? el('a', { href: `${base.chain.scan}/address/${base.cfg.address}`, target: '_blank', rel: 'noopener', textContent: 'See the contract' }) : '');
   addEventListener('hashchange', () => { hushOld(); scrollTo(0, 0); show(); });
-  wide.addEventListener('change', show);
+  wide.addEventListener('change', () => { if (!FULL.includes(route(location.hash).page)) show(); }); // these look the same to the code at any width, and a redraw would lose what was typed
   setInterval(() => document.hidden || listen(), 60_000);
   await show(); listen(); photo.finishWaiting();
 }
