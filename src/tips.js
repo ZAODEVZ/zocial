@@ -1,7 +1,7 @@
 // Tips in USDC that go to the treasuries of the Hearths a person is part of (Zaal, 24 Dec 2026). The money goes straight from the
 // tipper's wallet to each treasury in one transaction, by contract/tips/TipSplit.sol. We never hold it and take nothing.
 // No screens in here. Amounts are whole numbers of millionths of a dollar (bigint), never fractions, so no cent goes missing.
-import { decodeErrorResult, decodeEventLog, decodeFunctionResult, encodeFunctionData, parseAbi } from 'viem';
+import { decodeErrorResult, decodeEventLog, decodeFunctionResult, encodeEventTopics, encodeFunctionData, parseAbi, toFunctionSelector } from 'viem';
 import { TIPS } from './tips-abi.js';
 export const USDC = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', WHOLE = 10_000, MOST = 20;
 export const LEAST_TIP = 10_000n, MOST_TIP = 500_000_000n; // 1 cent, and 500 dollars in one go so a slip of the finger has a ceiling
@@ -29,15 +29,18 @@ export function wrongWith(parts) {
   const sum = parts.reduce((n, p) => n + p.share, 0); if (parts.length && sum !== WHOLE) return sum < WHOLE ? `${(WHOLE - sum) / 100}% left to share out.` : `${(sum - WHOLE) / 100}% too much.`;
   return '';
 }
+const BY_PASS = toFunctionSelector(TIPS.find((x) => x.name === 'tipWithPass'));
 const SAID = { SplitHasChanged: 'They changed where their tips go since you looked. Look again before you send.', NotATreasury: 'One of those treasuries does not exist on Base yet.', NotWhole: 'The shares have to add up to 100%.', SameTwice: 'One is in the list twice.', EmptyShare: 'Each one needs a share.', TooManyParts: `${MOST} at most.`, NotPaid: 'The USDC did not move. Nothing was sent.', NoAmount: 'Pick an amount.', NoPerson: 'Who is it for?' };
-const nameOfError = (e) => { for (let x = e; x; x = x.cause) { const d = typeof x.data === 'string' ? x.data : x.data?.data; if (/^0x[0-9a-f]{8}/i.test(d ?? '')) try { return decodeErrorResult({ abi: TIPS, data: d }).errorName; } catch { /* another contract's */ } } return ''; };
+/** The name of what our contract said no with, or ''. */
+export const nameOfError = (e) => { for (let x = e; x; x = x.cause) { const d = typeof x.data === 'string' ? x.data : x.data?.data; if (/^0x[0-9a-f]{8}/i.test(d ?? '')) try { return decodeErrorResult({ abi: TIPS, data: d }).errorName; } catch { /* another contract's */ } } return ''; };
 
 /**
  * at: the tip contract. usdc: the dollar it must use. call({ from, to, data }) reads the chain and gives the bytes back, or throws.
  * send(to, data, sent) asks the wallet and waits: { status, logs, hash }. me(): the wallet.
+ * rpc(method, params) asks a node, only to look a tip up afterwards.
  * aside(): the part of what the contract may move that is kept for the pass (pass.js). A signed tip never uses it up.
  */
-export function make({ at, usdc = USDC, call, send, me, aside = async () => 0n }) {
+export function make({ at, usdc = USDC, call, send, me, rpc, aside = async () => 0n }) {
   const read = async (to, abi, functionName, args = [], from) => decodeFunctionResult({ abi, functionName, data: await call({ from, to, data: encodeFunctionData({ abi, functionName, args }) }) });
   const tips = (f, args, from) => read(at, TIPS, f, args, from), usd = (f, args) => read(usdc, ERC, f, args);
   let checked; // the contract at that address must move the dollar we say it moves
@@ -77,8 +80,22 @@ export function make({ at, usdc = USDC, call, send, me, aside = async () => 0n }
     if (!event(r, 'Tipped', (a) => same(a.person, q.person) && same(a.from, who) && a.amount === q.amount && a.postId === post)) throw Object.assign(new Error('Look at the receipt before you try again.'), { sent: true, hash: r.hash });
     return { hash: r.hash };
   }
-  /** Did this tip go? It was asked for with the contract allowed to move at least that much, so when it no longer may, the tip used it. */
-  const used = async (from, amount) => { const [may, kept] = await Promise.all([usd('allowance', [from, at]), aside(from)]); return may < amount + kept; };
+  /** The newest block, asked for just before a tip, so that found() only looks at what came after it. */
+  const height = async () => BigInt(await rpc('eth_blockNumber', []));
+  /**
+   * A signed tip nobody told us about: the hash of it on Base, or '' while there is none to see. Only the event of the tip itself counts.
+   * What the contract may still move says nothing: a pass turned off, or another device, changes that too. since: from height().
+   * skip: tips that are known already. A tip from a pass, on this or another device, is not this one.
+   */
+  async function found({ from, person, post = 0n, amount, since, skip = [] }) {
+    if (since == null) return ''; const first = BigInt(since) + 1n, last = await height(); if (last < first) return ''; const hex = (n) => '0x' + n.toString(16), end = first + 1000n < last ? first + 1000n : last; // about half an hour of Base
+    const logs = await rpc('eth_getLogs', [{ address: at, fromBlock: hex(first), toBlock: hex(end), topics: encodeEventTopics({ abi: TIPS, eventName: 'Tipped', args: { person, from, postId: post } }) }]);
+    for (const l of logs) {
+      if (skip.includes(l.transactionHash) || decodeEventLog({ abi: TIPS, ...l }).args.amount !== amount) continue;
+      const t = await rpc('eth_getTransactionByHash', [l.transactionHash]); if (t && !(t.input ?? t.data ?? '').startsWith(BY_PASS)) return l.transactionHash;
+    }
+    return '';
+  }
   /** [{ to, share }]. An empty list sends tips to your own wallet again. */
   async function saveSplit(parts, tell = () => {}) {
     const bad = wrongWith(parts); if (bad) throw new Error(bad); const who = me(); await right(); tell('tip');
@@ -86,5 +103,5 @@ export function make({ at, usdc = USDC, call, send, me, aside = async () => 0n }
     const e = event(r, 'SplitChanged', (a) => same(a.person, who)); if (!e) throw Object.assign(new Error('Look at the receipt before you try again.'), { sent: true, hash: r.hash });
     return { hash: r.hash, version: e.args.version };
   }
-  return { quote, purse, used, tip, saveSplit, splitOf: (person) => tips('splitOf', [person]), tipped: (post, author) => tips('tipped', [post, author]) };
+  return { quote, purse, height, found, tip, saveSplit, splitOf: (person) => tips('splitOf', [person]), tipped: (post, author) => tips('tipped', [post, author]) };
 }

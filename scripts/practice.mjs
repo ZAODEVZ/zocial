@@ -107,6 +107,7 @@ const bare = process.env.ZOCIAL_REAL === 'feed';
 for (const [who, words, to, age, file] of bare ? [] : samples) await chain.call(pal(who), 'post', [words, to, file ? await picture(file) : NONE], now - age * 60);
 for (const [who, id, kind] of bare ? [] : [[1, 12, 1], [2, 12, 1], [3, 12, 1], [4, 12, 2], [5, 10, 4], [6, 10, 4], [7, 10, 6], [1, 9, 6], [2, 8, 1], [3, 5, 1], [4, 5, 2], [8, 5, 1], [9, 3, 4]]) await chain.call(pal(who), 'react', [BigInt(id), BigInt(kind)]);
 
+const inputs = new Map(), same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
 const methods = {
   eth_chainId: () => '0x7a69',
   eth_blockNumber: () => toHex(height),
@@ -115,16 +116,18 @@ const methods = {
   personal_sign: ([words]) => { const w = Buffer.from(words.slice(2), 'hex').toString('utf8'); signedWords.add(w); return keccak256(toHex(w)); },
   eth_signTypedData_v4: ([who, form]) => { const f = JSON.parse(form); if (who.toLowerCase() !== YOU || !['SignedKeyRequest', 'KeyAdd'].includes(f.primaryType)) throw new Error('not for signing in practice'); if (sayNo) { sayNo = false; throw Object.assign(new Error('User rejected'), { code: 4001 }); } return '0x' + '5a'.repeat(65); },
   eth_getBalance: ([a]) => (a.toLowerCase() === YOU ? '0xde0b6b3a7640000' : signed.methods.eth_getBalance([a])),
-  ...Object.fromEntries(['eth_getTransactionCount', 'eth_maxPriorityFeePerGas', 'eth_getBlockByNumber', 'eth_estimateGas', 'eth_sendRawTransaction', 'eth_getTransactionByHash'].map((m) => [m, signed.methods[m]])),
-  eth_getTransactionReceipt: ([hash]) => receipts.get(hash) ?? null,
+  ...Object.fromEntries(['eth_getTransactionCount', 'eth_maxPriorityFeePerGas', 'eth_getBlockByNumber', 'eth_estimateGas', 'eth_sendRawTransaction'].map((m) => [m, signed.methods[m]])),
+  eth_getTransactionByHash: ([hash]) => inputs.get(hash) ?? signed.methods.eth_getTransactionByHash([hash]), eth_getTransactionReceipt: ([hash]) => receipts.get(hash) ?? null,
+  eth_getLogs: ([q]) => [...receipts.values()].flatMap((r) => r.logs).filter((l) => same(l.address, q.address) && BigInt(l.blockNumber) >= BigInt(q.fromBlock) && BigInt(l.blockNumber) <= BigInt(q.toBlock) && (q.topics ?? []).every((t, i) => !t || same(t, l.topics[i]))),
   eth_call: async ([tx]) => { const r = await chain.raw(tx.from ?? YOU, tx.data, undefined, true, tx.to); if (!r.ok) throw Object.assign(new Error('execution reverted'), { code: 3, data: r.data }); return r.data; },
   eth_sendTransaction: async ([tx]) => {
     if (tx.from.toLowerCase() !== YOU || ![chain.address, tipsAt, USDC.toLowerCase()].includes(tx.to.toLowerCase())) throw new Error('practice only talks to Zocial and its tips');
     if (sayNo) { sayNo = false; throw Object.assign(new Error('User rejected'), { code: 4001 }); }
     const drop = tx.to.toLowerCase() === tipsAt && odd; if (drop) odd = ''; if (drop === 'lost') throw new Error('Connection lost');
-    const r = await chain.raw(YOU, tx.data, undefined, false, tx.to, BigInt(tx.value ?? 0)); if (drop) throw new Error('Connection lost');
-    const hash = keccak256(toHex(`practice ${++height}`)), n = toHex(height);
+    const r = await chain.raw(YOU, tx.data, undefined, false, tx.to, BigInt(tx.value ?? 0));
+    const hash = keccak256(toHex(`practice ${++height}`)), n = toHex(height); inputs.set(hash, { hash, from: YOU, to: tx.to, input: tx.data });
     receipts.set(hash, { transactionHash: hash, blockHash: hash, blockNumber: n, transactionIndex: '0x0', from: YOU, to: tx.to, contractAddress: null, cumulativeGasUsed: toHex(r.gas), gasUsed: toHex(r.gas), effectiveGasPrice: '0x0', logsBloom: '0x', type: '0x2', status: r.ok ? '0x1' : '0x0', logs: r.logs.map((l, i) => ({ ...l, blockHash: hash, blockNumber: n, transactionHash: hash, transactionIndex: '0x0', logIndex: toHex(i), removed: false })) });
+    if (drop) throw new Error('Connection lost'); // it went, and nobody says so
     return hash;
   },
 };
