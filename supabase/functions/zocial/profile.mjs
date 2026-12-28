@@ -5,7 +5,7 @@
 //   GET  /profile?who=0x..         one of them, with the number of its last change
 //   POST /profile                  a signed change, with any new pictures in the same request
 //   POST /profile-report           {"who": "0x..", "reason": "spam"}
-export const NAME = 30, BIO = 160, PLACE = 40, LINKS = 4, LINK = 200, FRESH = 15 * 60_000, SITE = 'https://zocial.thezao.com';
+export const NAME = 30, BIO = 160, PLACE = 40, LINKS = 4, LINK = 200, FRESH = 15 * 60_000, SITE = 'https://zocial.songchainn.com';
 export const FACE_BYTES = 200_000, COVER_BYTES = 400_000, MOST = 50;
 export const EMPTY = Object.freeze({ name: '', bio: '', place: '', links: Object.freeze([]), song: '', pin: 0, face: '', cover: '' });
 const WALLET = /^0x[0-9a-f]{40}$/, HASH = /^[0-9a-f]{64}$/, KEYS = Object.keys(EMPTY);
