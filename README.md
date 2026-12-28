@@ -2,7 +2,7 @@
 
 Our own social app where every post is words written on Base, signed from your own wallet. Asked for by Zaal, 24 Dec 2026.
 
-**State: moving to https://zocial.songchainn.com/ (27 Dec 2026, its permanent address, waiting for its DNS record). The old address, zaodevz.github.io/zocial, will send people there once it opens.** Contract on Base: `0x81db723b6769aaf2380c45062580fc73ad050d99`.
+**State: moving to https://zocial.thezao.com/ (27 Dec 2026, its permanent address, waiting for its DNS record). The old address, zaodevz.github.io/zocial, will send people there once it opens.** Contract on Base: `0x81db723b6769aaf2380c45062580fc73ad050d99`.
 
 | Part | What it is |
 | --- | --- |

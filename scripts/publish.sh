@@ -1,5 +1,5 @@
 #!/bin/sh
-# Puts public/ from main online at https://zocial.songchainn.com/ (merge to main and commit first).
+# Puts public/ from main online at https://zocial.thezao.com/ (merge to main and commit first).
 # "sh scripts/publish.sh moved" also puts moved/ at the old address, which sends people to the new one.
 # Zocial has its own address because casual mode and Hypersnap keep a key in the browser, and every site on zaodevz.github.io shares one browser storage.
 set -e
