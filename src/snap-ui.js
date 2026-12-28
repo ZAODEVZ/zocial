@@ -45,12 +45,12 @@ export function make(app) {
     btn('Delete it', async () => { close(); try { await hs.remove(self().fid, c.hash); gone.add(c.key); fresh.delete(c.key); done(); toast('Deleted from Hypersnap'); } catch (e) { failed(e, 'Not deleted'); } }, 'white')]);
   /** Someone's name and face, with follow. */
   const person = (c, who) => sheet(who.name, (close) => {
-    const own = isMine(c), f = own ? '' : btn('Follow', () => {}, 'white');
+    const own = isMine(c), f = own || c.net === 'Farcaster' ? '' : btn('Follow', () => {}, 'white');
     if (f) { let on = false; const say = () => { f.textContent = on ? 'Following' : 'Follow'; f.classList.toggle('white', !on); }; const m = self(); if (m) { f.disabled = true; snap.follows(m.fid, c.fid).then((v) => { on = v; say(); }, () => {}).finally(() => { f.disabled = false; }); }
       f.onclick = () => (self() ? (async () => { f.disabled = true; try { await hs.follow(self().fid, c.fid, !on); on = !on; say(); toast(on ? `You follow ${who.name}` : 'Not following any more', on ? 'Everyone can see who you follow.' : ''); } catch (e) { failed(e, 'Not done'); } f.disabled = false; })() : (close(), need(() => {}, `https://farcaster.xyz/${who.handle || `~/profiles/${c.fid}`}`, `Follow ${who.name}`))); }
     return [el('div', { class: 'meis' }, app.face(who), el('span', {}, who.name, el('small', { textContent: who.handle ? `@${who.handle}` : `Account ${c.fid}` }))), f,
       !own && option('hide', has('muted', `fid:${c.fid}`) ? 'Show this person again' : 'Hide this person', 'Only for you, on this device', () => { close(); toggle('muted', `fid:${c.fid}`); app.show(); }),
-      option('out', 'Open on Farcaster', '', () => { open(`https://farcaster.xyz/${who.handle || `~/profiles/${c.fid}`}`, '_blank', 'noopener'); close(); })];
+      option('out', 'Open on Farcaster', c.net === 'Farcaster' && !own ? 'To follow them' : '', () => { open(`https://farcaster.xyz/${who.handle || `~/profiles/${c.fid}`}`, '_blank', 'noopener'); close(); })];
   });
 
   // ---------- reading ----------
@@ -72,22 +72,21 @@ export function make(app) {
   const hiddenOne = (c) => gone.has(c.key) || app.hidden(c);
   async function read(r, stale) {
     casual.setMode('snap'); const ch = r.channel ?? (snap.isChannel(note('snapch')) ? note('snapch') : 'zao'); note('snapch', ch); if (!CHANNELS.includes(ch) && !has('schannels', ch)) toggle('schannels', ch);
-    const box = el('section', { class: 'list2', 'aria-label': `Posts in ${ch}`, 'aria-busy': 'true' }, bones()), miss = el('p', { class: 'miss2', role: 'status', hidden: true });
+    const box = el('section', { class: 'list2', 'aria-label': `Posts in ${ch}`, 'aria-busy': 'true' }, bones());
     main.replaceChildren(el('header', { class: 'top' }, el('div', { class: 'bar' }, app.logo(), tools())), app.modes('snap'), el('div', { class: 'saysrow' }, app.says('Free, and open to every Farcaster app.', 'Posts go out under your own Farcaster name.'), tools()),
-      el('nav', { class: 'chan', 'aria-label': 'Channels' }, known(ch).map((c) => el('a', { href: `#/snap/${c}`, 'aria-current': c === ch ? 'page' : null, textContent: `/${c}` })), el('button', { type: 'button', class: 'other', textContent: 'Another', onclick: () => pickChannel((c) => go(`#/snap/${c}`)) })), miss, box);
+      el('nav', { class: 'chan', 'aria-label': 'Channels' }, known(ch).map((c) => el('a', { href: `#/snap/${c}`, 'aria-current': c === ch ? 'page' : null, textContent: `/${c}` })), el('button', { type: 'button', class: 'other', textContent: 'Another', onclick: () => pickChannel((c) => go(`#/snap/${c}`)) })), box);
     const row = $('.chan'), on = $('.chan [aria-current]'); row.scrollLeft = on.offsetLeft - row.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
     try {
-      const { posts, missing } = await snap.channel(ch, { size: 40 }); await loadMine(); if (stale()) return; box.removeAttribute('aria-busy');
+      const posts = await snap.channel(ch, 'Hypersnap', { size: 40 }); await loadMine(); if (stale()) return; box.removeAttribute('aria-busy');
       for (const p of posts) fresh.delete(p.key); const list = [...[...fresh.values()].filter((c) => c.channel === ch).reverse(), ...posts].filter((c) => !hiddenOne(c));
-      if (missing.length) { miss.hidden = false; miss.textContent = `${missing[0]} did not answer. These are from ${missing[0] === 'Farcaster' ? 'Hypersnap' : 'Farcaster'}.`; }
       box.replaceChildren(...(list.length ? list.map((c) => app.cast(c)) : [none(`Nothing in /${ch} yet.`, 'Check the name, or be the first.', btn('Write something', () => go('#/snapwrite'), 'white'))])); app.look();
-    } catch (e) { if (stale()) return; console.error(e); box.removeAttribute('aria-busy'); box.replaceChildren(none('Hypersnap and Farcaster did not answer.', 'They are run by other people, so this can happen. Try again in a moment.', btn('Try again', app.show, 'white'))); }
+    } catch (e) { if (stale()) return; console.error(e); box.removeAttribute('aria-busy'); box.replaceChildren(none('Hypersnap did not answer.', 'It is run by other people, so this can happen. Try again in a moment, or read Farcaster.', btn('Try again', app.show, 'white'))); }
   }
   /** One post with its answers. */
   async function one(r, stale) {
     const box = el('section', { class: 'list2', 'aria-label': 'Post and answers', 'aria-busy': 'true' }, bones()); main.replaceChildren(el('header', { class: 'top' }, el('div', { class: 'bar' }, round('back', 'Back', app.back), el('h1', { textContent: 'Post' }))), box);
     try {
-      const [c, l] = await Promise.all([fresh.get(r.cast) ?? snap.one(r.cast), snap.answersTo(snap.keyParts(r.cast)).catch(() => null), loadMine()]); if (stale()) return; box.removeAttribute('aria-busy');
+      const [c, l] = await Promise.all([fresh.get(r.cast) ?? snap.one(r.cast, 'Hypersnap').catch(() => null).then((c) => c ?? snap.one(r.cast)), snap.answersTo(snap.keyParts(r.cast)).catch(() => null), loadMine()]); if (stale()) return; box.removeAttribute('aria-busy');
       if (!c || gone.has(r.cast)) return box.replaceChildren(none('This post is gone.', 'Its writer deleted it, or it never reached this node.', btn('Back to Hypersnap', () => go('#/snap'), 'white')));
       for (const a of l ?? []) fresh.delete(a.key); const back = [...(l ?? []), ...[...fresh.values()].filter((x) => x.answers === r.cast)].filter((x) => !hiddenOne(x)), blocked = app.hidden(c);
       box.replaceChildren(blocked ? el('div', { class: 'hid' }, el('span', { textContent: 'This post is hidden here.' })) : app.cast(c), el('a', { class: 'askrow', href: `#/snapwrite/${r.cast}` }, el('span', { class: 'askbox', textContent: 'Write your answer' })),
@@ -133,7 +132,7 @@ export function make(app) {
       if (busy) return; busy = true; check(); send.textContent = to ? 'Answering' : 'Posting'; const words = full();
       try {
         const { text, names } = await snap.takeNames(words), links = [...new Set(pieces(words).filter((x) => x.url).map((x) => x.text))].slice(0, 2);
-        const { fid, hash } = await hs.post(m.fid, { text, names, links, ...(to ? { answers: snap.keyParts(to) } : { channel: ch }) }), c = { key: `${fid}:${hash}`, fid, hash, at: Math.floor(Date.now() / 1000), text: words, links, names: [], ...(to ? { answers: to } : { channel: ch }) };
+        const { fid, hash } = await hs.post(m.fid, { text, names, links, ...(to ? { answers: snap.keyParts(to) } : { channel: ch }) }), c = { key: `${fid}:${hash}`, fid, hash, at: Math.floor(Date.now() / 1000), text: words, links, names: [], net: 'Hypersnap', ...(to ? { answers: to } : { channel: ch }) };
         fresh.set(c.key, c); t.value = ''; if (!to) note(key, ''); if (!stale()) go(to ? `#/cast/${to}` : `#/snap/${ch}`); toast(to ? 'Answered' : 'Posted', 'It can take a moment to show in other apps.');
       } catch (e) { failed(e, 'Not posted'); } finally { busy = false; send.textContent = to ? 'Answer' : 'Post'; if (send.isConnected) check(); }
     }
@@ -143,5 +142,5 @@ export function make(app) {
     snap.person(m.fid).then((p) => { if (p.handle) who.textContent = `Public, as @${p.handle}.`; }, () => {});
     if (to) { try { const c = fresh.get(to) ?? (await snap.one(to)); if (stale()) return; if (!c) return go('#/snap'); if (app.hidden(c)) return ask.replaceChildren(el('small', { textContent: 'You are answering a post you hid' })); const [p, w] = await Promise.all([snap.person(c.fid), snap.withNames(c)]); ask.replaceChildren(el('small', { textContent: `You are answering ${p.name}` }), clean(w).slice(0, 280) || 'A picture'); } catch { ask.replaceChildren(el('small', { textContent: 'You are answering a post' })); } }
   }
-  return { read, one, turnOn, write, self, like, repost, isMine, remove, person, loadMine, mineOn: () => (self() ? (loadMine(), mineOn) : null) };
+  return { pickChannel, known, bones, read, one, turnOn, write, self, like, repost, isMine, remove, person, loadMine, mineOn: () => (self() ? (loadMine(), mineOn) : null) };
 }

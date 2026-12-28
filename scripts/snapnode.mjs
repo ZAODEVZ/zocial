@@ -9,13 +9,15 @@ function fields(b) {
 const first = (f, n) => f.find(([k]) => k === n)?.[1], ints = (b) => { const out = []; let n = 0, s = 1; for (const x of b ?? []) { n += (x & 127) * s; s *= 128; if (!(x & 128)) { out.push(n); n = 0; s = 1; } } return out; };
 const place = (b) => { const f = fields(b); return { fid: first(f, 1), hash: '0x' + hex(first(f, 2)) }; };
 
-export function makeNode({ you, now }) {
+/** far: the public Farcaster node in place of Hypersnap. It has other posts, and it takes nothing from a page. */
+export function makeNode({ you, now, far = false }) {
   const users = { 777: ['you.eth', 'You'], 901: ['nightshift', 'Night Shift'], 902: ['lowend', 'Low End Theory Fan'], 903: ['', ''] }, keys = new Map(), casts = [], likes = [], links = new Set(); let slow = false, down = false;
   const url = (c) => `https://farcaster.xyz/~/channel/${c}`, H = (n) => '0x' + n.toString(16).padStart(40, '0');
   const seed = (n, fid, text, ago, more = {}) => casts.push({ fid, hash: H(n), text, at: now - ago * 60 - EPOCH, embeds: [], mentions: [], spots: [], parent: null, url: null, ...more });
-  seed(1, 901, 'Practice post on Hypersnap. The tape hiss stays.', 40, { url: url('zao') }); seed(2, 902, 'Who else mixes with the lights off? It changes what you listen for, and I keep finding hum I never heard in daylight.', 90, { url: url('zao') });
+  if (far) { seed(11, 902, 'Practice post on Farcaster. Side B starts too fast.', 15, { url: `https://warpcast.com/~/channel/zao` }); seed(12, 901, 'Three rooms tonight and one pair of ears.', 70, { url: url('zao') }); seed(13, 901, 'Then slow it down.', 10, { parent: { fid: 902, hash: H(11) } }); likes.push({ fid: 901, kind: 1, key: `902:${H(11)}` }); }
+  else { seed(1, 901, 'Practice post on Hypersnap. The tape hiss stays.', 40, { url: url('zao') }); seed(2, 902, 'Who else mixes with the lights off? It changes what you listen for, and I keep finding hum I never heard in daylight.', 90, { url: url('zao') });
   seed(3, 902, 'Leave it in.', 30, { parent: { fid: 901, hash: H(1) } }); seed(4, 901, ' said it first', 200, { url: url('zao'), mentions: [902], spots: [0] }); seed(5, 903, 'New here.', 20, { url: url('wavewarz') });
-  likes.push({ fid: 902, kind: 1, key: `901:${H(1)}` });
+  likes.push({ fid: 902, kind: 1, key: `901:${H(1)}` }); }
   const castJson = (c) => ({ data: { type: 'MESSAGE_TYPE_CAST_ADD', fid: c.fid, timestamp: c.at, castAddBody: { text: c.text, embeds: c.embeds.map((u) => ({ url: u })), mentions: c.mentions, mentionsPositions: c.spots, parentCastId: c.parent, parentUrl: c.url } }, hash: c.hash });
   const page = (l) => [200, { messages: l }];
   async function take(bytes) {
@@ -38,6 +40,7 @@ export function makeNode({ you, now }) {
   return { set: (how) => { slow = how === 'slow'; down = how === 'down'; if (how === 'ok') for (const k of keys.values()) k.shows = 0; if (how === 'forget') keys.clear(); }, seen: () => ({ casts: casts.filter((c) => c.fid === 777), likes: likes.filter((l) => l.fid === 777), links: [...links], keys: keys.size }),
     async handle(method, path, q, body) {
       if (down) return [503, {}]; const fid = Number(q.get('fid')), kind = /recast/i.test(q.get('reaction_type') ?? '') ? 2 : 1;
+      if (far && method !== 'GET') return [404, {}];
       if (method === 'POST') { try { return path === '/v1/submitMessage' ? await take(body) : [404, {}]; } catch (e) { return [400, { details: e.message }]; } }
       switch (path) {
         case '/v2/farcaster/user/custody-address': return q.get('custody_address') === you ? [200, { user: { fid: 777, custody_address: you } }] : [404, {}];
