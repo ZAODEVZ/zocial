@@ -46,10 +46,28 @@ npm ci
 node contract/tips/build.mjs              # compiles, rewrites TipSplit.json
 node --test contract/tips/tips.test.mjs   # 12 tests, nothing leaves your computer
 node contract/tips/simulate-base.mjs      # dry run on live Base, sends nothing
+node contract/tips/attack.mjs             # random splits and tips against a model, and hostile dollars
 ```
 
 The tests use a stand-in dollar (`TestDollar.sol`). The dry run uses real USDC and five real treasuries.
 
+## What we checked ourselves, 28 Dec 2026
+
+This is our own check. It does not replace yours.
+
+- 1,400 random steps in two runs: every balance, preview, split, version and total matched a separate model, and nothing stayed in the contract
+- A dollar that answers false, reverts or answers nothing: the tip is refused and the total does not move
+- A dollar that calls back into `tip` can only make a tip of its own, paid by itself. Real USDC makes no such call
+- Live Base: USDC is not paused, blocks its own address, and blocks none of the five treasuries
+
 ## What we need back
 
 Each finding with how bad it is and how to repeat it, and a plain answer: is it safe to launch with tips of up to 500 dollars each? That limit is in the app, not in the contract.
+
+## The exact build
+
+Your answer is about this build only. Fingerprint (sha256 of what gets sent to Base, USDC address included, as lower case text starting with 0x):
+
+`59cd0e8a99ab6133cdd36a9b7d2c2712bff9be33acf1c3cb71bdcf8faf7f1e64`
+
+The launch page stays shut until `contract/tips/REVIEWED.md` has this fingerprint, who reviewed it, when, and what they found.

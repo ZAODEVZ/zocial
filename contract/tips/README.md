@@ -37,4 +37,5 @@ The tipper is whoever sends the transaction. A Base Account sub account with a s
 ## Before launch
 
 - An outside review. It moves other people's money.
-- A yes from IMan, then a launch from their own wallet with USDC on Base: `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`.
+- `contract/tips/REVIEWED.md` with the reviewer, the date, the findings and the fingerprint from `REVIEW.md`. Without it the launch page stays shut.
+- A yes from IMan, then a launch from their own wallet with USDC on Base: `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`. `node scripts/launch.mjs tips` opens the page, checks the code on Base and writes the address in `public/config.json`. Tips show in the app after the next publish.
