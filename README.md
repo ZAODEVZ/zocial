@@ -2,7 +2,7 @@
 
 Our own social app where every post is words written on Base, signed from your own wallet. Asked for by Zaal, 24 Dec 2026.
 
-**State: moving to https://zocial.thezao.com/ (27 Dec 2026, waiting for its DNS record). The old address, zaodevz.github.io/zocial, sends people there.** Contract on Base: `0x81db723b6769aaf2380c45062580fc73ad050d99`.
+**State: moving to https://zocial.thezao.com/ (27 Dec 2026, its permanent address, waiting for its DNS record). The old address, zaodevz.github.io/zocial, will send people there once it opens.** Contract on Base: `0x81db723b6769aaf2380c45062580fc73ad050d99`.
 
 | Part | What it is |
 | --- | --- |
@@ -48,6 +48,16 @@ It goes into the post as an ordinary SONGCHAINN link with the second at the end 
 Every play of a SONGCHAINN song in Zocial counts as a stream: once per play, after 30 seconds heard (`src/streams.js`). Practice songs only count inside practice.
 
 Try it with practice songs: `ZOCIAL_DROPS=1 npm run practice`. With the real ones, where plays do count: `ZOCIAL_SONGS=https://www.songchainn.com npm run practice`. Checks: `node test/drop.mjs`.
+
+## Farcaster and Hypersnap, each by itself
+
+They are two networks, and a post can be on one and not the other. Hypersnap (`#/snap`, lilac) can be read and written here. Farcaster (`#/far`, violet) is read from its public node, `snap.farcaster.xyz`. That node turns away a post sent from a web page (checked 28 Dec 2026), so writing, liking and answering open Farcaster with everything filled in. We cannot see whether someone then pressed post, so their words stay on their device until they press Start over.
+
+A few old channels, like /music, sit under an address of their own: the short list is `OLD` in `src/snap.js`.
+
+## Apps
+
+`#/apps` shows the list Castcaster keeps: find one, save it, or put two or three side by side. `public/apps.json` and `public/apps/` are made by `node scripts/apps.mjs`, which reads their repository. Run it when their list changes. An app without a logo of its own gets a plain sign.
 
 ## Likes that do not ask each time
 

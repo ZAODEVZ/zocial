@@ -16,6 +16,7 @@ const PATHS = {
   get: 'M12 4v11M7.500 10.500L12 15l4.500-4.500M5 13v7h14v-7', photo: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.500 9v.1', off: 'M4 5h16v14H4zM4 4l16 16', link: 'M10 14l4-4M8 11l-3 3a3.500 3.500 0 0 0 5 5l3-3M16 13l3-3a3.500 3.500 0 0 0-5-5l-3 3',
   spot: 'M12 21s6.500-6 6.500-11a6.500 6.500 0 1 0-13 0c0 5 6.500 11 6.500 11zM12 8v.1M12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4', pen: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3',
   again: 'M5 9.500h11a3 3 0 0 1 3 3M8 6.500l-3 3 3 3M19 14.500H8a3 3 0 0 1-3-3M16 11.500l3 3-3 3',
+  apps: 'M4 4h6.500v6.500H4zM13.500 4H20v6.500h-6.500zM4 13.500h6.500V20H4zM16.750 13.500v6.500M13.500 16.750H20', term: 'M4 5h16v14H4zM7.500 9.500l3 2.500-3 2.500M12.500 15H16', pair: 'M4 5h6.500v14H4zM13.500 5H20v14h-6.500z',
   check: 'M4 12.500l5 5L20 6.500', hide: 'M3 12s3.500-6 9-6 9 6 9 6-3.500 6-9 6-9-6-9-6M4 4l16 16', flag: 'M6 21V4h12l-3 4 3 4H6', out: 'M14 4H5v16h9M10 12h11M17.500 8.500L21 12l-3.500 3.500',
 };
 // The only two places HTML is used: fixed icon shapes, and seals, which are fixed shapes worked out from an address.

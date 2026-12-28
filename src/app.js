@@ -11,6 +11,8 @@ import { make as makeCasual } from './casual-ui.js';
 import { KINDS, make as makeFeed } from './feed.js';
 import { whole } from './light.js';
 import { make as makeSnap } from './snap-ui.js';
+import { make as makeFar } from './far-ui.js';
+import { make as makeApps, card as appsCard } from './apps-ui.js';
 import { make as makeTipping } from './tip-ui.js';
 import { NODES, ofWallet } from './snap.js';
 import * as casualSide from './casual.js';
@@ -251,16 +253,16 @@ const head = (title, ...right) => el('header', { class: 'top' }, el('div', { cla
 const logo = () => el('a', { class: 'logo', href: '#/' }, el('img', { src: 'zao-logo.png', alt: 'The ZAO', width: 36, height: 36 }), 'Zocial');
 let fresh = false; // someone answered you
 function frame(r) {
-  const small = ['casual', 'small', 'friends'].includes(r.page), sn = ['snap', 'cast', 'snapwrite', 'snapon'].includes(r.page), sky = ['bsky', 'bskypost'].includes(r.page), pen = sn ? '#/snapwrite' : small ? '#/small' : '#/write', homeAt = sn ? '#/snap' : sky ? '#/bsky' : small ? '#/casual' : '#/';
-  const on = { latest: 'home', following: 'home', music: 'home', people: 'home', battles: 'home', base: 'home', casual: 'home', snap: 'home', bsky: 'home', find: 'find', saved: 'keep', answers: 'bell' }[r.page] ?? (r.page === 'person' && same(r.address, me()) ? 'me' : '');
-  const full = ['write', 'done', 'photo', 'small', 'tip', 'split', 'me', 'snapwrite', 'snapon'].includes(r.page);
+  const small = ['casual', 'small', 'friends'].includes(r.page), sn = ['snap', 'cast', 'snapwrite', 'snapon'].includes(r.page), sky = ['bsky', 'bskypost'].includes(r.page), far = ['far', 'fcast', 'farwrite'].includes(r.page), pen = sn ? '#/snapwrite' : far ? '#/farwrite' : small ? '#/small' : '#/write', homeAt = sn ? '#/snap' : far ? '#/far' : sky ? '#/bsky' : small ? '#/casual' : '#/';
+  const on = { latest: 'home', following: 'home', music: 'home', people: 'home', battles: 'home', base: 'home', casual: 'home', snap: 'home', far: 'home', bsky: 'home', apps: 'apps', app: 'apps', appsvs: 'apps', find: 'find', saved: 'keep', answers: 'bell' }[r.page] ?? (r.page === 'person' && same(r.address, me()) ? 'me' : '');
+  const full = ['write', 'done', 'photo', 'small', 'tip', 'split', 'me', 'snapwrite', 'snapon', 'farwrite'].includes(r.page);
   document.body.className = full ? '' : `app${on === 'home' ? ' home' : ''}${r.page === 'post' ? ' has-answer' : ''}`;
-  document.body.classList.toggle('casual', small); document.body.classList.toggle('snap', sn); document.body.classList.toggle('bsky', sky); player.tune.paint();
+  document.body.classList.toggle('casual', small); document.body.classList.toggle('snap', sn); document.body.classList.toggle('bsky', sky); document.body.classList.toggle('far', far); document.body.classList.toggle('vs', r.page === 'appsvs'); player.tune.paint();
   main.className = '';
   for (const q of ['.side', '.aside', '.dock']) $(q).hidden = full;
   const item = (k, label, href) => el('a', { href, class: k === on ? 'on' : '', 'aria-current': k === on ? 'page' : null }, icon(k), label, k === 'bell' && fresh ? el('span', { class: 'sr', textContent: ', new' }) : '', k === 'bell' && fresh && el('span', { class: 'news' }));
   const get = canGet() && el('button', { type: 'button', class: 'getit', onclick: getApp }, icon('get'), 'Get the app');
-  $('.side').replaceChildren(logo(), item('home', 'Home', homeAt), item('find', 'Find', '#/find'), item('bell', 'Answers to you', '#/answers'), item('keep', 'Saved', '#/saved'),
+  $('.side').replaceChildren(logo(), item('home', 'Home', homeAt), item('find', 'Find', '#/find'), item('bell', 'Answers to you', '#/answers'), item('keep', 'Saved', '#/saved'), item('apps', 'Apps', '#/apps'),
     me() ? el('a', { class: 'btn gold', href: pen, textContent: 'Write' }) : btn('Connect wallet', connect, 'gold'), get || '',
     me() ? el('button', { type: 'button', class: 'meb', onclick: account }, seal(me()), el('span', {}, tag(me()), el('small', { textContent: 'Your wallet' }))) : '');
   const tab = (k, label, href, c = '') => el('a', { href, 'aria-label': label, class: `${c}${k === on ? ' on' : ''}`, 'aria-current': k === on ? 'page' : null }, icon(k));
@@ -331,6 +333,8 @@ const tipping = makeTipping({ base, me, connect, go, back: () => back(), named: 
 const people = makeProfile({ main, go, me, connect: () => connect(), none, why, same });
 const feed = makeFeed({ main, snap: () => snapSide, go, me, card, ready, share, none, tabs, isGone, hidden, broken: (e, again) => broken(e, again), bones: (n) => bones(n), show: () => show() });
 const snapSide = makeSnap({ main, go, me, connect, logo, none, why, modes: casual.modes, says: casual.says, back: () => back(), show: () => show(), face: feed.face, cast: feed.cast, look: feed.look, hidden: feed.hidden });
+const farSide = makeFar({ main, go, logo, none, modes: casual.modes, says: casual.says, back: () => back(), show: () => show(), cast: feed.cast, look: feed.look, hidden: feed.hidden, snap: () => snapSide });
+const appsSide = makeApps({ main, go, head, none, share, show: () => show() });
 const bskySide = makeBsky({ main, go, logo, none, modes: casual.modes, says: casual.says, back: () => back(), show: () => show(), sky: feed.sky, look: feed.look, hidden: feed.skyHidden });
 player.onSay((post) => go(`#/write/${post}`));
 player.onHome((s) => go(s.post ? `#/p/${s.post}` : '#/music'));
@@ -415,7 +419,7 @@ const pages = {
   },
   async find(r, stale) {
     const box = el('section'), q = looking; main.replaceChildren(el('header', { class: 'top' }, el('div', { class: 'bar' }, el('h1', { textContent: 'Find' }))), searchBox(q), box);
-    if (!q) box.append(lucky());
+    if (!q) box.append(appsCard(), lucky());
     const rest = el('section'), folk = el('section'); box.append(folk, rest);
     if (q) profile.search(q).then((l) => { const go2 = l.filter((a) => !hidden.people.has(a) && !has('muted', a)); if (!stale() && go2.length) folk.replaceChildren(el('h2', { class: 'h', textContent: 'People' }), el('div', { class: 'faces' }, go2.map((a) => el('a', { href: `#/u/${a}` }, seal(a), tag(a))))); }).catch(() => {}); rest.replaceChildren(...bones(2));
     try {
@@ -466,7 +470,8 @@ const pages = {
     } catch { if (!stale()) go(`#/p/${r.id}`); }
   },
   casual: (r, stale) => casual.feed(r, stale), small: (r, stale) => casual.write(r, stale), friends: (r, stale) => casual.friends(r, stale),
-  snap: (r, stale) => snapSide.read(r, stale), cast: (r, stale) => snapSide.one(r, stale), snapwrite: (r, stale) => snapSide.write(r, stale), snapon: (r, stale) => snapSide.turnOn(r, stale), bsky: (r, stale) => bskySide.read(r, stale), bskypost: (r, stale) => bskySide.one(r, stale),
+  snap: (r, stale) => snapSide.read(r, stale), cast: (r, stale) => snapSide.one(r, stale), snapwrite: (r, stale) => snapSide.write(r, stale), snapon: (r, stale) => snapSide.turnOn(r, stale), far: (r, stale) => farSide.read(r, stale), fcast: (r, stale) => farSide.one(r, stale), farwrite: (r, stale) => farSide.write(r, stale),
+  apps: (r, stale) => appsSide.list(r, stale), app: (r, stale) => appsSide.one(r, stale), appsvs: (r, stale) => appsSide.versus(r, stale), bsky: (r, stale) => bskySide.read(r, stale), bskypost: (r, stale) => bskySide.one(r, stale),
   tip: (r, stale) => tipping.page(r, stale), split: (r, stale) => tipping.split(r, stale), me: (r, stale) => people.page(r, stale),
   write: writePage,
   done: donePage,
@@ -590,7 +595,7 @@ async function show() {
   const at = ++view, r = route(location.hash), stale = () => at !== view;
   for (const f of tidy.splice(0)) f(); quickFor = null; $('.picker')?.remove();
   if (r.page !== 'find') looking = '';
-  document.title = { post: `No. ${r.id} | Zocial`, person: `${named(r.address ?? '')} | Zocial`, find: 'Find | Zocial', saved: 'Saved | Zocial', casual: 'Casual | Zocial', small: 'Write | Zocial', friends: 'Friends list | Zocial', snap: 'Hypersnap | Zocial', cast: 'Post | Zocial', snapwrite: 'Write | Zocial', snapon: 'Hypersnap | Zocial', bsky: 'Bluesky | Zocial', bskypost: 'Post | Zocial', answers: 'Answers to you | Zocial', write: 'Write | Zocial', done: `No. ${r.id} | Zocial`, tip: 'Tip | Zocial', split: 'Your tips | Zocial', me: 'Edit your profile | Zocial' }[r.page] ?? 'Zocial: words on Base';
+  document.title = { post: `No. ${r.id} | Zocial`, person: `${named(r.address ?? '')} | Zocial`, find: 'Find | Zocial', saved: 'Saved | Zocial', casual: 'Casual | Zocial', small: 'Write | Zocial', friends: 'Friends list | Zocial', snap: 'Hypersnap | Zocial', cast: 'Post | Zocial', snapwrite: 'Write | Zocial', snapon: 'Hypersnap | Zocial', far: 'Farcaster | Zocial', fcast: 'Post | Zocial', farwrite: 'Write | Zocial', apps: 'Apps | Zocial', app: 'Apps | Zocial', appsvs: 'Side by side | Zocial', bsky: 'Bluesky | Zocial', bskypost: 'Post | Zocial', answers: 'Answers to you | Zocial', write: 'Write | Zocial', done: `No. ${r.id} | Zocial`, tip: 'Tip | Zocial', split: 'Your tips | Zocial', me: 'Edit your profile | Zocial' }[r.page] ?? 'Zocial: words on Base';
   frame(r);
   if (!base.cfg.address) { main.replaceChildren(tabs('latest'), none('Zocial is not on Base yet.', 'The feed opens as soon as it is.')); return; }
   await pages[r.page](r, stale);
@@ -598,12 +603,12 @@ async function show() {
 async function start() {
   const json = async (f) => { const r = await fetch(f, { cache: 'no-store' }); if (!r.ok) throw new Error(f); return r.json(); };
   base.open(await json('config.json')); music.use(base.cfg.api); songs.use(base.cfg.songs); streams.quiet(base.chain.practice && !base.cfg.songs); watchDrops();
-  if (base.chain.practice && base.cfg.snap) NODES.Hypersnap = NODES.Farcaster = base.cfg.snap;
+  if (base.chain.practice && base.cfg.snap) { NODES.Hypersnap = base.cfg.snap; NODES.Farcaster = base.cfg.far; }
   if (base.chain.practice && base.cfg.bsky) HOSTS.open = HOSTS.find = base.cfg.bsky;
   const hide = (h) => { for (const p of h.posts) hidden.posts.add(String(p)); for (const a of h.people) hidden.people.add(a.toLowerCase()); };
   await Promise.all([json('hidden.json').then(hide).catch(() => {}), photo.canPhoto() && Promise.race([json(`${base.cfg.api}/hidden`).then(hide).catch(() => {}), new Promise((r) => setTimeout(r, 2500))])]);
   if (base.chain.practice || base.chain.test) { $('#mode').hidden = false; $('#mode').textContent = base.chain.practice ? 'Practice mode. Nothing here goes on Base. It is wiped when practice closes.' : 'Test version, on Base Sepolia. Posts here use free test ETH.'; }
-  base.onWallet(() => { mineOn.clear(); auto.forget(); fresh = false; const r = route(location.hash); if (!['write', 'small', 'snapwrite'].includes(r.page) || (r.page === 'snapwrite' && !snapSide.self()) || (r.page === 'small' && !casualSide.ready(me()))) show(); listen(); });
+  base.onWallet(() => { mineOn.clear(); auto.forget(); fresh = false; const r = route(location.hash); if (!['write', 'small', 'snapwrite', 'farwrite'].includes(r.page) || (r.page === 'snapwrite' && !snapSide.self()) || (r.page === 'small' && !casualSide.ready(me()))) show(); listen(); });
   base.onTap((name, text) => sheet(`Sign with ${name}`, (close) => [el('h2', { textContent: `Sign with ${name}` }), el('p', { textContent: text ?? 'Check that it says 0 ETH plus a small network fee, then confirm.' }), btn(`Open ${name}`, () => close(true), 'gold')]));
   const plainText = (from, to) => { const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); for (let n; (n = w.nextNode());) if (n.data.includes(from) && (from.includes(to) || !n.data.includes(to)) && !n.parentElement.closest('.nm, .ptop, .pform, .proof, .tp, .words, .says2, .quote, .t, textarea, .rank p')) n.data = n.data.replaceAll(from, to); };
   profile.onChange((k, p, before) => { const a = getAddress(k), proof = profile.proof(a), was = before?.name ? `${before.name} (${proof})` : proof, now = named(a); if (was !== now) plainText(was, now); for (const f of wearing) f(k); });

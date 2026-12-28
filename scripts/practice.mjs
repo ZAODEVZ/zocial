@@ -30,7 +30,7 @@ const tipsAt = await chain.place(null, encodeDeployData({ ...tipArt, args: [USDC
 await onChain(YOU, USDC, usd.abi, 'mint', [YOU, 25_000_000n]);
 const splitFor = (who, l) => onChain(who, tipsAt, tipArt.abi, 'setSplit', [l.map((h, i) => ({ to: h.to, share: evenly(l.length)[i] }))]);
 await splitFor(pal(9), HEARTHS); await splitFor(pal(6), HEARTHS.slice(0, 3)); await splitFor('0x7234c36a71ec237c2ae7698e8916e0735001e9af', HEARTHS); // Zaal's own wallet, to see a real face in practice
-const node = makeNode({ you: YOU, now: Math.floor(Date.now() / 1000) }), sky = makeBsky({ now: Math.floor(Date.now() / 1000) });
+const node = makeNode({ you: YOU, now: Math.floor(Date.now() / 1000) }), farNode = makeNode({ you: YOU, now: Math.floor(Date.now() / 1000), far: true }), sky = makeBsky({ now: Math.floor(Date.now() / 1000) });
 let height = 100, sayNo = false, odd = ''; // odd: a wallet whose answer gets lost, after sending ('sent') or before ('lost')
 
 const now = Math.floor(Date.now() / 1000);
@@ -138,7 +138,7 @@ http.createServer(async (req, res) => {
     let body = ''; for await (const c of req) { body += c; if (body.length > 1e6) return reply(413, 'text/plain', 'too big'); }
     try { const q = JSON.parse(body); return reply(200, TYPES['.json'], JSON.stringify(Array.isArray(q) ? await Promise.all(q.map(answer)) : await answer(q))); } catch { return reply(400, 'text/plain', 'bad request'); }
   }
-  if (url.pathname === '/config.json') return reply(200, TYPES['.json'], JSON.stringify({ chainId: 31337, address: chain.address, tips: tipsAt, api: `http://${req.headers.host}/api`, photos: `http://${req.headers.host}/photos`, songs: process.env.ZOCIAL_SONGS || `http://${req.headers.host}/songs`, real: Boolean(process.env.ZOCIAL_REAL), ...(!process.env.ZOCIAL_REAL && { snap: `http://${req.headers.host}/snapnode`, bsky: `http://${req.headers.host}/bskynode` }) }));
+  if (url.pathname === '/config.json') return reply(200, TYPES['.json'], JSON.stringify({ chainId: 31337, address: chain.address, tips: tipsAt, api: `http://${req.headers.host}/api`, photos: `http://${req.headers.host}/photos`, songs: process.env.ZOCIAL_SONGS || `http://${req.headers.host}/songs`, real: Boolean(process.env.ZOCIAL_REAL), ...(!process.env.ZOCIAL_REAL && { snap: `http://${req.headers.host}/snapnode`, far: `http://${req.headers.host}/farnode`, bsky: `http://${req.headers.host}/bskynode` }) }));
   if (url.pathname === '/songs/feed.json') return reply(200, TYPES['.json'], JSON.stringify({ songs: practiceSongs(req.headers.host) }));
   if (url.pathname === '/songs/feed/play' && req.method === 'POST') { let b = ''; for await (const c of req) b += c; played.push(JSON.parse(b)); return reply(200, TYPES['.json'], '{"ok":true}'); }
   if (url.pathname === '/practice/played') return reply(200, TYPES['.json'], JSON.stringify(played));
@@ -147,6 +147,7 @@ http.createServer(async (req, res) => {
   if (url.pathname === '/practice/bsky') { sky.set(url.searchParams.get('how')); return reply(200, TYPES['.json'], '{}'); }
   if (url.pathname.startsWith('/bskynode/')) { const [code, body] = sky.handle(url.pathname, url.searchParams); return reply(code, TYPES['.json'], JSON.stringify(body)); }
   if (url.pathname.startsWith('/snapnode/')) { const parts = []; for await (const c of req) parts.push(c); const [code, body] = await node.handle(req.method, url.pathname.slice(9), url.searchParams, Buffer.concat(parts)); return reply(code, TYPES['.json'], JSON.stringify(body)); }
+  if (url.pathname.startsWith('/farnode/')) { const [code, body] = await farNode.handle(req.method, url.pathname.slice(8), url.searchParams, Buffer.alloc(0)); return reply(code, TYPES['.json'], JSON.stringify(body)); }
   if (url.pathname === '/practice/profiles') { profilesDown = url.searchParams.get('how') === 'down'; return reply(200, TYPES['.json'], '{}'); }
   if (profilesDown && url.pathname.startsWith('/api/profile')) return reply(503, TYPES['.json'], '{"error":"Practice: the server is down."}');
   if (url.pathname.startsWith('/api/')) {
@@ -159,10 +160,11 @@ http.createServer(async (req, res) => {
   if (url.pathname === '/practice/answer' && process.env.ZOCIAL_TEST) { await chain.call(pal(5), 'post', ['Heard you', BigInt(url.searchParams.get('to')), NONE], now); return reply(200, 'text/plain', 'ok'); }
   if (url.pathname === '/practice/reports' && process.env.ZOCIAL_TEST) return reply(200, TYPES['.json'], JSON.stringify(reports));
   if (url.pathname === '/practice/snap' && process.env.ZOCIAL_TEST) { if (url.searchParams.get('how')) node.set(url.searchParams.get('how')); return reply(200, TYPES['.json'], JSON.stringify(node.seen())); }
+  if (url.pathname === '/practice/far' && process.env.ZOCIAL_TEST) { farNode.set(url.searchParams.get('how')); return reply(200, 'text/plain', 'ok'); }
   if (url.pathname === '/practice/no' && process.env.ZOCIAL_TEST) { sayNo = true; return reply(200, 'text/plain', 'ok'); }
   if (url.pathname === '/practice/odd' && process.env.ZOCIAL_TEST) { odd = url.searchParams.get('how'); return reply(200, 'text/plain', 'ok'); }
   if (url.pathname === '/practice/split' && process.env.ZOCIAL_TEST) { await splitFor(pal(Number(url.searchParams.get('who') ?? 9)), HEARTHS.slice(0, 2)); return reply(200, 'text/plain', 'ok'); }
   const name = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
-  if (!/^(fonts\/|hearths\/)?[a-z0-9-]+(\.[a-z0-9]+)+$/i.test(name) || !fs.existsSync(path.join(ROOT, name))) return reply(404, 'text/plain', 'not found');
+  if (!/^(fonts\/|hearths\/|apps\/)?[a-z0-9-]+(\.[a-z0-9]+)+$/i.test(name) || !fs.existsSync(path.join(ROOT, name))) return reply(404, 'text/plain', 'not found');
   reply(200, TYPES[path.extname(name)] ?? 'text/plain', fs.readFileSync(path.join(ROOT, name)));
 }).listen(PORT, process.env.HOST || '127.0.0.1', () => console.log(`Practice Zocial: http://127.0.0.1:${PORT}`));

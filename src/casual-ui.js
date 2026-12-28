@@ -12,8 +12,8 @@ const FACE = { everyone: 'face', friends: 'face', me: 'hide', channel: 'talk' };
 /** app: { main, go, me, connect, logo, back, none, share, why, words, hidden } from app.js */
 export function make(app) {
   const { main, go, me, none } = app, on = () => casual.ready(me()), last = () => { try { const w = JSON.parse(note('casualto')); return TO[w?.to] ? w : { to: 'everyone' }; } catch { return { to: 'everyone' }; } };
-  /** The switch: base, casual, snap or bsky. write: it is on a writing page, so it goes to the other writing pages. Bluesky has none. */
-  const SIDES = [['base', 'On Base', '#/base', '#/write'], ['casual', 'Casual', '#/casual', '#/small'], ['snap', 'Hypersnap', '#/snap', '#/snapwrite'], ['bsky', 'Bluesky', '#/bsky']];
+  /** The switch: base, casual, snap, far or bsky. write: it is on a writing page, so it goes to the other writing pages. Bluesky has none. */
+  const SIDES = [['base', 'On Base', '#/base', '#/write'], ['casual', 'Casual', '#/casual', '#/small'], ['snap', 'Hypersnap', '#/snap', '#/snapwrite'], ['far', 'Farcaster', '#/far', '#/farwrite'], ['bsky', 'Bluesky', '#/bsky']];
   const modes = (at, write) => {
     const l = write ? SIDES.filter((s) => s[3]) : SIDES, to = ([k, , read, pen]) => { casual.setMode(k); go(write ? pen : read); }, i = l.findIndex(([k]) => k === at);
     return el('div', { class: 'modes', role: 'radiogroup', 'aria-label': 'Where your posts go', onkeydown: (e) => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (d) { e.preventDefault(); to(l[(i + d + l.length) % l.length]); setTimeout(() => $('.modes [aria-checked=true]')?.focus(), 80); } } },

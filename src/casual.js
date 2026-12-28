@@ -21,8 +21,8 @@ const keyOf = (who) => store('readonly', (s) => s.get(who));
 const until = () => { try { return JSON.parse(note('casual')) || {}; } catch { return {}; } };
 const remember = (who, t) => { const all = until(); if (t) all[who] = t; else delete all[who]; note('casual', JSON.stringify(all)); };
 
-/** 'casual', 'snap', 'bsky' or 'base': which side of the app is showing. */
-export const mode = () => (['casual', 'snap', 'bsky'].includes(note('mode')) ? note('mode') : 'base');
+/** 'casual', 'snap', 'far', 'bsky' or 'base': which side of the app is showing. */
+export const mode = () => (['casual', 'snap', 'far', 'bsky'].includes(note('mode')) ? note('mode') : 'base');
 export const setMode = (m) => note('mode', m);
 /** Has this wallet said yes on this device, and is that still good? */
 export const ready = (address) => Boolean(address) && (until()[low(address)] ?? 0) > Date.now() + 60_000;

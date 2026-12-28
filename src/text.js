@@ -30,7 +30,7 @@ export function ago(seconds, now = Date.now() / 1000) {
 }
 
 // Which page a link points at. Anything we do not know is the feed.
-const PLAIN = ['following', 'music', 'people', 'battles', 'base', 'find', 'saved', 'answers', 'write', 'casual', 'small', 'friends', 'split', 'me', 'snap', 'snapwrite', 'snapon', 'bsky'];
+const PLAIN = ['following', 'music', 'people', 'battles', 'base', 'find', 'saved', 'answers', 'write', 'casual', 'small', 'friends', 'split', 'me', 'snap', 'snapwrite', 'snapon', 'far', 'farwrite', 'bsky', 'apps'];
 export function route(hash) {
   const n = /^#\/(p|write|done|photo|tip)\/([1-9]\d{0,8})$/.exec(hash);
   if (n) return { page: n[1] === 'p' ? 'post' : n[1], id: BigInt(n[2]) };
@@ -42,7 +42,11 @@ export function route(hash) {
   if (c) return { page: 'casual', channel: c[1] };
   const s = /^#\/snap\/([a-z0-9][a-z0-9-]{0,31})$/.exec(hash);
   if (s) return { page: 'snap', channel: s[1] };
-  const k = /^#\/(cast|snapwrite)\/([1-9]\d{0,9}:0x[0-9a-f]{40})$/.exec(hash); // one post on Hypersnap, or answering it
+  const f = /^#\/far\/([a-z0-9][a-z0-9-]{0,31})$/.exec(hash);
+  if (f) return { page: 'far', channel: f[1] };
+  const a = /^#\/apps\/(vs\/)?([a-z0-9-]{1,40}(?:\+[a-z0-9-]{1,40}){0,2})$/.exec(hash); // one app, or two or three side by side
+  if (a && Boolean(a[1]) === a[2].includes('+')) return a[1] ? { page: 'appsvs', apps: [...new Set(a[2].split('+'))] } : { page: 'app', app: a[2] };
+  const k = /^#\/(cast|fcast|snapwrite)\/([1-9]\d{0,9}:0x[0-9a-f]{40})$/.exec(hash); // one post on Hypersnap or Farcaster, or answering it
   if (k) return { page: k[1], cast: k[2] };
   const b = /^#\/bsky\/([tup])\/([A-Za-z0-9._~:\/-]{1,330})$/.exec(hash); // a topic, a person or one post on Bluesky
   if (b && b[1] === 't' && isTopic(b[2])) return { page: 'bsky', topic: b[2] };
