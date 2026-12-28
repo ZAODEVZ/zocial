@@ -1,10 +1,12 @@
 // Tipping someone, and choosing where your own tips go. The rules about money are in tips.js. Nothing in here shows until config.json
 // has the address of the tip contract, so the live site has no tips before it is launched.
 import { hearthAt, HEARTHS } from './hearths.js';
+import { DAYS, LIMITS, make as makePass } from './pass.js';
 import { evenly, amountOf, dollars, make as makeTips, sharesOf, WHOLE } from './tips.js';
 import { short } from './text.js';
 import { note as keep } from './device.js';
 import { btn, el, icon, sealSvg, sheet, toast } from './ui.js';
+const WHY = { time: 'your pass is over.', left: 'it is more than your pass has left.', most: 'it is more than your pass sends at once.', gas: 'your pass has no money left for network fees.', none: 'your pass is off.' };
 const D = 1_000_000n, SUMS = [1n, 2n, 5n], calm = matchMedia('(prefers-reduced-motion: reduce)'), wide = matchMedia('(min-width: 900px)');
 
 /** app: { base, me, connect, go, back, named, proof, wearing, why, tidy, faceOf } */
@@ -13,7 +15,8 @@ export function make(app) {
   const both = (a, name = app.named(a)) => (name === short(a) ? name : `${name} (${short(a)})`);
   const { base, me } = app, main = document.querySelector('main'), at = () => base.cfg.tips;
   const same = (a, b) => Boolean(a && b) && a.toLowerCase() === b.toLowerCase();
-  let money; const tips = () => (money ??= makeTips({ at: at(), me, send: base.send, call: async ({ from, to, data }) => (await base.client.call({ account: from, to, data })).data ?? '0x' }));
+  let card; const pass = () => (card ??= makePass({ at: at(), home: base.cfg.home, here: location.origin, chainId: base.cfg.chainId, me, send: base.send, rpc: (method, params) => base.client.request({ method, params }), keep: { get: (k) => localStorage.getItem('zocial.' + k), set: (k, v) => localStorage.setItem('zocial.' + k, v), drop: (k) => localStorage.removeItem('zocial.' + k) } }));
+  let money; const tips = () => (money ??= makeTips({ at: at(), me, send: base.send, aside: (who) => pass().aside(who), call: async ({ from, to, data }) => (await base.client.call({ account: from, to, data })).data ?? '0x' }));
   const works = () => Boolean(at());
   let going = null; // a tip on its way. It carries on when the page is left, and shows again when it is opened
 
@@ -25,6 +28,7 @@ export function make(app) {
   async function outcome(rec) {
     if (rec.hash) { const r = await base.client.getTransactionReceipt({ hash: rec.hash }).catch(() => null); if (r) return r.status === 'success' ? 'sent' : 'failed'; }
     if (Date.now() - rec.when < 8000) return ''; // a server can still be a moment behind
+    if (rec.quick) return ''; // only its receipt can tell
     return (await tips().used(rec.from, BigInt(rec.sum)).catch(() => false)) ? 'sent' : '';
   }
 
@@ -71,7 +75,7 @@ export function make(app) {
     if (r.id) { try { person = (base.known.get(r.id) ?? (await base.read('get', [r.id]))).author; } catch { return stale() || app.go(`#/p/${r.id}`); } if (stale()) return; }
     if (same(person, me())) { history.replaceState(null, '', '#/split'); return split(r, stale); }
     const stage = { mode: 'still', push: 0, cv: null, row: null, parts: [], own: false }; flow(stage);
-    let q = null, sum = going && same(going.person, person) ? going.sum : D, name = '', other = false, handle = '';
+    let q = null, mine = null, sum = going && same(going.person, person) ? going.sum : D, name = '', other = false, handle = '';
     const pic = el('div', { class: 'tp-ph' }, el('div', { class: 'tp-bk' }, sealSvg(person, true)), el('div', { class: 'tp-pic' }, sealSvg(person, true))), title = el('b'), wallet = el('small', { class: 'tp-at' });
     // The chosen name, then what the wallet proved, and always the wallet itself.
     const tell = () => { const s = short(person), at = handle && `@${handle}`, proof = app.proof(person); name = app.named(person); if (name === s && at) name = at; title.textContent = name; wallet.textContent = name === s ? '' : [proof, at, s].filter((x, i, l) => x && x !== name && l.indexOf(x) === i).join(', '); };
@@ -105,7 +109,7 @@ export function make(app) {
         return arrive();
       }
       if (['checking', 'allow', 'wallet', 'sending', 'unsure'].includes(st)) {
-        other = false; return draw(st, 'Tip', people(sum), canvas(), much(sum), st === 'checking' ? note('Checking', 'Making sure nothing changed since you looked.') : st === 'allow' ? note('Your wallet asks twice', `First to let Zocial tips use ${dollars(sum)} of your USDC, no more than that. Then to send it.`) : st === 'wallet' ? note('Say yes in your wallet', `Check it says ${dollars(sum)} USDC.`) : st === 'sending' ? note('On its way', 'A few seconds. You can close this, the tip still goes.') : note('We cannot tell yet if it went', x.rec?.hash ? 'Look at the receipt before you tip again, so you do not pay twice.' : 'Look in your wallet before you tip again, so you do not pay twice. We keep checking.', true), bill(),
+        other = false; return draw(st, 'Tip', people(sum), canvas(), much(sum), st === 'checking' ? note('Checking', 'Making sure nothing changed since you looked.') : st === 'allow' ? note('Your wallet asks twice', x.kept ? `First to let Zocial tips use ${dollars(sum + x.kept)} of your USDC: ${dollars(sum)} for this tip, and the ${dollars(x.kept)} your pass still has. Then to send it.` : `First to let Zocial tips use ${dollars(sum)} of your USDC, no more than that. Then to send it.`) : st === 'wallet' ? note('Say yes in your wallet', `Check it says ${dollars(sum)} USDC.`) : st === 'sending' ? note('On its way', 'A few seconds. You can close this, the tip still goes.') : note('We cannot tell yet if it went', x.rec?.hash ? 'Look at the receipt before you tip again, so you do not pay twice.' : 'Look in your wallet before you tip again, so you do not pay twice. We keep checking.', true), bill(),
           st === 'unsure' ? receipt(x.rec?.hash, 'Look at the receipt') || busy('Look in your wallet') : busy(st === 'checking' ? 'One moment' : st === 'allow' ? 'Step 1 of 2' : st === 'wallet' ? 'Waiting for your wallet' : `Sending ${dollars(sum)}`), st === 'unsure' && el('button', { type: 'button', class: 'tp-go tp-quiet', textContent: 'I looked, it did not go', onclick: () => { remember(person, null); if (x.job) x.job.st = 'done'; read(); } }));
       }
       choose(st, x);
@@ -125,18 +129,21 @@ export function make(app) {
         if (stage.row) { const a = ok ? sharesOf(q.parts, ok) : null; [...stage.row.children].forEach((n, i) => { n.children[1].textContent = a ? dollars(a[i]) : '$0.00'; }); }
         if (!other) B.replaceChildren(much(sum)); else if (!B.contains(type)) B.replaceChildren(type, err);
         const warn = st === 'changed' ? note(`${both(person, name)} just changed who gets it`, 'Nothing was sent. This is the new split.', true) : st === 'no' ? note('You said no in your wallet', 'Nothing was sent.') : st === 'failed' ? note('That did not go through', x.said, true) : st === 'short' ? note(`You have ${dollars(x.has)} USDC on Base`, 'Add some, or tip less.', true) : null;
-        const go = !me() ? el('button', { type: 'button', class: 'tp-go', textContent: 'Connect your wallet to tip', onclick: app.connect }) : !ok ? busy('Type an amount') : st === 'short' && ok > x.has ? busy('Not enough USDC') : hold(`Hold to send ${dollars(ok)}`, [`Send ${dollars(ok)} to ${both(person, name)}?`, 'It is USDC on Base, and a tip cannot be taken back. Your wallet asks you to confirm.', `Send ${dollars(ok)}`], () => send(ok));
+        const why = mine && ok ? mine.wrong(ok) : 'none', quick = !why;
+        const go = !me() ? el('button', { type: 'button', class: 'tp-go', textContent: 'Connect your wallet to tip', onclick: app.connect }) : !ok ? busy('Type an amount') : st === 'short' && ok > x.has ? busy('Not enough USDC') : hold(`Hold to send ${dollars(ok)}`, [`Send ${dollars(ok)} to ${both(person, name)}?`, `It is USDC on Base, and a tip cannot be taken back. ${quick ? 'It goes at once, with your pass.' : 'Your wallet asks you to confirm.'}`, `Send ${dollars(ok)}`], () => send(ok, quick));
         go.held = (on) => { stage.mode = on ? 'hold' : st === 'short' ? 'still' : 'idle'; };
-        C.replaceChildren(...[warn, bill(), go, el('p', { class: 'tp-fine', textContent: `${q.own ? 'It all goes to their own wallet. ' : q.parts.length > 6 ? `${q.parts.length} share this, swipe to see them all. ` : ''}USDC on Base, all of it or none. A tip cannot be taken back.` })].filter(Boolean));
+        C.replaceChildren(...[warn, bill(), go, mine && ok && el('p', { class: 'tp-pass', role: 'status', textContent: quick ? `Goes at once. Your pass has ${dollars(mine.left)} left.` : `Your wallet asks this time: ${WHY[why]}` }), el('p', { class: 'tp-fine', textContent: `${q.own ? 'It all goes to their own wallet. ' : q.parts.length > 6 ? `${q.parts.length} share this, swipe to see them all. ` : ''}USDC on Base, all of it or none. A tip cannot be taken back.` })].filter(Boolean));
       }
       inp.oninput = () => { inp.style.width = `${Math.max(2.4, inp.value.length) * 0.54}em`; ok = amountOf(inp.value); if (ok) sum = ok; stage.push = 1; const n = Number(inp.value.trim().replace(',', '.')); err.textContent = !inp.value.trim() || ok ? '' : n > 500 ? '$500 is the most in one go' : 'Use dollars and cents, like 1.50'; fill(); };
       draw(st, 'Tip', people(sum), canvas(), B, sums, C); other ||= !SUMS.includes(sum / D) || sum % D > 0n; if (other) { inp.value = dollars(sum).slice(1); inp.oninput(); } else fill();
     }
     async function read() {
-      paint('reading'); try { q = await tips().quote(person, D); } catch (e) { console.error(e); return paint('unread'); }
+      paint('reading'); try { [q, mine] = await Promise.all([tips().quote(person, D), ready()]); } catch (e) { console.error(e); return paint('unread'); }
       paint('pick');
     }
-    async function send(amount) {
+    /** The pass, with a quick answer to whether it can send this much. No pass, or no answer: the wallet is asked, as always. */
+    async function ready() { try { const p = me() && (await pass().now()); if (!p) return null; const low = (await pass().wrong(p, 1n)) === 'gas'; return { ...p, wrong: (n) => (p.until <= BigInt(Math.floor(Date.now() / 1000)) + 20n ? 'time' : n > p.left ? 'left' : n > p.most ? 'most' : low ? 'gas' : '') }; } catch (e) { console.error(e); return null; } }
+    async function send(amount, quick = false) {
       if (going) return toast('One thing at a time', 'Your last tip is still on its way.');
       sum = amount; const from = me(), job = going = { person, sum, st: 'checking', x: {}, paint, q, look: () => !stale() };
       const step = (st, x = {}) => { Object.assign(job, { st, x, q: x.q ?? job.q }); job.paint(st, x); }, say = (t, m) => { if (!job.look()) toast(t, m); }; // told in a corner when nobody is looking at it
@@ -144,16 +151,17 @@ export function make(app) {
       try {
         const now = await tips().quote(person, amount), wants = sharesOf(seen.parts, amount);
         if (now.version !== seen.version || now.parts.length !== wants.length || now.parts.some((p, i) => p.amount !== wants[i] || !same(p.to, seen.parts[i].to))) throw Object.assign(new Error('changed'), { name: 'SplitHasChanged' });
-        const got = await tips().tip(now, post, (s, hash) => {
-          if (s !== 'allow') { rec = { at: at(), from, person, sum: String(amount), hash, when: Date.now(), own: seen.own, parts: seen.parts.map((p) => ({ to: p.to, share: Number(p.share) })) }; remember(person, rec); } // from here on it may go, whatever happens to this page
-          step(s === 'tip' ? 'wallet' : s, { hash });
+        const got = await (quick ? pass() : tips()).tip(now, post, (s, hash, kept) => {
+          if (s !== 'allow') { rec = { at: at(), quick, from, person, sum: String(amount), hash, when: Date.now(), own: seen.own, parts: seen.parts.map((p) => ({ to: p.to, share: Number(p.share) })) }; remember(person, rec); } // from here on it may go, whatever happens to this page
+          step(s === 'tip' ? 'wallet' : s, { hash, kept });
         });
-        remember(person, null); going = null; say('Your tip got there', `${dollars(amount)} to ${both(person, name)}.`); step('sent', got);
+        remember(person, null); going = null; if (quick) mine = await ready(); say('Your tip got there', `${dollars(amount)} to ${both(person, name)}.`); step('sent', got);
       } catch (e) {
         console.error(e); going = null;
-        if (e.sent) { if (rec) { rec.hash = e.hash ?? rec.hash; remember(person, rec); } say('We cannot tell yet if your tip went', 'Look in your wallet before you tip again.'); step('unsure', { rec, job }); return settle(rec, job); }
+        if (e.sent) { if (rec) { rec.hash = e.hash ?? rec.hash; remember(person, rec); } say('We cannot tell yet if your tip went', quick ? 'Look at the receipt before you tip again.' : 'Look in your wallet before you tip again.'); step('unsure', { rec, job }); return settle(rec, job); }
         remember(person, null);
         if (e.code === 4001 || e.cause?.code === 4001) { say('Not sent', 'You said no in your wallet.'); return step('no'); }
+        if (quick) { mine = await ready(); const m = e.name === 'Pass' || e.name === 'NoGas' ? `Your pass could not send it: ${WHY[e.why ?? 'gas'] ?? WHY.none} Hold again and your wallet asks.` : app.why(e); say('Not sent', m); return step('failed', { said: m }); }
         if (e.name === 'Short') { say('Not sent', 'Not enough USDC on Base.'); return step('short', { has: e.has }); }
         if (e.name === 'SplitHasChanged') { say('Not sent', `${both(person, name)} changed who gets it.`); const n = await tips().quote(person, D).catch(() => null); return n ? step('changed', { q: n }) : step('unread'); }
         say('Not sent', app.why(e)); step('failed', { said: app.why(e) });
@@ -173,6 +181,28 @@ export function make(app) {
     const old = unsure(person);
     if (old && (!me() || same(old.from, me()))) { q = { person, own: old.own, parts: old.parts }; sum = BigInt(old.sum); const job = { st: 'unsure', paint, look: () => !stale() }; paint('unsure', { rec: old, job }); return settle(old, job); }
     await read();
+  }
+
+  // ---------- tipping without being asked each time ----------
+  const day = (s) => new Date(Number(s) * 1000).toLocaleDateString('en', { day: 'numeric', month: 'long' });
+  /** The card about the pass, on the page of your tips. Not there where a pass cannot work. */
+  function passCard(stale) {
+    if (!pass().offered()) return null; const box = el('section', { class: 'tp-card', 'aria-label': 'Tip without being asked' }); let limit = LIMITS[0], days = DAYS[1], busyNow = false;
+    const pick = (label, l, name, get, set) => { const b = l.map((v) => el('button', { type: 'button', role: 'radio', textContent: name(v), onclick: () => { set(v); mark(); } })), mark = () => b.forEach((x, i) => { const on = l[i] === get(); x.setAttribute('aria-checked', String(on)); x.tabIndex = on ? 0 : -1; }); mark(); const row = el('div', { class: 'tp-sums', role: 'radiogroup', 'aria-label': label }, b); row.onkeydown = (e) => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: l.length - 1, ArrowUp: l.length - 1 }[e.key]; if (!d || busyNow) return; e.preventDefault(); const i = (l.indexOf(get()) + d) % l.length; set(l[i]); mark(); b[i].focus(); tellRisk(); }; row.addEventListener('click', () => tellRisk()); return row; };
+    const risk = el('p', { class: 'tp-risk' }), tellRisk = () => { risk.textContent = `Whoever has this browser can send up to $${limit} of your USDC to anyone, and nothing more. At most $5 at once.`; };
+    const work = async (go, f) => { if (busyNow) return; busyNow = true; go.disabled = true; try { await f(); } catch (e) { console.error(e); toast(e.sent ? 'Look in your wallet first' : 'Nothing changed', e.sent ? 'We cannot tell yet if it went.' : app.why(e).replace('Nothing was written.', '').trim()); } finally { busyNow = false; } if (!stale()) await draw(); };
+    const steps = { allow: ['Your wallet asks twice', 'First: how much of your USDC it may use.'], open: ['Now the second one', 'It turns the pass on, and gives it a few cents for network fees.'], sending: ['Turning it on', 'A few seconds.'], close: ['Waiting for your wallet', 'This closes it. That is the one that matters.'], unallow: ['It is closed', 'One more: your wallet takes back the USDC it allowed.'], gas: ['It is closed', 'Bringing back what is left for fees.'] };
+    const tell = (s) => toast(...steps[s], { busy: true });
+    const off = (all) => async () => { const { rest } = await pass().off(tell, all); toast(all ? 'Every pass is closed' : 'Your pass is off', rest.includes('allow') ? 'The USDC it allowed is still allowed. No pass can use it.' : rest.includes('gas') ? 'A few cents for fees stayed in this browser. Your next pass uses them.' : 'Your wallet asks again for each tip.'); };
+    async function draw() {
+      let p, bad = false; try { p = await pass().now(); } catch (e) { console.error(e); bad = true; } if (stale()) return;
+      const lost = el('button', { type: 'button', class: 'tp-link', textContent: 'Lost a phone or browser? Close every pass', onclick: () => work(lost, async () => { if (await sheet('Close every pass?', (close) => [el('h2', { textContent: 'Close every pass?' }), el('p', { textContent: 'It closes them on every phone and browser you ever used. You only need your wallet. Small network fee.' }), btn('Close them all', () => close(true), 'gold')])) await off(true)(); }) });
+      if (bad) return box.replaceChildren(el('h3', { textContent: 'Tip without being asked' }), el('p', { class: 'tp-risk', textContent: 'We could not read it from Base. Nothing changed.' }), lost);
+      if (p) { const over = p.until * 1000n < BigInt(Date.now()), go = el('button', { type: 'button', class: 'tp-go', textContent: 'Turn it off', onclick: () => work(go, off(false)) }); return box.replaceChildren(el('h3', { textContent: over ? 'Your pass is over' : 'Your pass is on' }), el('p', { class: 'tp-left' }, el('b', { textContent: dollars(p.left) }), over ? ' was not used' : ` left, until ${day(p.until)}`), el('p', { class: 'tp-risk', textContent: over ? 'Turn it off to bring back what is left for fees. Then you can start a new one.' : `Tips from this browser go at once, up to ${dollars(p.most)} each. Your wallet is not asked.` }), go, lost); }
+      const go = el('button', { type: 'button', class: 'tp-go', textContent: 'Turn it on', onclick: () => work(go, async () => { await pass().on(limit, days, tell); toast('Your pass is on', 'Tips from this browser now go at once.'); }) }); tellRisk();
+      box.replaceChildren(el('h3', { textContent: 'Tip without being asked' }), el('p', { class: 'tp-risk', textContent: 'Your wallet says yes once, for a small amount and a short time. It is off until you turn it on.' }), pick('The most it can spend', LIMITS, (v) => `$${v}`, () => limit, (v) => { limit = v; }), pick('How long', DAYS, (v) => (v === 1 ? '1 day' : `${v} days`), () => days, (v) => { days = v; }), risk, go, lost);
+    }
+    draw(); return box;
   }
 
   // ---------- where your own tips go ----------
@@ -202,7 +232,7 @@ export function make(app) {
       try { await tips().saveSplit(own ? [] : parts, (s) => toast(s === 'tip' ? 'Waiting for your wallet' : 'Saving it on Base', s === 'tip' ? 'Open it and confirm. Small network fee.' : '', { busy: true })); toast('Saved on Base', 'Every tip from now on goes this way.'); if (!stale()) await split(r, stale); }
       catch (e) { console.error(e); toast(e.sent ? 'Look in your wallet first' : 'Not saved', e.sent ? 'We cannot tell yet if it was saved.' : app.why(e)); if (!stale()) check(); } finally { saving = false; }
     }
-    frame(el('h2', { textContent: 'Where your tips go' }), el('p', { class: 'tp-lead', textContent: none ? 'Right now it all goes to your own wallet. Share it with the Hearths you are part of, if you like.' : 'When someone tips you, it goes straight to these. You pick how much each one gets.' }), list, el('p', { class: 'tp-fine', textContent: 'Anyone can see your split. You can change it whenever you like. Tips already sent stay where they went.' }), el('div', { class: 'tp-under' }, total, save)); check();
+    frame(el('h2', { textContent: 'Where your tips go' }), el('p', { class: 'tp-lead', textContent: none ? 'Right now it all goes to your own wallet. Share it with the Hearths you are part of, if you like.' : 'When someone tips you, it goes straight to these. You pick how much each one gets.' }), list, el('p', { class: 'tp-fine', textContent: 'Anyone can see your split. You can change it whenever you like. Tips already sent stay where they went.' }), passCard(stale), el('div', { class: 'tp-under' }, total, save)); check();
   }
 
   return { works, page, split,

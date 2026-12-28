@@ -10,6 +10,7 @@ import { makeNode } from './snapnode.mjs';
 import { makeBsky } from './bskynode.mjs';
 import { encodeDeployData, encodeFunctionData } from 'viem';
 import { compile } from '../contract/tips/build.mjs';
+import { makeNode as makeSigned } from './node.mjs';
 import { HEARTHS } from '../src/hearths.js';
 import { evenly, USDC } from '../src/tips.js';
 
@@ -22,7 +23,7 @@ const beatOf = (n) => { if (!tones.has(n)) { const R = 11025, S = 75, b = Buffer
 const practiceSongs = (host) => [['Back Room', 'Practice One', 900], ['Rain On The Desk', 'Practice Two', 400], ['A Rather Long Name For A Song', 'Practice Two', 120]].map(([title, artist, plays], i) => ({ id: String(i + 1), title, artist, plays, artist_slug: artist.toLowerCase().replace(' ', '-'), song_slug: title.toLowerCase().replaceAll(' ', '-'), audio_url: `http://${host}/songs/${i + 1}.wav`, artwork: `http://${host}/icon-192.png` }));
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg' };
 const chain = await makeChain();
-const receipts = new Map();
+const receipts = new Map(), signed = makeSigned(chain, { put: (hash, r) => receipts.set(hash, r) }); await signed.give(YOU, 10n ** 18n); // signed: what a browser sends with its own key
 // Tips: the real contract, pretend dollars at the real address, and something at each treasury so the contract takes it.
 const tipArt = JSON.parse(fs.readFileSync(new URL('../contract/tips/TipSplit.json', import.meta.url), 'utf8')), usd = compile('TestDollar');
 await chain.place(USDC, usd.bytecode); for (const h of HEARTHS) await chain.place(h.to, usd.bytecode);
@@ -113,15 +114,15 @@ const methods = {
   eth_requestAccounts: () => [YOU],
   personal_sign: ([words]) => { const w = Buffer.from(words.slice(2), 'hex').toString('utf8'); signedWords.add(w); return keccak256(toHex(w)); },
   eth_signTypedData_v4: ([who, form]) => { const f = JSON.parse(form); if (who.toLowerCase() !== YOU || !['SignedKeyRequest', 'KeyAdd'].includes(f.primaryType)) throw new Error('not for signing in practice'); if (sayNo) { sayNo = false; throw Object.assign(new Error('User rejected'), { code: 4001 }); } return '0x' + '5a'.repeat(65); },
-  eth_getBalance: () => '0xde0b6b3a7640000',
-  eth_getTransactionByHash: () => null,
+  eth_getBalance: ([a]) => (a.toLowerCase() === YOU ? '0xde0b6b3a7640000' : signed.methods.eth_getBalance([a])),
+  ...Object.fromEntries(['eth_getTransactionCount', 'eth_maxPriorityFeePerGas', 'eth_getBlockByNumber', 'eth_estimateGas', 'eth_sendRawTransaction', 'eth_getTransactionByHash'].map((m) => [m, signed.methods[m]])),
   eth_getTransactionReceipt: ([hash]) => receipts.get(hash) ?? null,
-  eth_call: async ([tx]) => { const r = await chain.raw(YOU, tx.data, undefined, true, tx.to); if (!r.ok) throw Object.assign(new Error('execution reverted'), { code: 3, data: r.data }); return r.data; },
+  eth_call: async ([tx]) => { const r = await chain.raw(tx.from ?? YOU, tx.data, undefined, true, tx.to); if (!r.ok) throw Object.assign(new Error('execution reverted'), { code: 3, data: r.data }); return r.data; },
   eth_sendTransaction: async ([tx]) => {
     if (tx.from.toLowerCase() !== YOU || ![chain.address, tipsAt, USDC.toLowerCase()].includes(tx.to.toLowerCase())) throw new Error('practice only talks to Zocial and its tips');
     if (sayNo) { sayNo = false; throw Object.assign(new Error('User rejected'), { code: 4001 }); }
     const drop = tx.to.toLowerCase() === tipsAt && odd; if (drop) odd = ''; if (drop === 'lost') throw new Error('Connection lost');
-    const r = await chain.raw(YOU, tx.data, undefined, false, tx.to); if (drop) throw new Error('Connection lost');
+    const r = await chain.raw(YOU, tx.data, undefined, false, tx.to, BigInt(tx.value ?? 0)); if (drop) throw new Error('Connection lost');
     const hash = keccak256(toHex(`practice ${++height}`)), n = toHex(height);
     receipts.set(hash, { transactionHash: hash, blockHash: hash, blockNumber: n, transactionIndex: '0x0', from: YOU, to: tx.to, contractAddress: null, cumulativeGasUsed: toHex(r.gas), gasUsed: toHex(r.gas), effectiveGasPrice: '0x0', logsBloom: '0x', type: '0x2', status: r.ok ? '0x1' : '0x0', logs: r.logs.map((l, i) => ({ ...l, blockHash: hash, blockNumber: n, transactionHash: hash, transactionIndex: '0x0', logIndex: toHex(i), removed: false })) });
     return hash;
@@ -138,7 +139,7 @@ http.createServer(async (req, res) => {
     let body = ''; for await (const c of req) { body += c; if (body.length > 1e6) return reply(413, 'text/plain', 'too big'); }
     try { const q = JSON.parse(body); return reply(200, TYPES['.json'], JSON.stringify(Array.isArray(q) ? await Promise.all(q.map(answer)) : await answer(q))); } catch { return reply(400, 'text/plain', 'bad request'); }
   }
-  if (url.pathname === '/config.json') return reply(200, TYPES['.json'], JSON.stringify({ chainId: 31337, address: chain.address, tips: tipsAt, api: `http://${req.headers.host}/api`, photos: `http://${req.headers.host}/photos`, songs: process.env.ZOCIAL_SONGS || `http://${req.headers.host}/songs`, real: Boolean(process.env.ZOCIAL_REAL), ...(!process.env.ZOCIAL_REAL && { snap: `http://${req.headers.host}/snapnode`, far: `http://${req.headers.host}/farnode`, bsky: `http://${req.headers.host}/bskynode` }) }));
+  if (url.pathname === '/config.json') return reply(200, TYPES['.json'], JSON.stringify({ chainId: 31337, address: chain.address, tips: tipsAt, home: `http://${req.headers.host}`, api: `http://${req.headers.host}/api`, photos: `http://${req.headers.host}/photos`, songs: process.env.ZOCIAL_SONGS || `http://${req.headers.host}/songs`, real: Boolean(process.env.ZOCIAL_REAL), ...(!process.env.ZOCIAL_REAL && { snap: `http://${req.headers.host}/snapnode`, far: `http://${req.headers.host}/farnode`, bsky: `http://${req.headers.host}/bskynode` }) }));
   if (url.pathname === '/songs/feed.json') return reply(200, TYPES['.json'], JSON.stringify({ songs: practiceSongs(req.headers.host) }));
   if (url.pathname === '/songs/feed/play' && req.method === 'POST') { let b = ''; for await (const c of req) b += c; played.push(JSON.parse(b)); return reply(200, TYPES['.json'], '{"ok":true}'); }
   if (url.pathname === '/practice/played') return reply(200, TYPES['.json'], JSON.stringify(played));
