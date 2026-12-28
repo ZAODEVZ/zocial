@@ -5,6 +5,8 @@ export const NODES = { Hypersnap: 'https://haatz.quilibrium.com', Farcaster: 'ht
 const EPOCH = 1609459200, HASH = /^0x[0-9a-f]{40}$/;
 // A channel has had two addresses over time, and posts still sit under both.
 const homes = (channel) => [`https://farcaster.xyz/~/channel/${channel}`, `https://warpcast.com/~/channel/${channel}`];
+// Farcaster's oldest channels sit under an address of their own. These are the ones people here ask for (api.farcaster.xyz/v1/channel).
+const OLD = { music: 'chain://eip155:7777777/erc721:0xe96c21b136a477a6a97332694f0caae9fbb05634', farcaster: 'chain://eip155:7777777/erc721:0x4f86113fc3e9783cf3ec9a552cbb566716a57628', art: 'chain://eip155:1/erc721:0x1538c5ddbb073638b7cd1ae41ec2d9f9a4c24a7e', base: 'https://onchainsummer.xyz', founders: 'https://farcaster.group/founders' };
 export const isChannel = (c) => typeof c === 'string' && /^[a-z0-9][a-z0-9-]{0,31}$/.test(c);
 
 async function ask(node, path) {
@@ -68,17 +70,14 @@ export function ofWallet(a) {
   }
   return wallets.get(k);
 }
-/** A channel's newest posts from both networks, each once, newest first. where says which networks have it. missing: who did not answer. */
-export async function channel(name, { size = 25 } = {}) {
+/** A channel's newest posts on one network, each once, newest first. The two are not the same: a post can be on one and not the other. */
+export async function channel(name, net, { size = 25 } = {}) {
   if (!isChannel(name)) throw new Error('That is not a channel name.');
-  const jobs = Object.entries(NODES).flatMap(([net, node]) => homes(name).map((url) => ({ net, go: ask(node, `/v1/castsByParent?url=${encodeURIComponent(url)}&reverse=true&pageSize=${size}`) })));
-  const got = await Promise.allSettled(jobs.map((j) => j.go)), all = new Map(), up = new Set();
-  got.forEach((g, i) => {
-    if (g.status === 'rejected') return; up.add(jobs[i].net);
-    for (const m of g.value?.messages ?? []) { const c = castOf(m); if (!c) continue; const had = all.get(c.key) ?? { ...c, where: [] }; if (!had.where.includes(jobs[i].net)) had.where.push(jobs[i].net); all.set(c.key, had); }
-  });
-  if (!up.size) throw new Error('Hypersnap and Farcaster did not answer. Try again in a moment.');
-  return { posts: [...all.values()].sort((a, b) => b.at - a.at).slice(0, size), missing: Object.keys(NODES).filter((n) => !up.has(n)) };
+  const at = [...homes(name), ...(net === 'Farcaster' && Object.hasOwn(OLD, name) ? [OLD[name]] : [])];
+  const got = await Promise.allSettled(at.map((url) => ask(NODES[net], `/v1/castsByParent?url=${encodeURIComponent(url)}&reverse=true&pageSize=${size}`))), all = new Map();
+  if (got.every((g) => g.status === 'rejected')) throw new Error(`${net} did not answer. Try again in a moment.`);
+  for (const g of got) for (const m of g.value?.messages ?? []) { const c = castOf(m); if (c) all.set(c.key, { ...c, net }); }
+  return [...all.values()].sort((a, b) => b.at - a.at).slice(0, size);
 }
 /** Puts the names back into the words. */
 export async function withNames(c) {
@@ -87,8 +86,8 @@ export async function withNames(c) {
 }
 
 // ---------- for the home feed ----------
-/** Asks Hypersnap, and the other node only when it does not answer, so the feed does not wait for both. */
-async function either(path) { let down; for (const node of Object.values(NODES)) { try { return await ask(node, path); } catch (e) { down = e; } } throw down; }
+/** Asks Hypersnap, and the other node only when it does not answer, so the feed does not wait for both. With net it asks only that one. */
+async function either(path, net) { let down; for (const node of net ? [NODES[net]] : Object.values(NODES)) { try { return await ask(node, path); } catch (e) { down = e; } } throw down; }
 /** The newest posts of a few channels together, each once, newest first. Throws only when every one failed. */
 export async function newest(channels, size = 40) {
   const got = await Promise.allSettled(channels.filter(isChannel).flatMap(homes).map((url) => either(`/v1/castsByParent?url=${encodeURIComponent(url)}&reverse=true&pageSize=${size}`))), all = new Map();
@@ -97,14 +96,14 @@ export async function newest(channels, size = 40) {
   return [...all.values()].sort((a, b) => b.at - a.at);
 }
 /** One post by its key, or null when it is gone. */
-export async function one(key) { const m = /^([1-9]\d{0,9}):(0x[0-9a-f]{40})$/.exec(key); return m ? castOf(await either(`/v1/castById?fid=${m[1]}&hash=${m[2]}`)) : null; }
+export async function one(key, net) { const m = /^([1-9]\d{0,9}):(0x[0-9a-f]{40})$/.exec(key), c = m && castOf(await either(`/v1/castById?fid=${m[1]}&hash=${m[2]}`, net)); return c ? { ...c, ...(net && { net }) } : null; }
 /** Who liked it and how many answered: { likes: [fid], answers }. The nodes give at most a hundred of each. */
-export async function talk({ fid, hash }) {
-  const [l, a] = await Promise.all([either(`/v1/reactionsByCast?target_fid=${fid}&target_hash=${hash}&reaction_type=Like&pageSize=100`), either(`/v1/castsByParent?fid=${fid}&hash=${hash}&pageSize=100`)]);
+export async function talk({ fid, hash, net }) {
+  const [l, a] = await Promise.all([either(`/v1/reactionsByCast?target_fid=${fid}&target_hash=${hash}&reaction_type=Like&pageSize=100`, net), either(`/v1/castsByParent?fid=${fid}&hash=${hash}&pageSize=100`, net)]);
   return { likes: [...new Set((l?.messages ?? []).map((m) => m?.data?.fid).filter(Number.isSafeInteger))], answers: (a?.messages ?? []).length };
 }
 /** What people answered to one post, oldest first. */
-export async function answersTo({ fid, hash }) { const a = await either(`/v1/castsByParent?fid=${fid}&hash=${hash}&pageSize=100`); return (a?.messages ?? []).map(castOf).filter(Boolean).sort((x, y) => x.at - y.at); }
+export async function answersTo({ fid, hash, net }) { const a = await either(`/v1/castsByParent?fid=${fid}&hash=${hash}&pageSize=100`, net); return (a?.messages ?? []).map(castOf).filter(Boolean).map((c) => (net ? { ...c, net } : c)).sort((x, y) => x.at - y.at); }
 /** The account behind a name people type, like zaal or zaal.eth, or 0 when nobody has it. */
 export async function fidOf(name) { const r = await fetch(`${NODES.Hypersnap}/v1/userNameProofByName?name=${encodeURIComponent(name)}`, { signal: AbortSignal.timeout(12_000) }).catch(() => null), fid = r?.ok ? Number((await r.json().catch(() => null))?.fid) : 0; return Number.isSafeInteger(fid) && fid > 0 ? fid : 0; }
 /** The posts an account liked and reposted lately, by key, so its own hearts show filled. */
@@ -122,3 +121,5 @@ export async function takeNames(words, find = fidOf) {
 }
 export const keyParts = (key) => { const [fid, hash] = key.split(':'); return { fid: Number(fid), hash }; };
 export const pageOf = (c) => `https://farcaster.xyz/~/conversations/${c.hash}`;
+/** Farcaster's own writing page with everything filled in. The person presses post there. */
+export const penOf = (words, links = [], ch = '') => `https://farcaster.xyz/~/compose?text=${encodeURIComponent(words)}${links.slice(0, 2).map((l) => `&embeds[]=${encodeURIComponent(l)}`).join('')}${ch ? `&channelKey=${ch}` : ''}`;

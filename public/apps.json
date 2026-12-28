@@ -1,0 +1,417 @@
+[
+ {
+  "id": "zao-reader",
+  "name": "ZAO Feed",
+  "kind": "community",
+  "tag": "Community preview",
+  "good": "Community browsing and curation",
+  "about": "A read-only window into public ZAO community posts, connected to the configured gateway and its Hypersnap source.",
+  "likes": [
+   "Reads from the ZAO configured read-only source",
+   "Save posts in this browser",
+   "Open a conversation in your chosen Farcaster app"
+  ],
+  "weighs": [
+   "Read freshness depends on node indexing",
+   "This preview cannot publish casts or reactions"
+  ],
+  "fit": "Built for this ZAO preview; current source availability is shown in the feed status.",
+  "url": "https://castcaster.com/zao/",
+  "source": "",
+  "pic": "icon-192.png"
+ },
+ {
+  "id": "genycaster",
+  "name": "GenyCaster",
+  "kind": "social",
+  "tag": "Directory-listed · multi-node",
+  "good": "Choosing a client with multi-node flexibility",
+  "about": "A local-first, cross-platform client described as supporting multiple nodes and protocols, with Hypersnap enabled by default.",
+  "likes": [
+   "Maintainer directory lists Hypersnap as the default",
+   "Multi-node and multi-protocol approach"
+  ],
+  "weighs": [
+   "Project feature claims come from an unofficial directory; verify current supported platforms and nodes",
+   "No direct source repository was linked in the directory"
+  ],
+  "fit": "Listed as pure Hypersnap by default, while also supporting other protocols. Local-node selection is not confirmed here.",
+  "url": "https://genycaster.xyz/",
+  "source": "https://github.com/arf0nz0/hypersnap_stuff/blob/main/clients_and_apps/README.md",
+  "pic": "apps/genycaster.webp"
+ },
+ {
+  "id": "homiehouse",
+  "name": "HomieHouse",
+  "kind": "community",
+  "tag": "Community-listed · personal node + Haatz fallback",
+  "good": "Learning the network through cast-based lessons",
+  "about": "A Farcaster client and learning hub with cast-based lessons. The current community list says core social reads, writes, and signer authorization use Hypersnap; operators can choose a personal node with Haatz as fallback.",
+  "likes": [
+   "Combines a client with a cast-based learning hub",
+   "The listing describes personal-node selection with Haatz fallback"
+  ],
+  "weighs": [
+   "AI and web search use separate providers according to the list",
+   "Confirm current endpoint selection, key handling, and provider settings before connecting an account"
+  ],
+  "fit": "The listing describes Hypersnap for core social operations, a configurable personal-node route with Haatz fallback, and separate AI/search providers.",
+  "url": "https://homiehouse.app/",
+  "source": "https://github.com/arf0nz0/hypersnap_stuff/blob/main/clients_and_apps/README.md",
+  "pic": "apps/homiehouse.webp"
+ },
+ {
+  "id": "linkcast",
+  "name": "Linkcast",
+  "kind": "tools",
+  "tag": "Directory-listed · Haatz node",
+  "good": "Finding and exploring links shared on Farcaster",
+  "about": "A link-discovery client for Farcaster. Its directory entry says casts, profiles, follows, reactions, threads, and webhook data come from one public Hypersnap node.",
+  "likes": [
+   "Focused discovery experience",
+   "Maintainer directory describes a Hypersnap-based data path"
+  ],
+  "weighs": [
+   "Uses the public Haatz node according to the listing, not your local node",
+   "Compatibility and current availability should be checked"
+  ],
+  "fit": "Hypersnap-backed, but the listed endpoint is Haatz rather than your own node.",
+  "url": "https://linkcast.xyz/",
+  "source": "https://github.com/arf0nz0/hypersnap_stuff/blob/main/clients_and_apps/README.md",
+  "pic": "apps/linkcast.webp"
+ },
+ {
+  "id": "meowdy",
+  "name": "meowdy",
+  "kind": "tools",
+  "tag": "Unreleased · CLI/TUI",
+  "good": "Terminal, script, and agent-driven workflows",
+  "about": "An announced terminal client for browsing, scripting, and agent workflows. The builder describes it as pure Hypersnap and says it uses no Farcaster APIs.",
+  "likes": [
+   "Distinct CLI and TUI interaction model",
+   "Builder says it is 100% Hypersnap"
+  ],
+  "weighs": [
+   "Listed as unreleased; demo video is not a public source repository",
+   "Capabilities and key handling need hands-on verification before use"
+  ],
+  "fit": "Strong stated Hypersnap-only intent; project is unreleased, so not yet independently testable.",
+  "url": "https://x.com/arfonzo/status/2112353529180365281",
+  "source": "https://github.com/arf0nz0/hypersnap_stuff/blob/main/clients_and_apps/README.md"
+ },
+ {
+  "id": "terminus",
+  "name": "Terminus",
+  "kind": "social",
+  "tag": "iOS TestFlight · mostly Hypersnap",
+  "good": "Native iPhone access to a Hypersnap client",
+  "about": "A lightweight iPhone client for feeds, threads, channels, notifications, and posting. Its listing says reads and writes use Hypersnap nodes.",
+  "likes": [
+   "Hypersnap reads and posts; signing keys stay on iPhone per the listing",
+   "Covers feeds, threads, channels, and notifications"
+  ],
+  "weighs": [
+   "TestFlight availability can change",
+   "Channel directory and opt-in status lookups use Farcaster public API through its proxy, per the listing"
+  ],
+  "fit": "Mostly Hypersnap: two read-only metadata lookups are listed as external Farcaster API calls.",
+  "url": "https://testflight.apple.com/join/cSPBnkud",
+  "source": "https://github.com/arf0nz0/hypersnap_stuff/blob/main/clients_and_apps/README.md",
+  "pic": "apps/terminus.webp"
+ },
+ {
+  "id": "vibeshift",
+  "name": "Vibeshift",
+  "kind": "social",
+  "tag": "Directory-listed · mixed services",
+  "good": "Custom feeds and advanced social controls",
+  "about": "An installable client with customizable feeds, starter packs, threaded conversations, mini apps, notifications, themes, and other power-user features.",
+  "likes": [
+   "Broad feed and moderation controls",
+   "Maintainer list says core social reads and writes use Hypersnap through an indexed backend"
+  ],
+  "weighs": [
+   "Some metadata and authentication use Farcaster services",
+   "Uploads, wallets, and tipping use separate integrations; bring storage credentials for uploads"
+  ],
+  "fit": "Hypersnap for core social reads/writes, with disclosed external services for supporting features.",
+  "url": "https://vibeshift.onchain.cooking/",
+  "source": "https://github.com/arf0nz0/hypersnap_stuff/blob/main/clients_and_apps/README.md",
+  "pic": "apps/vibeshift.webp"
+ },
+ {
+  "id": "renegade",
+  "name": "Renegade",
+  "kind": "social",
+  "tag": "Directory-listed · pure Hypersnap",
+  "good": "An installable browser client with signed-out browsing",
+  "about": "An independent, installable web client that reads and writes Hypersnap straight from the browser. Lanes for Home, Trending, channels and searches that work signed out, threads and Markdown articles, scheduled posts, stickers, emoji reactions, themes and Quilcast profile looks.",
+  "likes": [
+   "Listing marks it pure Hypersnap; reads and writes go to Hypersnap nodes, with a configurable node in Settings",
+   "Sign-in adds a browser-held key, with no Neynar or Farcaster API"
+  ],
+  "weighs": [
+   "Outside Hypersnap, per the listing: media uploads use public Blossom servers, channel images come from Farcaster public channel API until engine V24, and link previews and a submit relay run on its own server",
+   "WalletConnect uses Reown relay; optional spam labels and profile looks come from Quilcast"
+  ],
+  "fit": "Listed as pure Hypersnap, with default node hypersnap.imgnai.com and haatz.quilibrium.com as backup; local-node use is not confirmed here.",
+  "url": "https://www.hyperenegade.xyz/",
+  "source": "https://github.com/arf0nz0/hypersnap_stuff/blob/main/clients_and_apps/README.md",
+  "pic": "apps/renegade.png"
+ },
+ {
+  "id": "arca-opencaster",
+  "name": "OpenCaster",
+  "kind": "social",
+  "tag": "Directory-listed · Hypersnap-first",
+  "good": "Trying a browser client with Hypersnap as its primary social path",
+  "about": "An independent browser client forked from Quorum Desktop. The maintainer listing describes public browsing and browser-held device signing keys.",
+  "likes": [
+   "Listing says social reads/writes and signer authorization use Hypersnap",
+   "Source and self-hosting instructions are public"
+  ],
+  "weighs": [
+   "Client and gateway code are AGPL-3.0; optional WalletConnect SDK uses a separate non-OSI Community License per the list",
+   "Project node with Haatz fallback, Cloudflare gateway/media, and optional Reown WalletConnect relay"
+  ],
+  "fit": "Hypersnap-first: its project node is primary with Haatz fallback. Hosted gateway/media and optional wallet relay are separate services; your local node is not confirmed.",
+  "url": "https://opencaster.org/",
+  "source": "https://github.com/arcacomputer/opencaster/tree/main/hypersnap",
+  "pic": "apps/arca-opencaster.webp"
+ },
+ {
+  "id": "farcaster",
+  "name": "Farcaster",
+  "kind": "social",
+  "tag": "Official client",
+  "good": "General-purpose social browsing",
+  "about": "The main Farcaster web destination, useful as a familiar place to sign in, follow conversations, and continue a cast from other clients.",
+  "likes": [
+   "Direct destination for reading and replying",
+   "Useful link target from independent clients"
+  ],
+  "weighs": [
+   "The public GitHub client repository is a snapshot and does not represent every current production service detail"
+  ],
+  "fit": "No claim of direct connection to your personal Hypersnap node.",
+  "url": "https://farcaster.xyz/",
+  "source": "https://github.com/farcasterxyz/client",
+  "pic": "apps/farcaster.webp"
+ },
+ {
+  "id": "quilcast",
+  "name": "Quilcast",
+  "kind": "social",
+  "tag": "Reads/posts via Haatz · mixed services",
+  "good": "A broad browser client with a direct Hypersnap data path",
+  "about": "A browser client for feeds, threads, notifications, posting, multiple accounts, and mini apps. Its listing says reads and posts use the public Haatz Hypersnap node.",
+  "likes": [
+   "Open source and browser-first",
+   "Reads/posts listed as using Hypersnap"
+  ],
+  "weighs": [
+   "Signup also uses Optimism and Farcaster fname services; media uploads use Farcaster CDN; direct messages use farcaster.xyz, per its listing",
+   "Public Haatz endpoint is not your local node"
+  ],
+  "fit": "Hypersnap for reads/posts, but the project explicitly depends on other services for identity, media, and messaging.",
+  "url": "https://quilcast.com/",
+  "source": "https://github.com/backmeupplz/quilcast",
+  "pic": "apps/quilcast.webp"
+ },
+ {
+  "id": "quorum",
+  "name": "Quorum",
+  "kind": "community",
+  "tag": "Directory-listed · pure Hypersnap",
+  "good": "Private community conversations",
+  "about": "A Quilibrium client centered on private group messaging, with browser and desktop clients and a related mobile app.",
+  "likes": [
+   "Group messaging focus",
+   "Public desktop source and related mobile project"
+  ],
+  "weighs": [
+   "Beta software; verify current platform and network support",
+   "The directory’s compatibility label is maintainer-curated, not a security review"
+  ],
+  "fit": "The unofficial client list marks Quorum as pure Hypersnap; local-node configuration still needs direct testing.",
+  "url": "https://www.quorummessenger.com/",
+  "source": "https://github.com/QuilibriumNetwork/quorum-desktop",
+  "pic": "apps/quorum.webp"
+ },
+ {
+  "id": "juke",
+  "name": "Juke",
+  "kind": "community",
+  "tag": "Audio-first",
+  "good": "Listening together and audio conversations",
+  "about": "An audio-centered Farcaster experience built around live listening, audio rooms, and conversation while you listen.",
+  "likes": [
+   "Distinct audio-first experience",
+   "Open-source client code is available"
+  ],
+  "weighs": [
+   "Narrower use case than an all-purpose social feed",
+   "Platform and feature availability may change"
+  ],
+  "fit": "No direct local-node integration confirmed in the public material reviewed.",
+  "url": "https://juke.audio/",
+  "source": "https://github.com/99darwin/farcaster-audio",
+  "pic": "apps/juke.webp"
+ },
+ {
+  "id": "tabbycats",
+  "name": "TabbyCats",
+  "kind": "social",
+  "tag": "Farcaster + Hypersnap · columns",
+  "good": "Several feeds side by side on one board",
+  "about": "A column-based web client that lines up feeds side by side. Filter casts by network, follow keywords and curated lists, read threads and post with photos, GIFs and stickers.",
+  "likes": [
+   "Reads both Farcaster and Hypersnap, with a filter for each network",
+   "Posting keys are made in the browser and columns and mutes stay there",
+   "Open source under MIT"
+  ],
+  "weighs": [
+   "Tips need a Quidli Connect account and its API key",
+   "Some requests pass through its own Cloudflare Worker"
+  ],
+  "fit": "Shows Farcaster and Hypersnap casts together, with a filter for which network signed them.",
+  "url": "https://tabbycats.party/",
+  "source": "https://github.com/justinquidli/tabbycats",
+  "pic": "apps/tabbycats.webp"
+ },
+ {
+  "id": "snapdiff",
+  "name": "snapdiff",
+  "kind": "tools",
+  "tag": "Directory-listed · node comparator",
+  "good": "Checking how Hypersnap and Snapchain nodes compare",
+  "about": "A read-only comparator that watches Hypersnap and Snapchain nodes side by side. Per-FID cast presence, which node or whole network is missing a cast, shard stalls, and client health, on a public dashboard with a JSON API. Add your own node by URL.",
+  "likes": [
+   "Nothing is written and no keys are held",
+   "Public dashboard, JSON API and public source"
+  ],
+  "weighs": [
+   "Not a Hypersnap-only app by design: it reads Hypersnap nodes and one Snapchain node",
+   "Snapchain side uses Merkle public node, with a hosted fallback only if that node refuses"
+  ],
+  "fit": "Listed as not pure Hypersnap by design, since it compares the two networks. Reads only: no Neynar or Farcaster API, no signer, no writes.",
+  "url": "https://snapdiff.schmidtiest.xyz/",
+  "source": "https://github.com/schmrdty/snapdiff"
+ },
+ {
+  "id": "opencast",
+  "name": "OpenCast",
+  "kind": "social",
+  "tag": "Self-hostable · source",
+  "good": "Studying a self-hostable client architecture",
+  "about": "An open-source, self-hostable, Twitter-style Farcaster client that documents a dependency on its own indexer and a Farcaster Hub connection.",
+  "likes": [
+   "Source is public",
+   "Designed for people who want to run their own app"
+  ],
+  "weighs": [
+   "Requires operating supporting services",
+   "Repository activity and compatibility should be checked before investing in setup"
+  ],
+  "fit": "Self-hosting alone does not mean it can read your Hypersnap node; its documented backend requirements differ.",
+  "url": "https://github.com/stephancill/opencast",
+  "source": "https://github.com/stephancill/opencast",
+  "pic": "apps/opencast.webp"
+ },
+ {
+  "id": "forkcaster",
+  "name": "Forkcaster",
+  "kind": "tools",
+  "tag": "Client handoff tool",
+  "good": "Opening the same cast in different clients",
+  "about": "A link resolver and tool for finding a supported client for a cast. It complements a client directory but is not itself a full social feed app.",
+  "likes": [
+   "Makes client choice tangible through cast links",
+   "Source and behavior can be inspected"
+  ],
+  "weighs": [
+   "Not a standalone feed or publishing client",
+   "Supported targets may change"
+  ],
+  "fit": "Useful inspiration for Castcaster’s “choose where to continue” flow.",
+  "url": "https://forkcaster.xyz/",
+  "source": "https://github.com/artlu99/forkcaster_xyz"
+ },
+ {
+  "id": "opencaster-demo",
+  "name": "OpenCaster demo",
+  "kind": "social",
+  "tag": "Demo · separate project unverified",
+  "good": "Exploring a feed-oriented UI concept",
+  "about": "A public demo presents a feed, trending, channels, and bookmarks. It is a separate page from Arca Computer’s OpenCaster project.",
+  "likes": [
+   "Shows a familiar social-feed layout",
+   "Public demo is easy to inspect"
+  ],
+  "weighs": [
+   "Treat displayed counts and posts as demo content unless independently verified",
+   "Source implementation and live data path were not confirmed"
+  ],
+  "fit": "No Hypersnap integration confirmed.",
+  "url": "https://try-opencaster.vercel.app/",
+  "source": "https://try-opencaster.vercel.app/",
+  "pic": "apps/opencaster-demo.webp"
+ },
+ {
+  "id": "jackcaster",
+  "name": "Jackcaster",
+  "kind": "social",
+  "tag": "Public experiment",
+  "good": "Keeping an eye on independent experiments",
+  "about": "A publicly shared Farcaster client experiment. Available evidence confirms a live project link, but its source and operating details were not verified.",
+  "likes": [
+   "Adds another destination to compare",
+   "Public link can be checked directly"
+  ],
+  "weighs": [
+   "No repository or feature documentation verified in this review",
+   "Treat current availability and capabilities as unknown"
+  ],
+  "fit": "Unknown; no node compatibility claim.",
+  "url": "https://jackcast.vercel.app/",
+  "source": "https://jackcast.vercel.app/"
+ },
+ {
+  "id": "castline",
+  "name": "Castline",
+  "kind": "tools",
+  "tag": "Prototype · builder project",
+  "good": "Studying a command-line client workflow",
+  "about": "A terminal-first Farcaster client MVP described by its builder. Public notes mention feed reading and composer flows; its disclosed Neynar integration means it is not a node-only reference.",
+  "likes": [
+   "Interesting compact, power-user interaction model",
+   "Builder describes feed and composer experiments"
+  ],
+  "weighs": [
+   "MVP/prototype, not a confirmed mature app",
+   "Public notes disclose a Neynar integration"
+  ],
+  "fit": "Not a fit for Castcaster’s own-node-only implementation; included as an explicitly disclosed reference.",
+  "url": "https://www.felirami.com/",
+  "source": "https://www.felirami.com/"
+ },
+ {
+  "id": "herocast",
+  "name": "Herocast",
+  "kind": "social",
+  "tag": "Power-user client",
+  "good": "Exploring advanced client workflows",
+  "about": "A power-user-oriented Farcaster client with a public repository. Its setup documentation currently lists external API credentials, so it is not automatically node-only.",
+  "likes": [
+   "Public source and setup documentation",
+   "Designed for deeper social workflows"
+  ],
+  "weighs": [
+   "Setup requirements include external service credentials",
+   "Compatibility and current maintenance should be checked in the repository"
+  ],
+  "fit": "Not confirmed for direct use with your local Hypersnap node.",
+  "url": "https://github.com/hero-org/herocast",
+  "source": "https://github.com/hero-org/herocast"
+ }
+]
