@@ -15,9 +15,11 @@ export async function makeChain() {
   const address = made.createdAddress.toString();
   /** Puts the code of a contract at an address of our choosing. */
   const place = async (to, bytecode) => { const m = await vm.evm.runCall({ caller: at('0x' + '98'.repeat(20)), data: hexToBytes(bytecode), gasLimit: 20_000_000n }); if (m.execResult.exceptionError) throw new Error('deploy failed'); if (!to) return m.createdAddress.toString(); await vm.stateManager.putContractCode(at(to), await vm.stateManager.getContractCode(m.createdAddress)); return to; };
-  const raw = async (from, data, time, isStatic, to = address) => {
+  // One at a time: a question is rolled back when it is done, and must not take a payment that came in meanwhile with it.
+  let line = Promise.resolve(); const raw = (...a) => { const r = line.then(() => run(...a)); line = r.catch(() => {}); return r; };
+  const run = async (from, data, time, isStatic, to = address, value = 0n) => {
     if (isStatic) await vm.stateManager.checkpoint();
-    const r = await vm.evm.runCall({ caller: at(from), to: at(to), data: hexToBytes(data), gasLimit: 60_000_000n, block: block(time ?? Math.floor(Date.now() / 1000)) });
+    const r = await vm.evm.runCall({ caller: at(from), to: at(to), data: hexToBytes(data), value, gasLimit: 60_000_000n, block: block(time ?? Math.floor(Date.now() / 1000)) });
     if (isStatic) await vm.stateManager.revert(); // only asked what would happen
     const e = r.execResult;
     return { ok: !e.exceptionError, data: bytesToHex(e.returnValue), gas: e.executionGasUsed, logs: (e.logs ?? []).map(([a, topics, d]) => ({ address: bytesToHex(a), topics: topics.map((t) => bytesToHex(t)), data: bytesToHex(d) })) };
@@ -27,5 +29,5 @@ export async function makeChain() {
     if (!r.ok) throw new Error(r.data === '0x' ? 'reverted' : decodeErrorResult({ abi: art.abi, data: r.data }).errorName);
     return { value: decodeFunctionResult({ abi: art.abi, functionName, data: r.data }), gas: r.gas, logs: r.logs };
   };
-  return { address, raw, call, place, deployGas: made.execResult.executionGasUsed };
+  return { vm, address, raw, call, place, deployGas: made.execResult.executionGasUsed };
 }

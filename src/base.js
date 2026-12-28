@@ -101,13 +101,13 @@ export async function signForm(json, chainId) {
   return p.request({ method: 'eth_signTypedData_v4', params: [wallet.address, json] });
 }
 /** Signs and sends one call to any contract, and waits until it is in a block. Gives the receipt. */
-export async function send(to, data, sent = () => {}) {
+export async function send(to, data, sent = () => {}, value = 0n) {
   await rightChain();
   if (!chain.practice && (await client.getBalance({ address: wallet.address })) === 0n) throw new Error(`This wallet has no ETH on ${chain.name}. You need a little for the network fee.`);
   const from = wallet.address;
   if (wallet.tap && !(await askTap(wallet.name))) throw Object.assign(new Error('Cancelled'), { code: 4001 });
   // asked: the wallet had the question when this went wrong. Unless it said a clear no, the transaction may be out there.
-  const hash = await wallet.provider.request({ method: 'eth_sendTransaction', params: [{ from, to, value: '0x0', data }] }).catch((e) => { throw Object.assign(new Error(e?.shortMessage || e?.message || 'The wallet did not answer.'), { code: e?.code, cause: e, asked: true }); });
+  const hash = await wallet.provider.request({ method: 'eth_sendTransaction', params: [{ from, to, value: '0x' + value.toString(16), data }] }).catch((e) => { throw Object.assign(new Error(e?.shortMessage || e?.message || 'The wallet did not answer.'), { code: e?.code, cause: e, asked: true }); });
   sent(hash);
   try { return { ...(await client.waitForTransactionReceipt({ hash, timeout: 90_000 })), hash, sender: from }; }
   catch { throw Object.assign(new Error(`Sent, but ${chain.name} has not confirmed it yet. Check your wallet before you try again.`), { sent: true, hash }); }

@@ -35,8 +35,9 @@ const nameOfError = (e) => { for (let x = e; x; x = x.cause) { const d = typeof 
 /**
  * at: the tip contract. usdc: the dollar it must use. call({ from, to, data }) reads the chain and gives the bytes back, or throws.
  * send(to, data, sent) asks the wallet and waits: { status, logs, hash }. me(): the wallet.
+ * aside(): the part of what the contract may move that is kept for the pass (pass.js). A signed tip never uses it up.
  */
-export function make({ at, usdc = USDC, call, send, me }) {
+export function make({ at, usdc = USDC, call, send, me, aside = async () => 0n }) {
   const read = async (to, abi, functionName, args = [], from) => decodeFunctionResult({ abi, functionName, data: await call({ from, to, data: encodeFunctionData({ abi, functionName, args }) }) });
   const tips = (f, args, from) => read(at, TIPS, f, args, from), usd = (f, args) => read(usdc, ERC, f, args);
   let checked; // the contract at that address must move the dollar we say it moves
@@ -50,8 +51,8 @@ export function make({ at, usdc = USDC, call, send, me }) {
     if (parts.reduce((n, p) => n + p.amount, 0n) !== amount || (split.length && split.some((s, i) => !same(s.to, parts[i].to)))) throw new Error('Their split changed while we were reading it. Try again.');
     return { person, amount, version, parts, own: split.length === 0 };
   }
-  /** Can this wallet pay it? short: how much USDC is missing. allow: it has to let the contract move this much first. */
-  async function purse(amount) { const [has, may] = await Promise.all([usd('balanceOf', [me()]), usd('allowance', [me(), at])]); return { has, short: has < amount ? amount - has : 0n, allow: may < amount }; }
+  /** Can this wallet pay it? short: how much USDC is missing. allow: it has to let the contract move this much first. kept: what stays for the pass. */
+  async function purse(amount) { const [has, may, kept] = await Promise.all([usd('balanceOf', [me()]), usd('allowance', [me(), at]), aside(me())]); return { has, kept, short: has < amount ? amount - has : 0n, allow: may < amount + kept }; }
   // Asks the chain what would happen before the wallet is asked, so nobody signs something that cannot work.
   // After the wallet has the question only a clear no, or a receipt that says refused, means nothing happened. All else is `sent`: we cannot tell.
   async function ask(who, to, abi, functionName, args, sent) {
@@ -68,7 +69,7 @@ export function make({ at, usdc = USDC, call, send, me }) {
     await right();
     const p = await purse(q.amount); if (p.short) throw Object.assign(new Error(`You need ${dollars(p.short)} more USDC on Base.`), { name: 'Short', has: p.has });
     if (p.allow) { // only this tip, never everything
-      tell('allow'); await ask(who, usdc, ERC, 'approve', [at, q.amount]).catch((e) => { throw e.sent ? new Error('The first step was not confirmed, so the tip was not sent. Try again in a moment.') : e; });
+      tell('allow', '', p.kept); await ask(who, usdc, ERC, 'approve', [at, q.amount + p.kept]).catch((e) => { throw e.sent ? new Error('The first step was not confirmed, so the tip was not sent. Try again in a moment.') : e; });
       for (let i = 0; i < 10 && (await purse(q.amount)).allow; i++) await new Promise((r) => setTimeout(r, 700)); // one server can be a moment behind another
     }
     tell('tip');
@@ -77,7 +78,7 @@ export function make({ at, usdc = USDC, call, send, me }) {
     return { hash: r.hash };
   }
   /** Did this tip go? It was asked for with the contract allowed to move at least that much, so when it no longer may, the tip used it. */
-  const used = async (from, amount) => (await usd('allowance', [from, at])) < amount;
+  const used = async (from, amount) => { const [may, kept] = await Promise.all([usd('allowance', [from, at]), aside(from)]); return may < amount + kept; };
   /** [{ to, share }]. An empty list sends tips to your own wallet again. */
   async function saveSplit(parts, tell = () => {}) {
     const bad = wrongWith(parts); if (bad) throw new Error(bad); const who = me(); await right(); tell('tip');
