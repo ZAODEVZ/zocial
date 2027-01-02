@@ -8,7 +8,7 @@ import * as photo from './photo.js';
 import * as profile from './profile.js';
 import { ofWallet } from './snap.js';
 import { ago, clean, short } from './text.js';
-import { $, btn, el, icon, option, seal, sealSvg, sheet, toast } from './ui.js';
+import { $, btn, el, icon, option, seal, sealSvg, sheet, someone, toast } from './ui.js';
 
 const bare = (u) => u.replace(/^https:\/\/(www\.)?/, '').replace(/\/$/, '');
 /** Fills the cover, the picture and the words of a page. p: what they chose, or null. pics: pictures not saved yet, { face, cover }. */
@@ -16,7 +16,7 @@ export function dress(box, a, p, pics = {}) {
   const cover = $('.cover', box), face = $('.id .seal', box), show = (hash, blob, done, not) => { if (blob) done(URL.createObjectURL(blob)); else if (hash) photo.load(hash).then(({ url }) => done(url), not); else not(); };
   const old = $(':scope > svg, :scope > img', cover), turn = (box.turn = (box.turn ?? 0) + 1), put = (n) => { if (box.turn !== turn) return; old?.remove(); cover.prepend(n); cover.classList.toggle('pic', n.matches('img')); };
   show(p?.cover, pics.cover, (url) => put(el('img', { src: url, alt: '' })), () => put(sealSvg(a, true)));
-  show(p?.face, pics.face, (url) => { if (box.turn === turn) face.replaceChildren(el('img', { src: url, alt: '' })); }, () => { if (box.turn === turn) face.replaceChildren(sealSvg(a)); });
+  show(p?.face, pics.face, (url) => { if (box.turn === turn) face.replaceChildren(el('img', { src: url, alt: '' })); }, () => { if (box.turn === turn) face.replaceChildren(someone(a)); });
   $('.id h1', box).textContent = p?.name || profile.proof(a);
   $('.id .said2', box).replaceChildren(...[p?.name && el('p', { class: 'proof', title: a, textContent: profile.proof(a) }), p?.bio && el('p', { class: 'bio', dir: 'auto', textContent: p.bio }),
     (p?.place || p?.links.length) && el('p', { class: 'has' }, p.place && el('span', { dir: 'auto' }, icon('spot'), p.place), p.links.map((u) => el('a', { href: u, target: '_blank', rel: 'noopener noreferrer nofollow ugc' }, icon('link'), el('span', { textContent: bare(u) }))))].filter(Boolean));
@@ -25,7 +25,7 @@ export function dress(box, a, p, pics = {}) {
 }
 /** buttons: what stands next to the picture. */
 export const topOf = (a, buttons, round1 = []) => el('div', { class: 'ptop' }, el('div', { class: 'cover' }, sealSvg(a, true), round1),
-  el('section', { class: 'id' }, el('div', { class: 'row' }, el('span', { class: 'seal' }, sealSvg(a)), el('div', { class: 'does' }, buttons)), el('h1', { title: a, textContent: profile.proof(a) }), el('div', { class: 'said2' }), el('div', { class: 'mysong' })));
+  el('section', { class: 'id' }, el('div', { class: 'row' }, el('span', { class: 'seal' }, someone(a)), el('div', { class: 'does' }, buttons)), el('h1', { title: a, textContent: profile.proof(a) }), el('div', { class: 'said2' }), el('div', { class: 'mysong' })));
 
 /** app: { main, go, me, connect, none, why, same } from app.js */
 export function make(app) {

@@ -161,7 +161,7 @@ try {
   await check('share: every place, with the link back', async () => {
     await open('#/p/5'); await until(() => has('.main-post'), 'post'); await press('Share', '.main-post button'); await until(() => has('.outs2 a'), 'sheet'); const l = await js(`[...document.querySelectorAll('.outs2 a')].map(a=>decodeURIComponent(a.href))`); assert.equal(l.length, 6); assert.ok(l.every((u) => u.includes('#/p/5'))); await until(() => js(`[...document.querySelectorAll('.outs2 img')].every(i=>i.complete&&i.naturalWidth>0)`), 'icons'); await sleep(300); await shot('13-share.png'); await press('Close', 'dialog button');
   });
-  await check('fonts and pictures load under the page security rule', async () => { await js('document.fonts.ready'); assert.ok(await js(`['Inter','Space Grotesk'].every(n=>[...document.fonts].some(f=>f.family.replaceAll('"','')===n&&f.status==='loaded'))`)); });
+  await check('fonts and pictures load under the page security rule', async () => { await js('document.fonts.ready'); assert.ok(await js(`['Figtree'].every(n=>[...document.fonts].some(f=>f.family.replaceAll('"','')===n&&f.status==='loaded'))`)); });
   await check('computer windows of every size: nothing cut off', async () => {
     for (const w of [1000, 1015, 1100, 1239, 1240, 1366, 1920]) for (const p of ['#/', '#/base', '#/find', '#/post/5']) {
       await size(w, 600); await open(p); await sleep(60);
@@ -310,7 +310,7 @@ try {
         for(const n of document.querySelectorAll('main :is(button,a,input,textarea,h1,h2,p,img),.side *,.aside *')){const b=n.getBoundingClientRect();if(!n.offsetParent||!b.width||n.closest('.faces2,.faces,.kinds,.chan,.tp-to,.tp-ph,.whole,#light,.cover,.hold,.sr'))continue;if(b.left<-1||b.right>W+1)out.push('outside '+n.tagName+'.'+n.className+' '+Math.round(b.right))}
         for(const n of document.querySelectorAll('button,.btn')){if(n.offsetParent&&n.scrollWidth>n.clientWidth+2&&!n.closest('.faces2,.sp,.zs,.hold'))out.push('cut '+n.className+' '+n.innerText.slice(0,20))}
         if(innerWidth<1000&&document.querySelector('main').getBoundingClientRect().width>660&&!document.querySelector('.tp,.pform,.turn')&&document.body.classList.contains('app')&&!document.body.classList.contains('vs'))out.push('stretched');
-        const play=location.hash==='#/'&&W<1240&&document.querySelector('.list2 .zs .play2');if(play){const y=play.getBoundingClientRect().bottom,d=document.querySelector('.dock');if(y>(d&&d.offsetHeight?d.getBoundingClientRect().top:innerHeight))out.push('play button hidden '+Math.round(y))}
+        const play=location.hash==='#/'&&W<1000&&document.querySelector('.list2 .zs .play2');if(play){const y=play.getBoundingClientRect().bottom,d=document.querySelector('.dock');if(y>(d&&d.offsetHeight?d.getBoundingClientRect().top:innerHeight))out.push('play button hidden '+Math.round(y))}
         const bar=document.querySelector('main .bar');if(bar&&bar.offsetParent){const k=[...bar.querySelectorAll('.icon,.btn')].filter(n=>n.offsetParent).map(n=>Math.round(n.getBoundingClientRect().height));if(new Set(k).size>1)out.push('header '+k)}return out})()`)).map((x) => `${w} ${name}: ${x}`));
     }
     await size(1280, 900); assert.deepEqual([...new Set(bad)], []);

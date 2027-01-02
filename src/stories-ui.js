@@ -4,6 +4,7 @@ import { AT_ONCE, WORDS } from '../supabase/functions/zocial/stories.mjs';
 import { ago, clean } from './text.js';
 import * as casual from './casual.js';
 import { note } from './device.js';
+import { soft } from './light.js';
 import * as photo from './photo.js';
 import { tag } from './profile.js';
 import { $, btn, el, icon, round, seal, sheet, toast } from './ui.js';
@@ -26,14 +27,15 @@ export function make(app) {
 
   /** The row at the top of casual. It fills itself, and stays away when it cannot load: the posts below still work. */
   function rail(stale) {
-    const row = el('div', { class: 'rings' }), box = el('section', { class: 'stories', 'aria-label': 'Stories', hidden: true }, row);
-    const ring = (p, all) => el('button', { type: 'button', class: `rg${p.fresh ? ' unseen' : ''}`, onclick: () => play(all, all.indexOf(p), load) }, el('span', { class: 'hoop' }, seal(p.who)), el('span', { class: 'rn' }, p.mine ? 'Your story' : tag(p.who)), p.fresh && el('span', { class: 'sr', textContent: ', new' }));
+    const row = el('div', { class: 'rings' }, [1, 2, 3, 4, 5].map(() => el('span', { class: 'rg0' }))), box = el('section', { class: 'stories', 'aria-label': 'Stories', 'aria-busy': 'true' }, row); // empty cards keep the place, so the posts do not jump
+    const face = (s) => { const n = el('span', { class: `rbg t${s.id % 4}`, 'aria-hidden': 'true' }, s.pictured ? '' : el('span', { textContent: clean(s.text).slice(0, 90) })); if (s.pictured && s.photo) picture(s).then((src) => { if (n.isConnected) n.append(el('img', { src, alt: '' })); }, () => {}); return n; };
+    const ring = (p, all) => el('button', { type: 'button', class: `rg${p.fresh ? ' unseen' : ''}`, onclick: () => play(all, all.indexOf(p), load) }, face(p.stories.at(-1)), el('span', { class: 'hoop' }, seal(p.who)), el('span', { class: 'rn' }, p.mine ? 'Your story' : tag(p.who)), p.fresh && el('span', { class: 'sr', textContent: ', new' }));
     const load = async () => {
-      let list; try { list = await casual.stories(me()); } catch (e) { console.error(e); return; }
-      if (stale() || !Array.isArray(list)) return;
+      let list; try { list = await casual.stories(me()); } catch (e) { console.error(e); if (box.ariaBusy) box.hidden = true; return; }
+      if (stale()) return; if (!Array.isArray(list)) { box.hidden = true; return; } box.ariaBusy = null;
       const was = looked(), here = was.filter((id) => list.some((s) => s.id === id)); if (here.length !== was.length) note('storyseen', here.length ? JSON.stringify(here) : '');
       const all = people(list.filter((s) => s.who === my() || !app.hidden(s.who)), my(), here), on = casual.ready(me());
-      const add = on && el('button', { type: 'button', class: 'rg add', onclick: () => go('#/story') }, el('span', { class: 'hoop' }, icon('plus')), el('span', { class: 'rn', textContent: 'Add' }));
+      const add = on && el('button', { type: 'button', class: 'rg add', onclick: () => go('#/story') }, el('span', { class: 'rbg' }, seal(me())), el('span', { class: 'hoop' }, icon('plus')), el('span', { class: 'rn', textContent: 'Add story' }));
       box.hidden = !on && !all.length; row.replaceChildren(...[add, ...all.map((p) => ring(p, all))].filter(Boolean));
     };
     load(); return box;
@@ -53,7 +55,7 @@ export function make(app) {
     const during = async (f) => { wait(); held = true; try { return await f(); } finally { held = false; if (d.isConnected) run(); } };
 
     async function draw() {
-      const p = all[at], s = p.stories[n], mineNow = ++turn, words = clean(s.text); stop(); left = 0; anim = null;
+      const p = all[at], s = p.stories[n], mineNow = ++turn, words = clean(s.text); stop(); d.className = s.pictured ? 'sv' : `sv t${s.id % 4}`; left = 0; anim = null;
       if (!s.seen && !p.mine) { s.seen = true; note('storyseen', JSON.stringify([s.id, ...looked().filter((x) => x !== s.id)].slice(0, 500))); if (casual.ready(me())) casual.look(me(), s.id).catch((e) => console.error(e)); }
       const bars = p.stories.map((_, i) => el('i', { class: i < n ? 'full' : '' }, el('u'))), pause = round(paused ? 'play' : 'pause', paused ? 'Play' : 'Pause', () => { paused = !paused; if (paused) wait(); else run(); pause.replaceChildren(icon(paused ? 'play' : 'pause')); pause.setAttribute('aria-label', paused ? 'Play' : 'Pause'); });
       const room = el('div', { class: `svroom${s.pictured ? ' pic' : ''}` }), heart = !p.mine && casual.ready(me()) && el('button', { type: 'button', class: `heart${s.heart ? ' on' : ''}`, 'aria-pressed': String(Boolean(s.heart)), 'aria-label': 'Heart', onclick: async () => {
@@ -70,7 +72,7 @@ export function make(app) {
       const say = words && el('p', { class: `svwords${words.length > 120 ? ' long' : ''}`, dir: 'auto' }, app.words(s.text));
       if (s.pictured) {
         room.append(el('span', { class: 'spin' }));
-        try { if (!s.photo) throw new Error('no address'); const url = await picture(s); if (mineNow !== turn) return; const img = el('img', { src: url, alt: words ? '' : `Photo from ${p.mine ? 'you' : 'this person'}` }); await img.decode(); if (mineNow !== turn) return; room.replaceChildren(img, say || ''); }
+        try { if (!s.photo) throw new Error('no address'); const url = await picture(s); if (mineNow !== turn) return; const img = el('img', { src: url, alt: words ? '' : `Photo from ${p.mine ? 'you' : 'this person'}` }); await img.decode(); if (mineNow !== turn) return; room.replaceChildren(img, say || ''); $('.soft', d)?.remove(); d.prepend(soft(img)); }
         catch { if (mineNow !== turn) return; room.replaceChildren(el('p', { class: 'svwords long', textContent: 'The photo did not load.' }), say || ''); }
       } else room.append(say);
       const following = p.stories[n + 1] ?? all[at + 1]?.stories[0]; if (following?.photo) picture(following).catch(() => {});

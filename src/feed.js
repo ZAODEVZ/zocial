@@ -3,7 +3,7 @@
 import * as base from './base.js';
 import { attached } from './attach.js';
 import { all, has, note, toggle } from './device.js';
-import { beat, from, room, sealLight, shine } from './light.js';
+import { from, sealLight } from './light.js';
 import * as music from './music.js';
 import { forToday, mix, takeTurns } from './mix.js';
 import * as player from './player.js';
@@ -13,14 +13,14 @@ import { songCard, stage } from './songcard.js';
 import { ago, clean, pieces, songOf } from './text.js';
 import { tag as nameOf } from './profile.js';
 import { $, btn, el, icon, option, round, seal, sheet, toast } from './ui.js';
-const CHANNELS = ['zao', 'wavewarz'], calm = matchMedia('(prefers-reduced-motion: reduce)'), wide = matchMedia('(min-width: 1240px)');
-export const KINDS = [['latest', 'Everything', '#/'], ['music', 'Music', '#/music'], ['people', 'People', '#/people'], ['battles', 'Battles', '#/battles'], ['base', 'On Base', '#/base'], ['following', 'Following', '#/following']];
+const CHANNELS = ['zao', 'wavewarz'], calm = matchMedia('(prefers-reduced-motion: reduce)'), wide = matchMedia('(min-width: 1000px)');
+export const KINDS = [['latest', 'Everything', '#/'], ['music', 'Music', '#/music'], ['people', 'People', '#/people'], ['battles', 'Battles', '#/battles'], ['following', 'Following', '#/following']];
 const when = (t) => ago(t).replace(' ago', ''), later = (f) => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 1500 }) : setTimeout(f, 200));
 const near = new IntersectionObserver((l) => { for (const e of l) if (e.isIntersecting) { near.unobserve(e.target); e.target.start(); } }, { rootMargin: '700px' });
 
 /** app: { main, go, me, card, ready, share, none, broken, tabs, bones, isGone, hidden } from app.js */
 export function make(app) {
-  const { main } = app; let songs = [], battles = [], got = null, gotAt = 0, side = null, tell = () => {}; room();
+  const { main } = app; let songs = [], battles = [], got = null, gotAt = 0, side = null, tell = () => {};
   const face = (p, c = '') => { const n = el('span', { class: `face ${c}` }, el('b', { 'aria-hidden': 'true', textContent: [...(p?.name || '?')][0] })); if (p?.face) { const i = el('img', { alt: '', decoding: 'async', loading: 'lazy', src: p.face }); i.onerror = () => i.remove(); n.append(i); } return n; }; // a letter stands in when there is no picture
   const hiddenOne = (c) => app.hidden.people.has(`fid:${c.fid}`) || app.hidden.posts.has(c.key) || has('muted', `fid:${c.fid}`);
 
@@ -101,12 +101,10 @@ export function make(app) {
   function look() {
     due = false; const l = $('.list2'); if (!l) return; const mid = innerHeight * .46; let best = null, far = 1e9;
     for (const n of l.children) { if (!n.light) continue; const r = n.getBoundingClientRect(); if (r.bottom < -600) continue; if (r.top > innerHeight + 200) break; if (r.top < innerHeight * .82 && r.bottom > 60) n.classList.add('go'); const d = r.top > mid ? r.top - mid : r.bottom < mid ? mid - r.bottom : 0; if (d < far) { far = d; best = n; } }
-    if (best !== cur) { cur?.classList.remove('here'); cur = best; cur?.classList.add('here'); } if (cur) shine(cur.light());
+    if (best !== cur) { cur?.classList.remove('here'); cur = best; cur?.classList.add('here'); }
   }
   const soon = () => { if (!due) { due = true; requestAnimationFrame(look); } };
   addEventListener('scroll', () => { soon(); const y = scrollY; if (Math.abs(y - y0) > 8) { $('.top')?.classList.toggle('away', y > y0 && y > 120 && Boolean($('.kinds'))); y0 = y; } }, { passive: true }); addEventListener('resize', soon);
-  setInterval(() => { if (!document.hidden) look(); }, 900); // a picture that has just arrived can light the room too
-  let glow = 0; setInterval(() => { if (document.hidden) return; const v = calm.matches ? 0 : player.tune.level || 0; if (v || glow > .01) beat(glow = glow * .6 + v * .4); }, 50);
   player.onEnd((s) => { const i = songs.findIndex((x) => x.url === s.url); if (i >= 0) player.tune.press(asSong(songs[(i + 1) % songs.length])); });
   player.onChange((s) => side?.follow(s));
   const asSong = (s) => { const it = player.songAt(s); for (const k of ['title', 'artist', 'cover', 'audio']) it[k] ||= s[k]; return it; };
@@ -138,7 +136,7 @@ export function make(app) {
     return el('div', { class: 'people2' }, el('a', { class: 'mine2', href: '#/write' }, el('span', { class: 'f' }, me ? seal(me) : face({ name: 'Z', face: 'icon-192.png' }), el('i', {}, icon('plus'))), el('b', { textContent: 'Write' })), row);
   }
   async function page(r, stale) {
-    const kind = r.page, box = el('section', { class: 'list2', 'aria-label': 'Posts' }), top = el('div'); cur = null;
+    const kind = r.page, box = el('section', { class: 'list2', 'aria-label': 'Posts' }), folk = el('div', { class: 'folk' }), top = el('div', { class: 'above' }, kind === 'latest' && app.rail(stale), folk, app.composer()); cur = null;
     main.replaceChildren(app.tabs(kind, top), box); box.replaceChildren(...app.bones());
     centre();
     const l = filler(box, stale); let posts = [], listening = false, faces = '';
@@ -150,7 +148,7 @@ export function make(app) {
       const S = songs.map((song) => ({ song })), B = battles.map((battle) => ({ battle })), items = music1 ? mix(posts, S, [], { song: true }) : kind === 'people' ? posts : none ? B : mix(posts, S.slice(wide.matches ? 1 : 0), B, { song: !wide.matches });
       if (!items.length) { if (g.left) return; return box.replaceChildren(g.down ? app.broken(new Error('nothing came'), () => app.show()) : app.none(none ? 'No battles right now.' : 'Nothing here yet.', none ? 'When artists go head to head on WaveWarZ, it shows here.' : 'The first posts will show here.', btn('Write something', () => app.go('#/write'), 'gold'))); }
       l.set(items, !g.left);
-      const who = posts.map((p) => (p.cast ? p.cast.fid : p.post.author)).join(); if (['latest', 'people'].includes(kind) && posts.length && who !== faces && scrollY < 160) { faces = who; top.replaceChildren(people(posts, jump)); }
+      const who = posts.map((p) => (p.cast ? p.cast.fid : p.post.author)).join(); if (['latest', 'people'].includes(kind) && posts.length && who !== faces && scrollY < 160) { faces = who; folk.replaceChildren(people(posts, jump)); }
       if (!listening && !g.left && (kind === 'latest' || kind === 'people')) { listening = true; listen(box, posts, stale); }
     };
     tell = paint; const g = gather(); if (g.casts.length || g.posts.length || songs.length) paint(g);

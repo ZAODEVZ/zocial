@@ -5,7 +5,7 @@
 .drop.on-words,.drop.alone{border-radius:26px;overflow:hidden}
 .drop.on-words{display:flex;flex-direction:column;justify-content:space-between;gap:22px;min-height:290px;padding:24px 20px 14px}
 .drop.alone{padding:12px 14px}
-.drop.on-words>:is(.words,.says2){position:relative;margin:0;font:600 34px/1.14 var(--show);letter-spacing:-.035em;overflow-wrap:anywhere}
+.drop.on-words>:is(.words,.says2){position:relative;margin:0;font:600 34px/1.14 var(--show);letter-spacing:-.02em;overflow-wrap:anywhere}
 .drop>.words[hidden],.drop>.says2[hidden]{display:none}
 .dline{position:relative;display:grid;grid-template-columns:60px 1fr;gap:12px;align-items:center;min-height:60px}
 .dkey{position:relative;display:grid;place-items:center;width:60px;height:60px;border-radius:50%}

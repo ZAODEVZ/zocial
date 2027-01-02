@@ -99,7 +99,7 @@ function card(p, { quote = true } = {}) {
   const n = el('article', { class: 'post', ...key },
     el('a', { class: 'line', href: person, tabIndex: -1, 'aria-hidden': 'true' }, seal(p.author)),
     el('div', { class: 'body' },
-      el('div', { class: 'who' }, el('a', { href: person, title: p.author }, who(p.author)), el('time', { textContent: ago(p.time).replace(' ago', ''), title: new Date(Number(p.time) * 1000).toLocaleString() }), el('a', { class: 'no', href: `#/p/${p.id}`, textContent: `No. ${p.id}` })),
+      el('div', { class: 'who' }, el('a', { href: person, title: p.author }, who(p.author)), el('time', { textContent: ago(p.time).replace(' ago', ''), title: new Date(Number(p.time) * 1000).toLocaleString() }), el('a', { class: 'no', href: `#/p/${p.id}` }, icon('lock'), `On Base, No. ${p.id}`), round('more', `Menu for No. ${p.id}`, () => menu(p), 'dots')),
       parent && el('a', { class: 'quote', href: `#/p/${p.replyTo}`, 'aria-label': `Answering No. ${p.replyTo}` }, seal(parent.author), el('span', { textContent: isGone(parent) ? `No. ${p.replyTo}` : clean(parent.text) || 'A photo' })),
       ...inside(p, got), chips(p), acts(p)));
   if (chars(clean(p.text)) < 34 && !got && !pic && !parent) n.classList.add('loud');
@@ -250,6 +250,13 @@ const none = (title, text, button, art) => el('section', { class: 'none-yet' }, 
 const broken = (e, again) => { console.error(e); return none(`${base.chain.name} is not answering right now.`, 'The posts are safe. This page could not read them. Try again in a moment.', btn('Try again', again, 'white')); };
 const back = () => (history.length > 1 ? history.back() : go('#/'));
 const head = (title, ...right) => el('header', { class: 'top' }, el('div', { class: 'bar' }, round('back', 'Back', back), el('h1', { textContent: title }), right));
+const light = () => document.documentElement.dataset.theme === 'light';
+/** Dark or light, kept on this device. */
+function dressPage(v) { document.documentElement.dataset.theme = v === 'light' ? 'light' : 'dark'; $('meta[name=theme-color]')?.setAttribute('content', light() ? '#eff1f3' : '#0b0c0d'); for (const b of document.querySelectorAll('.theme')) { b.replaceChildren(icon(light() ? 'moon' : 'sun')); b.setAttribute('aria-label', light() ? 'Dark look' : 'Light look'); } }
+const themeButton = () => round(light() ? 'moon' : 'sun', light() ? 'Dark look' : 'Light look', () => { note('theme', light() ? 'dark' : 'light'); dressPage(note('theme')); }, 'theme');
+dressPage(note('theme'));
+/** The line that opens the writing page. */
+const composer = () => me() && el('a', { class: 'inline', href: '#/write' }, seal(me()), el('span', { class: 'sayit', textContent: 'Say something that stays' }), el('em'), icon('photo'), icon('song'));
 const logo = () => el('a', { class: 'logo', href: '#/' }, el('img', { src: 'zao-logo.png', alt: 'The ZAO', width: 36, height: 36 }), 'Zocial');
 let fresh = false; // someone answered you
 const FULL = ['write', 'done', 'photo', 'small', 'story', 'tip', 'split', 'me', 'snapwrite', 'snapon', 'farwrite']; // pages that take the whole screen
@@ -261,11 +268,11 @@ function frame(r) {
   document.body.classList.toggle('casual', small); document.body.classList.toggle('snap', sn); document.body.classList.toggle('bsky', sky); document.body.classList.toggle('far', far); document.body.classList.toggle('vs', r.page === 'appsvs'); player.tune.paint();
   main.className = '';
   for (const q of ['.side', '.aside', '.dock']) $(q).hidden = full;
-  const item = (k, label, href) => el('a', { href, class: k === on ? 'on' : '', 'aria-current': k === on ? 'page' : null }, icon(k), label, k === 'bell' && fresh ? el('span', { class: 'sr', textContent: ', new' }) : '', k === 'bell' && fresh && el('span', { class: 'news' }));
-  const get = canGet() && el('button', { type: 'button', class: 'getit', onclick: getApp }, icon('get'), 'Get the app');
+  const item = (k, label, href) => el('a', { href, class: k === on ? 'on' : '', 'aria-current': k === on ? 'page' : null }, icon(k), el('span', { class: 'lab', textContent: label }), k === 'bell' && fresh ? el('span', { class: 'sr', textContent: ', new' }) : '', k === 'bell' && fresh && el('span', { class: 'news' }));
+  const get = canGet() && el('button', { type: 'button', class: 'getit', onclick: getApp }, icon('get'), el('span', { class: 'lab', textContent: 'Get the app' }));
   $('.side').replaceChildren(logo(), item('home', 'Home', homeAt), item('find', 'Find', '#/find'), item('bell', 'Answers to you', '#/answers'), item('keep', 'Saved', '#/saved'), item('apps', 'Apps', '#/apps'),
-    me() ? el('a', { class: 'btn gold', href: pen, textContent: 'Write' }) : btn('Connect wallet', connect, 'gold'), get || '',
-    me() ? el('button', { type: 'button', class: 'meb', onclick: account }, seal(me()), el('span', {}, tag(me()), el('small', { textContent: 'Your wallet' }))) : '');
+    me() ? el('a', { class: 'btn gold', href: pen, 'aria-label': 'Write' }, icon('pen'), el('span', { textContent: 'Write' })) : el('button', { type: 'button', class: 'btn gold', onclick: connect }, icon('face'), el('span', { textContent: 'Connect wallet' })), get || '', el('div', { class: 'low' },
+    me() ? el('button', { type: 'button', class: 'meb', onclick: account }, seal(me()), el('span', {}, tag(me()), el('small', { textContent: 'Your wallet' }))) : '', themeButton()));
   const tab = (k, label, href, c = '') => el('a', { href, 'aria-label': label, class: `${c}${k === on ? ' on' : ''}`, 'aria-current': k === on ? 'page' : null }, icon(k));
   $('.dock').replaceChildren(tab('home', 'Home', homeAt), tab('find', 'Find', '#/find'), tab('plus', 'Write', pen, 'new'), tab('keep', 'Saved', '#/saved'),
     me() ? el('a', { href: `#/u/${me()}`, 'aria-label': 'You', class: on === 'me' ? 'on' : '' }, seal(me())) : el('button', { type: 'button', 'aria-label': 'Connect wallet', onclick: connect }, icon('face')));
@@ -274,8 +281,8 @@ function frame(r) {
 /** under: what goes between the bar and the kinds, such as the row of faces. */
 function tabs(on, under = '') {
   return el('div', { class: 'heads' }, el('header', { class: 'top' },
-    el('div', { class: 'bar' }, logo(), el('div', { class: 'right' }, el('a', { class: 'icon', href: '#/find', 'aria-label': 'Find' }, icon('find')), me() ? el('a', { class: `icon${fresh ? ' dot' : ''}`, href: '#/answers', 'aria-label': fresh ? 'Answers to you, new' : 'Answers to you' }, icon('bell')) : btn('Connect', connect, 'gold')))), under,
-    el('nav', { class: 'kinds', 'aria-label': 'What to show' }, KINDS.map(([k, t, h]) => el('a', { href: h, class: k === on ? 'on' : '', 'aria-current': k === on ? 'page' : null, textContent: t }))));
+    el('div', { class: 'bar' }, logo(), el('div', { class: 'right' }, themeButton(), el('a', { class: 'icon', href: '#/find', 'aria-label': 'Find' }, icon('find')), me() ? el('a', { class: `icon${fresh ? ' dot' : ''}`, href: '#/answers', 'aria-label': fresh ? 'Answers to you, new' : 'Answers to you' }, icon('bell')) : btn('Connect', connect, 'gold')))), casual.modes(on === 'base' ? 'base' : 'home'),
+    on !== 'base' && el('nav', { class: 'kinds', 'aria-label': 'What to show' }, KINDS.map(([k, t, h]) => el('a', { href: h, class: k === on ? 'on' : '', 'aria-current': k === on ? 'page' : null, textContent: t }))), under);
 }
 /** A list that grows. next() gives the next posts and says when it is finished. */
 async function list(box, next, stale, { empty, opts } = {}) {
@@ -320,10 +327,10 @@ function search(q) {
   looking = q; route(location.hash).page === 'find' ? show() : go('#/find');
 }
 async function paintAside(r) {
-  const a = $('.aside'), here = view; if (['latest', 'music', 'people', 'battles'].includes(r.page)) { if (!$('.stage', a)) a.replaceChildren(); if ($('.stage', a) || (await feed.aside(a)) || here !== view) return; }
-  a.replaceChildren(...(r.page === 'find' ? [] : [searchBox(), lucky()]));
+  const a = $('.aside'), here = view; let has = false; if (['latest', 'music', 'people', 'battles'].includes(r.page)) { if ($('.stage', a)) return; const box = el('div'); a.replaceChildren(searchBox(), box); has = await feed.aside(box); if (here !== view) return; }
+  if (!has) a.replaceChildren(...(r.page === 'find' ? [] : [searchBox(), lucky()]));
   if (!base.cfg.address || r.page === 'find') return;
-  try { const s = await recent(), l = top(s.posts, 3); if (l.length && a.childElementCount === 2) a.append(el('h2', { class: 'h', textContent: 'Most answered' }), some(s) || '', ...l.map(rank)); } catch { /* the feed says it */ }
+  try { const s = await recent(), l = top(s.posts, 3); if (l.length && a.childElementCount === 2 && here === view) a.append(el('section', { class: 'mostly' }, el('h2', { class: 'h', textContent: 'Most answered' }), some(s) || '', ...l.map(rank))); } catch { /* the feed says it */ }
 }
 
 const casual = makeCasual({ main, go, me, connect, logo, none, share, words, why, report: reportOn, show: () => show(), hidden: (who) => hidden.people.has(who) || has('muted', who) });
@@ -332,7 +339,7 @@ const tipping = makeTipping({ base, me, connect, go, back: () => back(), named: 
   const face = p?.face ? (await photo.load(p.face).catch(() => null))?.url : ''; return p || far ? { handle: far?.handle ?? '', face: face || far?.face || '' } : null;
 } });
 const people = makeProfile({ main, go, me, connect: () => connect(), none, why, same });
-const feed = makeFeed({ main, snap: () => snapSide, go, me, card, ready, share, none, tabs, isGone, hidden, broken: (e, again) => broken(e, again), bones: (n) => bones(n), show: () => show() });
+const feed = makeFeed({ main, rail: casual.rail, composer, snap: () => snapSide, go, me, card, ready, share, none, tabs, isGone, hidden, broken: (e, again) => broken(e, again), bones: (n) => bones(n), show: () => show() });
 const snapSide = makeSnap({ main, go, me, connect, logo, none, why, modes: casual.modes, says: casual.says, back: () => back(), show: () => show(), face: feed.face, cast: feed.cast, look: feed.look, hidden: feed.hidden });
 const farSide = makeFar({ main, go, logo, none, modes: casual.modes, says: casual.says, back: () => back(), show: () => show(), cast: feed.cast, look: feed.look, hidden: feed.hidden, snap: () => snapSide });
 const appsSide = makeApps({ main, go, head, none, share, show: () => show() });
@@ -345,9 +352,9 @@ const pages = {
   latest: (r, stale) => feed.page(r, stale), music: (r, stale) => feed.page(r, stale), people: (r, stale) => feed.page(r, stale), battles: (r, stale) => feed.page(r, stale),
   async base(r, stale) {
     const box = el('section'), pill = el('div', { class: 'fresh', hidden: true }, btn('', () => { scrollTo(0, 0); show(); }, 'gold'));
-    const inline = me() && el('a', { class: 'inline', href: '#/write' }, seal(me()), el('span', { textContent: 'Say something that stays' }), el('em'));
+    const inline = composer();
     casualSide.setMode('base');
-    main.replaceChildren(...[tabs('base'), casual.modes('base'), casual.says('Public, and there for good.', 'Written on Base for a small network fee. Nobody can delete it, not even you.'), appCard(), pill, inline, box].filter(Boolean));
+    main.replaceChildren(...[tabs('base'), casual.says('Public, and there for good.', 'Written on Base for a small network fee. Nobody can delete it, not even you.'), appCard(), pill, inline, box].filter(Boolean));
     feed.centre();
     let next = 0n, seen = null;
     await list(box, async () => { if (next === 1n) return { posts: [], end: true }; const posts = await read('latest', [next, PAGE]); if (posts.length) { next = posts.at(-1).id; seen ??= posts[0].id; } return { posts, end: posts.length < Number(PAGE) || next === 1n }; }, stale,
@@ -567,8 +574,8 @@ async function donePage(r, stale) {
 const image = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
 /** Draws the finished card as a picture, on this device. */
 async function picture(p, pic) {
-  const W = 1080, H = 1350, c = el('canvas', { width: W, height: H }), x = c.getContext('2d'), M = 72, show = '"Space Grotesk", sans-serif';
-  await Promise.all([document.fonts.load(`600 100px ${show}`), document.fonts.load('400 30px Inter')]);
+  const W = 1080, H = 1350, c = el('canvas', { width: W, height: H }), x = c.getContext('2d'), M = 72, show = 'Figtree, sans-serif';
+  await Promise.all([document.fonts.load(`600 100px ${show}`), document.fonts.load('400 30px Figtree')]);
   x.fillStyle = '#14110a'; x.fillRect(0, 0, W, H);
   if (pic) { const i = await image(pic.url), h = 860, s = Math.max(W / i.width, h / i.height); x.save(); x.beginPath(); x.rect(0, 0, W, h); x.clip(); x.drawImage(i, (W - i.width * s) / 2, (h - i.height * s) / 2, i.width * s, i.height * s); x.restore(); }
   else { const svg = sealSvg(p.author, true, true); svg.setAttribute('width', 1400); svg.setAttribute('height', 1400); const u = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' })); x.drawImage(await image(u), -160, -430, 1400, 1400); URL.revokeObjectURL(u); }
@@ -580,7 +587,7 @@ async function picture(p, pic) {
   let y = H - 190 - lines.length * size * 1.16;
   x.fillStyle = '#fec107'; x.font = `600 170px ${show}`; x.fillText(`No. ${p.id}`, M - 6, y - 30, W - 2 * M);
   x.fillStyle = '#f5f5f5'; x.font = `500 ${size}px ${show}`; for (const l of lines) { y += size * 1.16; x.fillText(l, M, y); }
-  x.fillStyle = '#57471a'; x.fillRect(M, H - 140, W - 2 * M, 2); x.fillStyle = '#d8cda9'; x.font = '400 30px Inter'; x.fillText(named(p.author), M, H - 82); x.textAlign = 'right'; x.fillText(`${where()}, ${day(p.time)}`, W - M, H - 82);
+  x.fillStyle = '#57471a'; x.fillRect(M, H - 140, W - 2 * M, 2); x.fillStyle = '#d8cda9'; x.font = '400 30px Figtree'; x.fillText(named(p.author), M, H - 82); x.textAlign = 'right'; x.fillText(`${where()}, ${day(p.time)}`, W - M, H - 82);
   const blob = await new Promise((ok) => c.toBlob(ok, 'image/png')), f = new File([blob], `zocial-${p.id}.png`, { type: 'image/png' });
   if (navigator.canShare?.({ files: [f] }) && !wide.matches) { try { await navigator.share({ files: [f] }); } catch { /* closed */ } return; }
   const u = URL.createObjectURL(blob); el('a', { href: u, download: f.name }).click(); setTimeout(() => URL.revokeObjectURL(u), 10_000); toast('Picture saved', 'Look in your downloads.');

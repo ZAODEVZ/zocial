@@ -14,9 +14,9 @@ const FACE = { everyone: 'face', friends: 'face', me: 'hide', channel: 'talk' };
 export function make(app) {
   const { main, go, me, none } = app, on = () => casual.ready(me()), last = () => { try { const w = JSON.parse(note('casualto')); return TO[w?.to] ? w : { to: 'everyone' }; } catch { return { to: 'everyone' }; } };
   /** The switch: base, casual, snap, far or bsky. write: it is on a writing page, so it goes to the other writing pages. Bluesky has none. */
-  const SIDES = [['base', 'On Base', '#/base', '#/write'], ['casual', 'Casual', '#/casual', '#/small'], ['snap', 'Hypersnap', '#/snap', '#/snapwrite'], ['far', 'Farcaster', '#/far', '#/farwrite'], ['bsky', 'Bluesky', '#/bsky']];
+  const SIDES = [['home', 'Home', '#/'], ['base', 'On Base', '#/base', '#/write'], ['casual', 'Casual', '#/casual', '#/small'], ['snap', 'Hypersnap', '#/snap', '#/snapwrite'], ['far', 'Farcaster', '#/far', '#/farwrite'], ['bsky', 'Bluesky', '#/bsky']];
   const modes = (at, write) => {
-    const l = write ? SIDES.filter((s) => s[3]) : SIDES, to = ([k, , read, pen]) => { casual.setMode(k); go(write ? pen : read); }, i = l.findIndex(([k]) => k === at);
+    const l = write ? SIDES.filter((s) => s[3]) : SIDES, to = ([k, , read, pen]) => { if (k !== 'home') casual.setMode(k); go(write ? pen : read); }, i = l.findIndex(([k]) => k === at);
     return el('div', { class: 'modes', role: 'radiogroup', 'aria-label': 'Where your posts go', onkeydown: (e) => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (d) { e.preventDefault(); to(l[(i + d + l.length) % l.length]); setTimeout(() => $('.modes [aria-checked=true]')?.focus(), 80); } } },
       l.map((s, n) => el('button', { type: 'button', role: 'radio', 'aria-checked': String(n === i), tabIndex: n === i ? 0 : -1, textContent: s[1], onclick: () => n === i || to(s) })));
   };
@@ -43,7 +43,7 @@ export function make(app) {
   function post(p, gone) {
     const mine = p.who === me()?.toLowerCase(), got = attached(clean(p.text)), person = `#/u/${p.who}`;
     const n = el('article', { class: 'post' }, el('a', { class: 'line', href: person, tabIndex: -1, 'aria-hidden': 'true' }, seal(p.who)), el('div', { class: 'body' },
-      el('div', { class: 'who' }, el('a', { href: person, title: p.who }, mine ? el('b', { textContent: 'You' }) : tag(p.who)), el('time', { textContent: ago(p.at).replace(' ago', ''), title: new Date(p.at * 1000).toLocaleString() })),
+      el('div', { class: 'who' }, el('a', { href: person, title: p.who }, mine ? el('b', { textContent: 'You' }) : tag(p.who)), el('time', { textContent: ago(p.at).replace(' ago', ''), title: new Date(p.at * 1000).toLocaleString() }), el('span', { class: 'kind' }, icon('talk'), 'Casual')),
       ...(got?.over ? [got.over({ words: app.words(p.text, got) || null })] : [app.words(p.text, got), got?.node]),
       el('div', { class: 'foot' }, el('span', {}, icon(FACE[p.to] ?? 'face'), p.to === 'channel' ? el('a', { href: `#/casual/${p.channel}`, textContent: seenBy(p) }) : seenBy(p)), el('span', {}, mine && el('button', { type: 'button', class: 'del', textContent: 'Delete', onclick: () => remove(p, () => { n.remove(); gone(); }) }), !mine && el('button', { type: 'button', class: 'del', textContent: 'Report', onclick: () => app.report((reason) => casual.report(me(), p.id, reason)) }), p.to === 'everyone' && round('send', 'Share', () => app.share({ words: p.text, casual: true }))))));
     return n;
@@ -126,5 +126,5 @@ export function make(app) {
     const load = async () => { try { const l = await casual.friends(me()); if (stale()) return; pals = l; fill(); } catch (e) { if (stale()) return; if (e.status === 403) return go('#/casual'); console.error(e); list.replaceChildren(none('Your list did not load.', 'Check your connection, then try again.', btn('Try again', load, 'white'))); } };
     await load();
   }
-  return { modes, says, feed, write, friends, story: stories.write };
+  return { modes, says, feed, write, friends, story: stories.write, rail: stories.rail };
 }

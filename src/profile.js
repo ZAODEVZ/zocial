@@ -5,7 +5,7 @@ import * as rules from '../supabase/functions/zocial/profile.mjs';
 import { cfg, signText } from './base.js';
 import { named as proof } from './names.js';
 import * as photo from './photo.js';
-import { el, seals, sealSvg } from './ui.js';
+import { el, seals, someone } from './ui.js';
 export { proof };
 export const works = () => Boolean(cfg?.api && cfg.photos) && !missing;
 const got = new Map(), when = new Map(), OLD = 5 * 60_000, waiting = new Set(), low = (a) => String(a).toLowerCase(), REST = 60_000;
@@ -48,7 +48,7 @@ const fillTag = (n) => { const k = n.dataset.name, name = of(k)?.name, p = proof
 export const tag = (a) => { const n = el('span', { class: 'nm', 'data-name': low(a) }); n.address = a; return fillTag(n); };
 seals.dress = (n, a) => {
   const face = of(a)?.face; if ((n.face ?? '') === (face ?? '')) return; n.face = face ?? '';
-  if (!face) return n.replaceChildren(sealSvg(a));
+  if (!face) return n.replaceChildren(someone(a));
   photo.load(face).then(({ url }) => { if (n.face === face) n.replaceChildren(el('img', { src: url, alt: '' })); }, () => { n.face = ''; }); // the wallet's own pattern stays when it does not load
 };
 /** The name this wallet proved came in: put it beside the chosen one. */

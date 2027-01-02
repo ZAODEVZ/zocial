@@ -17,7 +17,7 @@ function draw(c,marks,at){
   if(c.width!==Math.round(w*d)){c.width=Math.round(w*d);c.height=Math.round(h*d)}
   const g=c.getContext('2d'),step=w/N,b=Math.max(1.6,step*.56);g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);
   for(let i=0;i<N;i++){const m=marks[i],x=i*step+(step-b)/2,past=(i+1)/N<=at;
-    g.fillStyle=m?(past?'#fec107':'#8a6a0c'):'#48484c';const t=m?Math.max(3,m*(h-10)):2;g.beginPath();g.roundRect?g.roundRect(x,(h-t)/2,b,t,b/2):g.rect(x,(h-t)/2,b,t);g.fill()}
+    g.fillStyle=m?(past?'#fff':'#ffffff70'):'#ffffff38';const t=m?Math.max(3,m*(h-10)):2;g.beginPath();g.roundRect?g.roundRect(x,(h-t)/2,b,t,b/2):g.rect(x,(h-t)/2,b,t);g.fill()}
   if(at>0&&at<1){g.fillStyle='#fff';g.fillRect(at*w-1,3,2,h-6)}
 }
 

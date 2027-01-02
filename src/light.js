@@ -8,6 +8,8 @@ function paint(c, img, filter, lift) {
   try { x.drawImage(img, -2, -2, SIZE + 4, SIZE + 4); if (lift) { x.globalCompositeOperation = 'screen'; x.drawImage(img, -2, -2, SIZE + 4, SIZE + 4); } return true; } catch { return false; } // a broken picture
 }
 export const picture = (src) => new Promise((ok, no) => { const i = new Image(); i.decoding = 'async'; i.onload = () => ok(i); i.onerror = () => no(new Error('picture')); i.src = src; });
+/** A soft copy of a picture to lay behind it. It is 28 dots wide, so an old phone can stretch it. */
+export function soft(img) { const c = el('canvas', { class: 'soft', 'aria-hidden': 'true' }), draw = () => { if (img.naturalWidth) paint(c, img, 'blur(1.5px) saturate(1.4) brightness(.55)'); }; img.addEventListener('load', draw); if (img.complete) draw(); return c; }
 /** The whole picture, never cut, with a soft copy of itself behind for any room left over. */
 export function whole(img, c = '') {
   const glow = el('canvas', { class: 'glow', 'aria-hidden': 'true' }), box = el('span', { class: `whole ${c}` }, glow, img);

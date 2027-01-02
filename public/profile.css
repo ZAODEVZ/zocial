@@ -2,7 +2,7 @@
 .seal img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
 /* A chosen name, and the wallet beside it. The name gives way first, the proof never does. */
 .nm { display: inline-flex; align-items: baseline; gap: 6px; min-width: 0; max-width: 100%; vertical-align: bottom; } .nm b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .nm .proof { flex: none; }
-.proof { display: inline !important; color: var(--soft) !important; font: 400 13.5px Inter, system-ui, sans-serif !important; letter-spacing: 0; white-space: nowrap; }
+.proof { display: inline !important; color: var(--soft) !important; font: 400 13.5px Figtree, system-ui, sans-serif !important; letter-spacing: 0; white-space: nowrap; }
 .who > a:has(.nm) { display: inline-flex; min-width: 0; } .who time { flex: none; } .who .no { flex: none; }
 .main-post .who .nm, .meb .nm, .self .nm { display: grid; gap: 1px; justify-items: start; } .self .nm b { max-width: 100%; }
 .faces .nm, .faces2 .nm { display: grid; gap: 1px; justify-items: center; } .faces .nm b { max-width: 74px; font-weight: 550; color: var(--ink); } .faces2 .nm b { max-width: 70px; font-weight: 550; } .faces .proof, .faces2 .proof { font-size: 11.5px !important; }
@@ -14,8 +14,8 @@
 .pinl { display: flex; align-items: center; gap: 8px; padding: 14px 16px 0; color: var(--soft); font-size: 14px; } .pinl .i { width: 15px; height: 15px; color: var(--gold); } .pinned .post { padding-top: 8px; }
 
 .ptop + .pform { border-top: 1px solid var(--line); } .pform { display: grid; gap: 24px; padding: 24px 16px 30px; } .hint2 { color: var(--soft); font-size: 15px; }
-.fld { display: grid; gap: 8px; } .fld label, .fld .lab { display: flex; justify-content: space-between; font: 600 17px var(--show); } .fld .left { color: var(--soft); font: 400 14px Inter; } .fld .over { color: #ff8d7a; } .fld > small { color: var(--soft); font-size: 14px; line-height: 1.4; }
+.fld { display: grid; gap: 8px; } .fld label, .fld .lab { display: flex; justify-content: space-between; font: 600 17px var(--show); } .fld .left { color: var(--soft); font: 400 14px Figtree; } .fld .over { color: #ff8d7a; } .fld > small { color: var(--soft); font-size: 14px; line-height: 1.4; }
 .fld > input:not([hidden]), .fld textarea { width: 100%; min-height: 52px; padding: 12px 16px; border: 1.5px solid transparent; border-radius: 16px; outline: 0; background: var(--up2); font-size: 17px; } .fld textarea { resize: vertical; line-height: 1.4; } .fld > input:focus, .fld textarea:focus { border-color: var(--gold); } .fld [aria-invalid] { border-color: #ff8d7a !important; }
-.row2 { display: flex; flex-wrap: wrap; gap: 8px; } .row2 [hidden] { display: none; } .move:empty { display: none; } .move label { display: grid; gap: 6px; font: 400 15px Inter; color: var(--soft); } .move input { width: 100%; height: 44px; accent-color: var(--gold); } .pform .del { justify-self: start; min-height: 44px; color: #ff8d7a; text-decoration: underline; text-underline-offset: 3px; }
+.row2 { display: flex; flex-wrap: wrap; gap: 8px; } .row2 [hidden] { display: none; } .move:empty { display: none; } .move label { display: grid; gap: 6px; font: 400 15px Figtree; color: var(--soft); } .move input { width: 100%; height: 44px; accent-color: var(--gold); } .pform .del { justify-self: start; min-height: 44px; color: #ff8d7a; text-decoration: underline; text-underline-offset: 3px; }
 .psave { position: sticky; z-index: 5; bottom: 0; display: grid; gap: 6px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); background: var(--bg); } .psave .btn { flex: 1; min-height: 52px; border-radius: 26px; } .psave .btn:disabled { opacity: .5; } .psave small { color: var(--soft); font-size: 14px; text-align: center; } .wrong { color: #ff8d7a; font-size: 15px; font-weight: 600; }
 main:has(> .pform) { max-width: 620px; margin: 0 auto; padding-bottom: 0; }
