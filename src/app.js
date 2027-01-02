@@ -138,6 +138,7 @@ const smiles = (p) => SMILES.map((s, i) => { const on = mine(p.id) === i + 1; re
 let busy = false;
 async function react(p, kind) {
   $('.picker')?.remove();
+  if (me() && mineOn.has(p.id) && isFree(p) && auto.may(me(), p.author)) return keep(p, kind).catch((e) => { console.error(e); toast('Not done', why(e)); });
   if (busy) return toast('One thing at a time', 'Finish the one in your wallet first.');
   busy = true;
   try {
@@ -167,10 +168,18 @@ async function likeFree(p, kind) {
     if (pick === auto.EVERYONE) note('likes', 'all');
     hush();
   }
-  const undo = auto.show(p.id, kind), paint = () => { repaint(p.id); paintQuick(); };
-  paint();
-  try { await auto.like(me(), p.id, kind); } catch (e) { undo(); paint(); throw e; }
+  await keep(p, kind);
   return true;
+}
+const sending = new Map(); // wallet and post -> { want, saved }
+/** Shows a free like at once and sends it. A change of mind while one is on its way goes next, and only the last one counts. */
+async function keep(p, kind) {
+  const who = me(), key = `${who} ${p.id}`, on = sending.get(key), show = (k) => { if (!same(me(), who)) return; auto.show(p.id, k); repaint(p.id); paintQuick(); };
+  const job = on ?? { saved: auto.mine(p.id) }; job.want = kind; show(kind);
+  if (on) return;
+  sending.set(key, job);
+  try { do { const k = job.want; await auto.like(who, p.id, k); job.saved = k; } while (job.want !== job.saved); }
+  catch (e) { show(job.saved); throw e; } finally { sending.delete(key); }
 }
 const LIKES = { ask: 'Asks once for each new person', all: 'Asks once for everyone', base: 'Each one is written on Base' };
 const likes = () => sheet('Likes', (close) => [el('h2', { textContent: 'Likes' }), el('p', { textContent: `Now: ${LIKES[auto.mode()].toLowerCase()}.` }), ...[['ask', 'face', 'Ask once for each new person', 'After that, liking them is one tap. No fee'], ['all', 'check', 'Ask once for everyone', 'Your wallet signs once, for 90 days. No fee'], ['base', 'link', 'Write each like on Base', 'Your wallet confirms every one. Small network fee']].map(([k, i, t, small]) => option(i, t, small, async () => {

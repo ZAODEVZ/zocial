@@ -60,6 +60,17 @@ try {
     const next = `[data-post="11"]`; await click(next + ' [aria-label=React]'); await sleep(50); await click('.picker button'); await until(() => has('dialog'), 'someone new asks'); assert.match(await text('dialog'), /Like without asking/);
     await press('Close'); assert.ok(!(await has(next + ' .said')));
   });
+  await check('likes: on slow internet a quick change of mind is kept, and a refused one is put back', async () => {
+    const first = `main .post:not(.bone)`, n = () => js(`document.querySelector('${first} .said')?.innerText.replace(/\\s+/g,' ')`), tap = async (i) => { await click(first + ' [aria-label=React]'); await sleep(50); await click(`.picker button:nth-child(${i})`); };
+    await js(`(()=>{const f=window.fetch;window.__slow=f;window.__sent=0;window.__back=0;window.fetch=async(u,o)=>{if(!/\\/like$/.test(String(u)))return f(u,o);window.__sent++;await new Promise(r=>setTimeout(r,1500));const r=await(window.__refuse?new Response('{"error":"No"}',{status:500}):f(u,o));window.__back++;return r}})()`);
+    try {
+      await tap(1); await until(async () => /🔥 4 🎶 1/.test(await n()), 'first shows'); await tap(2); await until(async () => /🔥 3 🎶 2/.test(await n()), 'change shows at once');
+      assert.equal(await js('window.__back'), 0, 'changed before the first answer'); await until(() => js('window.__back===2'), 'both sent'); assert.equal(await js('window.__sent'), 2);
+      await open('#/you-do-not-exist'); await open('#/base'); await until(async () => /🔥 3 🎶 2/.test(await n()), 'the last one is saved');
+      await js('window.__refuse=true'); await tap(1); await until(async () => /🔥 4 🎶 1/.test(await n()), 'shows'); await until(async () => /🔥 3 🎶 2/.test(await n()), 'put back');
+      await js('window.__refuse=false'); await click(first + ' .said .on'); await until(async () => /🔥 3 🎶 1/.test(await n()), 'taken back'); await until(() => js('window.__back===4'), 'saved');
+    } finally { await js('window.fetch=window.__slow'); }
+  });
   await check('likes: the choice can be changed, and off means every like goes on Base', async () => {
     await click('.meb'); await until(() => has('dialog'), 'wallet'); await press('Likes'); await until(async () => /Now: asks once/.test(await text('dialog')), 'likes'); await sleep(500); await shot('2-like-choices.png');
     await press('Write each like on Base'); await until(async () => /Saved/.test(await text('.toast')), 'saved'); await until(async () => (await posts()) === 12, 'feed again');
