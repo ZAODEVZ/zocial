@@ -47,7 +47,7 @@ async function ask(address, what, body = {}) {
   const who = low(address), key = await keyOf(who);
   if (!key) { remember(who, 0); throw new Error('This browser lost its approval. Turn casual mode on again.'); }
   const a = { who, what, at: (last = Math.max(Date.now(), last + 1)), body, device: await deviceOf(key) };
-  try { return await send('casual', { ...a, signature: await sign(key, askText({ ...a, contract: cfg.address })) }); }
+  try { return await send(what === 'story' ? 'casual-story' : 'casual', { ...a, signature: await sign(key, askText({ ...a, contract: cfg.address })) }); }
   catch (e) { if (e.status === 403) remember(who, 0); throw e; }
 }
 /** to: 'everyone', 'friends', 'me', or 'channel' with its name. Gives the new post's number. */
@@ -55,6 +55,20 @@ export const write = async (address, text, to, channel) => (await ask(address, '
 export const remove = (address, id) => ask(address, 'remove', { id });
 export const friend = (address, person, on) => ask(address, 'friend', { person: low(person), on });
 export const friends = async (address) => (await ask(address, 'friends')).friends;
+// ---------- stories, see stories-ui.js ----------
+const coded = async (blob) => { const b = new Uint8Array(await blob.arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 32_768) s += String.fromCharCode(...b.subarray(i, i + 32_768)); return btoa(s); };
+export const story = async (address, { text, to, blob }) => (await ask(address, 'story', { text, to, ...(blob && { photo: await coded(blob) }) })).id;
+/** Everything this person may see now. With no approval: what is for everyone. */
+export async function stories(address) {
+  if (ready(address)) return (await ask(address, 'stories')).stories;
+  const r = await fetch(`${cfg.api}/stories`, { signal: AbortSignal.timeout(12_000) }); if (!r.ok) throw new Error('Stories did not load.');
+  return (await r.json()).stories;
+}
+/** Counts a look. heart: true or false changes the heart too. */
+export const look = (address, id, heart) => ask(address, 'look', { id, ...(heart !== undefined && { heart }) });
+export const viewers = async (address, id) => (await ask(address, 'viewers', { id })).viewers;
+export const unstory = (address, id) => ask(address, 'unstory', { id });
+export const reportStory = (address, id, reason) => (ready(address) ? ask(address, 'report', { id, reason, story: true }) : send('casual-report', { id, reason, story: true }));
 /** Newest first, 20 at a time. Pass before: the last number you have, for the next ones. With no approval it gives what is open to everyone. */
 export async function feed(address, { before, channel, author } = {}) {
   const want = { ...(before && { before }), ...(channel && { channel }), ...(author && { author: low(author) }) };

@@ -5,6 +5,7 @@
 //   GET  /hidden          what this app hides
 //   POST /allow /like /off, GET /likes?ids=1,2&who=0x...   likes without asking each time, see likes.mjs
 //   GET /casual, POST /casual-open /casual /casual-report   posts that are not on Base, see casual.mjs
+//   GET /stories, POST /casual-story                        stories, gone after 24 hours, see stories.mjs
 //   GET  /clip?url=...    a post from another app, to show inside one of ours, see clip.mjs
 //   GET /profile /profiles, POST /profile /profile-report   what people put on their own page, see profile.mjs
 //   GET  /find?in=songs&q=...    Sparkz songs, Hearths and tools to put in a post, see find.mjs
@@ -15,6 +16,7 @@ import { clip } from './clip.mjs';
 import { feed, find } from './find.mjs';
 import * as likes from './likes.mjs';
 import * as profile from './profile.mjs';
+import { openStories } from './stories.mjs';
 export const MAX_PHOTO = 600_000;
 export { REASONS };
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'content-type' };
@@ -101,10 +103,11 @@ export async function handle(request, deps) {
     if (what === 'feed' && request.method === 'GET') { const r = await feed(deps); return reply(r.status, r.body); }
     if (what === 'clip' && request.method === 'GET') { const r = await clip(url.searchParams.get('url'), deps); return reply(r.status, r.body); }
     if (what === 'casual' && request.method === 'GET') { const r = await casual.open(url.searchParams, deps); return reply(r.status, r.body); }
-    if (['casual', 'casual-open', 'casual-report'].includes(what) && request.method === 'POST') {
-      const raw = await read(request, 16_000);
+    if (what === 'stories' && request.method === 'GET') { const r = await openStories(deps); return reply(r.status, r.body); }
+    if (['casual', 'casual-story', 'casual-open', 'casual-report'].includes(what) && request.method === 'POST') {
+      const raw = await read(request, what === 'casual-story' ? 720_000 : 16_000); if (!raw && what === 'casual-story') return reply(413, { error: 'That photo is too big.' });
       let ask = null; try { ask = JSON.parse(new TextDecoder().decode(raw)); } catch { /* the rules refuse it */ }
-      const r = await ({ casual: casual.ask, 'casual-open': casual.start, 'casual-report': casual.report })[what](ask, deps); return reply(r.status, r.body);
+      const r = await ({ casual: casual.ask, 'casual-story': casual.ask, 'casual-open': casual.start, 'casual-report': casual.report })[what](ask, deps, { jpegSize }); return reply(r.status, r.body);
     }
     if (what === 'profiles' && request.method === 'GET') { const r = await profile.many(url.searchParams, deps); return reply(r.status, r.body); }
     if (what === 'profile' && request.method === 'GET') { const r = await profile.one(url.searchParams.get('who'), deps); return reply(r.status, r.body); }

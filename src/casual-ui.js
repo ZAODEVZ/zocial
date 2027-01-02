@@ -5,6 +5,7 @@ import * as casual from './casual.js';
 import { all, has, note, toggle } from './device.js';
 import { addressOf } from './names.js';
 import { tag } from './profile.js';
+import { make as makeStories } from './stories-ui.js';
 import { $, btn, el, icon, option, round, seal, sheet, toast } from './ui.js';
 const TO = { everyone: ['Everyone', 'Anyone who opens Zocial'], friends: ['Friends', 'People on your friends list'], me: ['Only me', 'Nobody else sees it on Zocial'], channel: ['A channel', 'Everyone reading that channel'] };
 const FACE = { everyone: 'face', friends: 'face', me: 'hide', channel: 'talk' };
@@ -50,12 +51,14 @@ export function make(app) {
   const remove = (p, done) => sheet('Delete this post', (close) => [el('h2', { textContent: 'Delete this post?' }), el('p', { textContent: 'It goes from Zocial for everyone. You cannot bring it back.' }), btn('Delete it', async () => { close(); try { await casual.remove(me(), p.id); done(); toast('Deleted'); } catch (e) { fail(e, 'Not deleted'); } }, 'white')]);
   const bones = () => Array.from({ length: 4 }, () => el('div', { class: 'post bone', 'aria-hidden': 'true' }, el('span', { class: 'seal' }), el('div', { class: 'body' }, el('i'), el('i'), el('i'))));
 
+  const stories = makeStories({ main, go, me, none, why: app.why, words: app.words, hidden: app.hidden, report: app.report, show: app.show, start: (then) => start(then) });
+
   async function feed(r, stale) {
     casual.setMode('casual');
     const ch = r.channel ?? '', list = el('section', { 'aria-label': 'Casual posts' }), chan = el('nav', { class: 'chan', 'aria-label': 'Channels' }), known = () => [...new Set([ch, ...all('channels')].filter(Boolean))].slice(0, 20);
     const chips = () => { const l = known(); chan.hidden = !l.length; chan.replaceChildren(...['', ...l].map((c) => el('a', { href: c ? `#/casual/${c}` : '#/casual', 'aria-current': c === ch ? 'page' : null, textContent: c ? `# ${c}` : 'All' }))); };
     if (ch && !has('channels', ch)) toggle('channels', ch);
-    main.replaceChildren(bar(), modes('casual'), el('div', { class: 'saysrow' }, says('Free, and you can delete it.', 'Kept by The ZAO, not on Base.'), tools()), !on() && none('Casual is off on this device.', 'Turn it on to write small things for free. Your wallet asks you once, then not again for 90 days.', btn('Turn on casual', () => start(), 'white')) || '', chan, list); chips();
+    main.replaceChildren(bar(), modes('casual'), el('div', { class: 'saysrow' }, says('Free, and you can delete it.', 'Kept by The ZAO, not on Base.'), tools()), !on() && none('Casual is off on this device.', 'Turn it on to write small things for free. Your wallet asks you once, then not again for 90 days.', btn('Turn on casual', () => start(), 'white')) || '', !ch && stories.rail(stale) || '', chan, list); chips();
     const more = el('div', { class: 'older' }, btn('Older posts', () => step())); let before, shown = 0;
     const empty = () => { if (!list.querySelector('.post') && !more.isConnected) list.replaceChildren(...(on() ? [none(ch ? `Nothing in # ${ch} yet.` : 'Nothing casual yet.', 'Say the first small thing. You can delete it later.', btn('Write something', () => go('#/small'), 'white'))] : [])); };
     const step = async () => {
@@ -123,5 +126,5 @@ export function make(app) {
     const load = async () => { try { const l = await casual.friends(me()); if (stale()) return; pals = l; fill(); } catch (e) { if (stale()) return; if (e.status === 403) return go('#/casual'); console.error(e); list.replaceChildren(none('Your list did not load.', 'Check your connection, then try again.', btn('Try again', load, 'white'))); } };
     await load();
   }
-  return { modes, says, feed, write, friends };
+  return { modes, says, feed, write, friends, story: stories.write };
 }

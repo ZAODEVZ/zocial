@@ -70,7 +70,7 @@ test('a browser cannot touch the tables or the report function directly', async 
   }
   const open = await q(`select relname from pg_class where relnamespace='public'::regnamespace and relkind='r' and not relrowsecurity`);
   assert.deepEqual(open, []);
-  assert.deepEqual(await q('select public, file_size_limit, allowed_mime_types from storage.buckets'), [{ public: true, file_size_limit: MAX_PHOTO, allowed_mime_types: ['image/jpeg'] }]);
+  assert.deepEqual(await q('select public, file_size_limit, allowed_mime_types from storage.buckets order by id'), [{ public: true, file_size_limit: MAX_PHOTO, allowed_mime_types: ['image/jpeg'] }, { public: false, file_size_limit: MAX_PHOTO, allowed_mime_types: ['image/jpeg'] }]); // photos, then stories, which is closed
 });
 test('answers a browser on another site, and nothing else is there', async () => {
   assert.equal((await send('OPTIONS', '/photo'))[0], 204);

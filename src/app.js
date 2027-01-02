@@ -252,9 +252,9 @@ const back = () => (history.length > 1 ? history.back() : go('#/'));
 const head = (title, ...right) => el('header', { class: 'top' }, el('div', { class: 'bar' }, round('back', 'Back', back), el('h1', { textContent: title }), right));
 const logo = () => el('a', { class: 'logo', href: '#/' }, el('img', { src: 'zao-logo.png', alt: 'The ZAO', width: 36, height: 36 }), 'Zocial');
 let fresh = false; // someone answered you
-const FULL = ['write', 'done', 'photo', 'small', 'tip', 'split', 'me', 'snapwrite', 'snapon', 'farwrite']; // pages that take the whole screen
+const FULL = ['write', 'done', 'photo', 'small', 'story', 'tip', 'split', 'me', 'snapwrite', 'snapon', 'farwrite']; // pages that take the whole screen
 function frame(r) {
-  const small = ['casual', 'small', 'friends'].includes(r.page), sn = ['snap', 'cast', 'snapwrite', 'snapon'].includes(r.page), sky = ['bsky', 'bskypost'].includes(r.page), far = ['far', 'fcast', 'farwrite'].includes(r.page), pen = sn ? '#/snapwrite' : far ? '#/farwrite' : small ? '#/small' : '#/write', homeAt = sn ? '#/snap' : far ? '#/far' : sky ? '#/bsky' : small ? '#/casual' : '#/';
+  const small = ['casual', 'small', 'story', 'friends'].includes(r.page), sn = ['snap', 'cast', 'snapwrite', 'snapon'].includes(r.page), sky = ['bsky', 'bskypost'].includes(r.page), far = ['far', 'fcast', 'farwrite'].includes(r.page), pen = sn ? '#/snapwrite' : far ? '#/farwrite' : small ? '#/small' : '#/write', homeAt = sn ? '#/snap' : far ? '#/far' : sky ? '#/bsky' : small ? '#/casual' : '#/';
   const on = { latest: 'home', following: 'home', music: 'home', people: 'home', battles: 'home', base: 'home', casual: 'home', snap: 'home', far: 'home', bsky: 'home', apps: 'apps', app: 'apps', appsvs: 'apps', find: 'find', saved: 'keep', answers: 'bell' }[r.page] ?? (r.page === 'person' && same(r.address, me()) ? 'me' : '');
   const full = FULL.includes(r.page);
   document.body.className = full ? '' : `app${on === 'home' ? ' home' : ''}${r.page === 'post' ? ' has-answer' : ''}`;
@@ -470,7 +470,7 @@ const pages = {
       main.replaceChildren(el('div', { class: 'bar' }, round('shut', 'Close', back), el('a', { class: 'no', href: `#/p/${p.id}`, textContent: `No. ${p.id}` })), el('figure', {}, el('img', { src: url, width, height, alt: `Photo with post No. ${p.id}` })), f);
     } catch { if (!stale()) go(`#/p/${r.id}`); }
   },
-  casual: (r, stale) => casual.feed(r, stale), small: (r, stale) => casual.write(r, stale), friends: (r, stale) => casual.friends(r, stale),
+  casual: (r, stale) => casual.feed(r, stale), small: (r, stale) => casual.write(r, stale), story: (r, stale) => casual.story(r, stale), friends: (r, stale) => casual.friends(r, stale),
   snap: (r, stale) => snapSide.read(r, stale), cast: (r, stale) => snapSide.one(r, stale), snapwrite: (r, stale) => snapSide.write(r, stale), snapon: (r, stale) => snapSide.turnOn(r, stale), far: (r, stale) => farSide.read(r, stale), fcast: (r, stale) => farSide.one(r, stale), farwrite: (r, stale) => farSide.write(r, stale),
   apps: (r, stale) => appsSide.list(r, stale), app: (r, stale) => appsSide.one(r, stale), appsvs: (r, stale) => appsSide.versus(r, stale), bsky: (r, stale) => bskySide.read(r, stale), bskypost: (r, stale) => bskySide.one(r, stale),
   tip: (r, stale) => tipping.page(r, stale), split: (r, stale) => tipping.split(r, stale), me: (r, stale) => people.page(r, stale),
@@ -596,7 +596,7 @@ async function show() {
   const at = ++view, r = route(location.hash), stale = () => at !== view;
   for (const f of tidy.splice(0)) f(); quickFor = null; $('.picker')?.remove();
   if (r.page !== 'find') looking = '';
-  document.title = { post: `No. ${r.id} | Zocial`, person: `${named(r.address ?? '')} | Zocial`, find: 'Find | Zocial', saved: 'Saved | Zocial', casual: 'Casual | Zocial', small: 'Write | Zocial', friends: 'Friends list | Zocial', snap: 'Hypersnap | Zocial', cast: 'Post | Zocial', snapwrite: 'Write | Zocial', snapon: 'Hypersnap | Zocial', far: 'Farcaster | Zocial', fcast: 'Post | Zocial', farwrite: 'Write | Zocial', apps: 'Apps | Zocial', app: 'Apps | Zocial', appsvs: 'Side by side | Zocial', bsky: 'Bluesky | Zocial', bskypost: 'Post | Zocial', answers: 'Answers to you | Zocial', write: 'Write | Zocial', done: `No. ${r.id} | Zocial`, tip: 'Tip | Zocial', split: 'Your tips | Zocial', me: 'Edit your profile | Zocial' }[r.page] ?? 'Zocial: words on Base';
+  document.title = { post: `No. ${r.id} | Zocial`, person: `${named(r.address ?? '')} | Zocial`, find: 'Find | Zocial', saved: 'Saved | Zocial', casual: 'Casual | Zocial', small: 'Write | Zocial', story: 'New story | Zocial', friends: 'Friends list | Zocial', snap: 'Hypersnap | Zocial', cast: 'Post | Zocial', snapwrite: 'Write | Zocial', snapon: 'Hypersnap | Zocial', far: 'Farcaster | Zocial', fcast: 'Post | Zocial', farwrite: 'Write | Zocial', apps: 'Apps | Zocial', app: 'Apps | Zocial', appsvs: 'Side by side | Zocial', bsky: 'Bluesky | Zocial', bskypost: 'Post | Zocial', answers: 'Answers to you | Zocial', write: 'Write | Zocial', done: `No. ${r.id} | Zocial`, tip: 'Tip | Zocial', split: 'Your tips | Zocial', me: 'Edit your profile | Zocial' }[r.page] ?? 'Zocial: words on Base';
   frame(r);
   if (!base.cfg.address) { main.replaceChildren(tabs('latest'), none('Zocial is not on Base yet.', 'The feed opens as soon as it is.')); return; }
   await pages[r.page](r, stale);
@@ -609,7 +609,7 @@ async function start() {
   const hide = (h) => { for (const p of h.posts) hidden.posts.add(String(p)); for (const a of h.people) hidden.people.add(a.toLowerCase()); };
   await Promise.all([json('hidden.json').then(hide).catch(() => {}), photo.canPhoto() && Promise.race([json(`${base.cfg.api}/hidden`).then(hide).catch(() => {}), new Promise((r) => setTimeout(r, 2500))])]);
   if (base.chain.practice || base.chain.test) { $('#mode').hidden = false; $('#mode').textContent = base.chain.practice ? 'Practice mode. Nothing here goes on Base. It is wiped when practice closes.' : 'Test version, on Base Sepolia. Posts here use free test ETH.'; }
-  base.onWallet(() => { mineOn.clear(); auto.forget(); fresh = false; const r = route(location.hash); if (!['write', 'small', 'snapwrite', 'farwrite'].includes(r.page) || (r.page === 'snapwrite' && !snapSide.self()) || (r.page === 'small' && !casualSide.ready(me()))) show(); listen(); });
+  base.onWallet(() => { mineOn.clear(); auto.forget(); fresh = false; const r = route(location.hash); if (!['write', 'small', 'story', 'snapwrite', 'farwrite'].includes(r.page) || (r.page === 'snapwrite' && !snapSide.self()) || (['small', 'story'].includes(r.page) && !casualSide.ready(me()))) show(); listen(); });
   base.onTap((name, text) => sheet(`Sign with ${name}`, (close) => [el('h2', { textContent: `Sign with ${name}` }), el('p', { textContent: text ?? 'Check that it says 0 ETH plus a small network fee, then confirm.' }), btn(`Open ${name}`, () => close(true), 'gold')]));
   const plainText = (from, to) => { const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); for (let n; (n = w.nextNode());) if (n.data.includes(from) && (from.includes(to) || !n.data.includes(to)) && !n.parentElement.closest('.nm, .ptop, .pform, .proof, .tp, .words, .says2, .quote, .t, textarea, .rank p')) n.data = n.data.replaceAll(from, to); };
   profile.onChange((k, p, before) => { const a = getAddress(k), proof = profile.proof(a), was = before?.name ? `${before.name} (${proof})` : proof, now = named(a); if (was !== now) plainText(was, now); for (const f of wearing) f(k); });

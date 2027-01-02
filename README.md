@@ -31,7 +31,7 @@ To take a picture down, from a post or a profile, run one line in the database: 
 
 To hide something in the app, add a row to `hidden`: kind `post`, `person` (posts and profile) or `profile` (only the picture, name and words, with the wallet as the value).
 
-Reports land in three tables, and nobody is told when one comes in, so look at them: `reports` for posts, `casual_reports` for casual posts, `profile_reports` for profiles. When one is dealt with, set `handled_at`.
+Reports land in four tables, and nobody is told when one comes in, so look at them: `reports` for posts, `casual_reports` for casual posts, `casual_story_reports` for stories, `profile_reports` for profiles. When one is dealt with, set `handled_at`.
 
 ## Profiles
 
@@ -66,6 +66,12 @@ The first time you like someone, your wallet signs one free message: this device
 The device signs each like with its own key. The browser made that key and does not give it out, and all it can do is like. These likes are kept in our database with their signatures (`allowed` and `likes`), not on Base, so they cost nothing. The rules are in `supabase/functions/zocial/likes.mjs`. If the server does not answer, likes go on Base as before.
 
 To put casual mode and the new feed online: merge to `main`, run the three `supabase/migrations/20261226*.sql` files in order of name, deploy the function, then publish the site, in that order. The publish script stops on any other branch.
+
+### Stories
+
+A story is part of casual: a photo, words, or both, for everyone or for friends, up to 20 at once. It ends after 24 hours. From then the database stops giving it out, and the next visit to Zocial by anyone deletes the row, the views, the hearts and the file. Photos sit in a closed folder (`stories`) and open only through an address that works for an hour. The writer sees who looked. Reports land in `casual_story_reports`. Rules: `supabase/functions/zocial/stories.mjs` and `supabase/migrations/20270102120000_stories.sql`. The idea of how they work comes from Fatline; no code was taken. Check it with `node test/stories-page.mjs <folder for pictures>`.
+
+To put stories online: run `supabase/migrations/20270102120000_stories.sql`, deploy the function, then publish the site, in that order.
 
 ## Putting it online, in this order
 

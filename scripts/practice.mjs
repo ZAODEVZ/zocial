@@ -37,7 +37,10 @@ const now = Math.floor(Date.now() / 1000);
 // The same rules as the real server, with the photos kept in memory.
 const NONE = '0x' + '0'.repeat(64), photos = new Map(), reports = [], signedWords = new Set(), allowed = [], likes = new Map();
 const casualDevices = new Map(), casualFriends = new Set([pal(2) + YOU]), minutes = (n) => now - n * 60;
-let casualLast = 5;
+let casualLast = 5, storyLast = 5;
+const fresh = (s) => s.at > Date.now() / 1000 - 86_400, mayStory = (s, who) => fresh(s) && (s.to === 'everyone' || s.who === who || casualFriends.has(s.who + who)), pic = (f) => fs.readFileSync(new URL('../practice/' + f, import.meta.url));
+const stories = [[1, 3, 'Load in. Nobody here yet.', 'everyone', 'tall.jpg', 300], [2, 3, 'Doors at eight.', 'everyone', null, 240], [3, 7, '', 'everyone', 'wide.jpg', 130], [4, 2, 'Friends only. Testing the new chorus tonight.', 'friends', 'square.jpg', 45], [5, 8, 'Forty people sang the hook back to me before I got to it. I had to stop playing for a second.', 'everyone', null, 15]]
+  .map(([id, n, text, to, f, ago]) => ({ id, who: pal(n), text, to, at: minutes(ago), bytes: f && pic(f), looks: new Map() }));
 const casual = [[5, 3, 'Anyone else still up?', 'everyone', null, 4], [4, 2, 'Rough mix, friends only. Tell me the truth.', 'friends', null, 22], [3, 7, 'New drum pack goes up tonight.', 'channel', 'beats', 50], [2, 8, 'Only I should see this one.', 'me', null, 70], [1, 5, 'Trying casual mode. I can delete this later.', 'everyone', null, 95]]
   .map(([id, who, text, to, channel, ago]) => ({ id, who: pal(who), text, to, channel, at: minutes(ago), sent: id }));
 const cover = 'https://practice.invalid/cover.jpg', songs = [{ songs: [['Back Room', 'Practice One', 40], ['A Rather Long Name For A Song', 'Practice Two', 1200]].map(([title, artist, plays], i) => ({ title, artist, plays, artwork: cover, embedUrl: `https://www.songchainn.com/embed/practice/song-${i}`, audioUrl: 'https://practice.invalid/song.mp3' })) }];
@@ -75,6 +78,13 @@ const deps = {
   casualWrite: async (p) => { if (casual.some((x) => x.who === p.who && x.sent === p.at)) return 0; casual.unshift({ id: ++casualLast, who: p.who, text: p.text, to: p.to, channel: p.channel, at: Math.floor(Date.now() / 1000), sent: p.at }); return casualLast; },
   casualRemove: async (who, id) => { const i = casual.findIndex((x) => x.id === id && x.who === who); if (i >= 0) casual.splice(i, 1); return i >= 0; },
   casualReport: async (who, id, reason) => { const p = casual.find((x) => x.id === id && (['everyone', 'channel'].includes(x.to) || (x.to === 'friends' && casualFriends.has(x.who + who)))); if (p) reports.push({ casual: id, reason }); return Boolean(p); },
+  // Stories, with the same rules as casual_story_open. The pictures are kept in memory.
+  storyWrite: async ({ who, text, to, at, bytes }) => { if (stories.some((s) => s.who === who && s.sent === at)) return 0; if (stories.filter((s) => s.who === who && fresh(s)).length >= 20) return 'full'; stories.push({ id: ++storyLast, who, text, to, sent: at, at: Math.floor(Date.now() / 1000), bytes, looks: new Map() }); return storyLast; },
+  storyList: async (who) => stories.filter((s) => mayStory(s, who)).map((s) => ({ id: s.id, who: s.who, text: s.text, to: s.to, at: s.at, seen: s.looks.has(who), heart: s.looks.get(who) ?? false, pictured: Boolean(s.bytes), photo: s.bytes ? `/story/${s.id}.jpg` : null, ...(s.who === who && { views: s.looks.size, hearts: [...s.looks.values()].filter(Boolean).length }) })),
+  storyLook: async (who, id, heart) => { const s = stories.find((x) => x.id === id && x.who !== who && mayStory(x, who)); if (s) s.looks.set(who, heart ?? s.looks.get(who) ?? false); return Boolean(s); },
+  storyViewers: async (who, id) => [...(stories.find((s) => s.id === id && s.who === who)?.looks ?? [])].map(([w, heart]) => ({ who: w, heart })),
+  storyRemove: async (who, id) => { const i = stories.findIndex((s) => s.id === id && s.who === who); if (i >= 0) stories.splice(i, 1); return i >= 0; },
+  storyReport: async (who, id, reason) => { const s = stories.find((x) => x.id === id && mayStory(x, who)); if (s) reports.push({ story: id, reason }); return Boolean(s); },
   casualFriend: async (who, f, on) => { on ? casualFriends.add(who + f) : casualFriends.delete(who + f); return 'ok'; }, casualFriends: async (who) => [...casualFriends].filter((x) => x.startsWith(who)).map((x) => x.slice(42)),
   casualFeed: async ({ who, before, channel, author, limit }) => casual.filter((p) => (!before || p.id < before) && (!author || p.who === author) && (p.channel === channel || (!channel && (!p.channel || author || p.who === who)))
     && (['everyone', 'channel'].includes(p.to) || p.who === who || (p.to === 'friends' && casualFriends.has(p.who + who)))).slice(0, limit).map(({ sent, ...p }) => p),
@@ -154,6 +164,7 @@ http.createServer(async (req, res) => {
     const r = await handle(new Request(url.href, { method: req.method, headers: { 'content-type': 'application/octet-stream' }, body: req.method === 'POST' ? req : undefined, duplex: 'half' }), deps);
     res.writeHead(r.status, Object.fromEntries(r.headers)); return res.end(await r.text());
   }
+  const sp = /^\/story\/(\d+)\.jpg$/.exec(url.pathname), st = sp && stories.find((s) => s.id === Number(sp[1]) && s.bytes); if (sp) return st ? reply(200, 'image/jpeg', st.bytes) : reply(404, 'text/plain', 'not found');
   const p = /^\/photos\/([0-9a-f]{64})\.jpg$/.exec(url.pathname);
   if (p) return photos.get(p[1]) ? reply(200, 'image/jpeg', photos.get(p[1])) : reply(404, 'text/plain', 'not found');
   if (url.pathname === '/practice/takedown' && process.env.ZOCIAL_TEST) { photos.set(url.searchParams.get('hash'), null); return reply(200, 'text/plain', 'ok'); }

@@ -47,6 +47,30 @@ const deps = {
   async casualFriend(who: string, person: string, on: boolean, at: number) { return ok(await db.rpc('casual_friend', { p_who: who, p_friend: person, p_on: on, p_at: at })) as string; },
   async casualFriends(who: string) { return (ok(await db.from('casual_friends').select('friend').eq('who', who).eq('on_list', true).order('at_ms')) as { friend: string }[]).map((r) => r.friend); },
   async casualFeed(f: { who: string | null; before: number | null; channel: string | null; author: string | null; limit: number }) { return ok(await db.rpc('casual_feed', { p_who: f.who, p_before: f.before, p_channel: f.channel, p_author: f.author, p_limit: f.limit })); },
+  // Stories. The file goes first, so a story never points at a photo that is not there, and it goes again when the story was refused.
+  async storyWrite(s: { who: string; text: string; to: string; at: number; bytes: Uint8Array | null }) {
+    const file = s.bytes && `${crypto.randomUUID()}.jpg`;
+    if (file) ok(await db.storage.from('stories').upload(file, s.bytes!, { contentType: 'image/jpeg', cacheControl: '3600' }));
+    const undo = async () => { if (file) await db.storage.from('stories').remove([file]); };
+    try {
+      const id = ok(await db.rpc('casual_story_write', { p_who: s.who, p_body: s.text, p_file: file, p_seen_by: s.to, p_at: s.at })) as number;
+      if (id < 1) await undo();
+      return id === -1 ? 'slow' : id === -2 ? 'full' : id;
+    } catch (e) { await undo(); throw e; }
+  },
+  async storyList(who: string | null) {
+    const list = ok(await db.rpc('casual_story_list', { p_who: who })) as ({ file: string | null } & Record<string, unknown>)[], files = list.flatMap((s) => s.file ?? []);
+    const signed = files.length ? ok(await db.storage.from('stories').createSignedUrls(files, 3600)) as { path: string | null; signedUrl: string }[] : [], at = new Map(signed.map((x) => [x.path, x.signedUrl]));
+    return list.map(({ file, ...s }) => ({ ...s, photo: file ? at.get(file) ?? null : null, pictured: Boolean(file) }));
+  },
+  async storyLook(who: string, id: number, heart: boolean | null) { return ok(await db.rpc('casual_story_look', { p_who: who, p_id: id, p_heart: heart })) as boolean; },
+  async storyViewers(who: string, id: number) { return ok(await db.rpc('casual_story_viewers', { p_who: who, p_id: id })); },
+  async storyReport(who: string | null, id: number, reason: string) { return ok(await db.rpc('casual_story_report', { p_who: who, p_id: id, p_reason: reason })) as boolean; },
+  async storyRemove(who: string, id: number) {
+    const row = ok(await db.from('casual_stories').select('file').eq('id', id).eq('who', who).maybeSingle()) as { file: string | null } | null; if (!row) return false;
+    if (row.file) ok(await db.storage.from('stories').remove([row.file]));
+    ok(await db.from('casual_stories').delete().eq('id', id).eq('who', who)); return true;
+  },
   // Reads one of the fixed addresses in clip.mjs. Never follows it somewhere else, and stops reading at 2 MB, or 8 MB for the list of our own research.
   async look(url: string) {
     const r = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(8000), headers: { accept: 'application/json' } });
@@ -88,7 +112,14 @@ const deps = {
     ok(await db.from('photos').delete().in('hash', loose).is('post_id', null).is('taken_down_at', null));
   },
   // Taking a picture down is one line in the database. The file itself goes here, on the next visit by anyone. When that fails it is tried again.
-  async sweep() {
+  async sweep() { const both = await Promise.allSettled([deps.sweepPhotos(), deps.sweepStories()]); for (const r of both) if (r.status === 'rejected') throw r.reason; },
+  // Stories older than a day: nobody can see them any more, and here the file and the row go.
+  async sweepStories() {
+    const rows = ok(await db.from('casual_stories').select('id, file').lt('created_at', new Date(Date.now() - 864e5).toISOString()).limit(100)) as { id: number; file: string | null }[]; if (!rows.length) return;
+    const files = rows.flatMap((r) => r.file ?? []); if (files.length) ok(await db.storage.from('stories').remove(files));
+    ok(await db.from('casual_stories').delete().in('id', rows.map((r) => r.id)));
+  },
+  async sweepPhotos() {
     const rows = ok(await db.from('photos').select('hash').not('taken_down_at', 'is', null).is('file_gone_at', null).limit(50)) as { hash: string }[]; if (!rows.length) return;
     const hashes = rows.map((r) => r.hash); ok(await db.storage.from('photos').remove(hashes.map((h) => `${h}.jpg`)));
     ok(await db.from('photos').update({ file_gone_at: new Date().toISOString() }).in('hash', hashes).not('taken_down_at', 'is', null));

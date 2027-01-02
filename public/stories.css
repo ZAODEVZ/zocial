@@ -1,0 +1,26 @@
+/* Stories: the rings on top of casual, the screen they play on, and the page that makes one. */
+.stories{border-bottom:1px solid var(--line)}.stories[hidden]{display:none}
+.rings{display:flex;align-items:flex-start;gap:6px;overflow-x:auto;padding:4px 12px 14px;scrollbar-width:none}.rings::-webkit-scrollbar{display:none}
+.rg{flex:none;display:grid;justify-items:center;gap:7px;width:92px;padding:4px 2px;position:relative;border-radius:16px}
+.hoop{display:grid;place-items:center;width:68px;height:68px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #55555c}.hoop .seal{width:58px;height:58px}
+.rg.unseen .hoop{box-shadow:inset 0 0 0 3px var(--ink)}.rg.add .hoop{background:var(--up2);box-shadow:none}.rg:hover .hoop{background:var(--up2)}
+.rn{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;line-height:1.3;color:var(--soft)}.rn *{font:inherit;color:inherit}.rn .nm{display:block;overflow:hidden;text-overflow:ellipsis}.rn .nm b,.rn .nm .proof{display:block!important;overflow:hidden;text-overflow:ellipsis}.rn .nm .proof{font-size:12px!important}.rg.unseen .rn,.rg.add .rn{color:var(--ink);font-weight:600}
+
+.sv{width:100%;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#000;color:var(--ink);overflow:hidden;user-select:none;-webkit-user-select:none}.sv::backdrop{background:#000}html:has(.sv){overflow:hidden}
+.svbox{position:relative;height:100%;max-width:560px;margin:0 auto;display:grid;grid-template-rows:auto auto 1fr auto;padding:max(10px,env(safe-area-inset-top)) 0 max(12px,env(safe-area-inset-bottom))}
+.svbars{display:flex;gap:4px;padding:0 12px}.svbars i{flex:1;height:3px;border-radius:2px;background:#ffffff42;overflow:hidden}.svbars u{display:block;height:100%;background:var(--ink);transform:scaleX(0);transform-origin:left}.svbars .full u{transform:none}
+.svtop{position:relative;z-index:2;display:flex;align-items:center;padding:8px 8px 8px 14px}.svwho{flex:1;display:flex;align-items:center;gap:11px;min-height:44px}.svwho .seal{width:40px;height:40px}.svwho>span:last-child{display:grid}.svwho b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.svwho small{color:var(--soft);font-size:14px}
+.svroom{position:relative;display:grid;place-items:center;min-height:0;overflow:hidden}.svroom img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;-webkit-user-drag:none}
+.svwords{width:100%;padding:0 26px;font:500 clamp(30px,9vw,46px)/1.1 var(--show);letter-spacing:-.03em;overflow-wrap:anywhere}.svwords .words{font:inherit;letter-spacing:inherit;margin:0}.svwords.long{font-size:clamp(22px,6vw,30px);line-height:1.24;letter-spacing:-.02em}
+.pic .svwords{position:absolute;inset:auto 0 0;padding:16px 20px;background:#000000c7;font:500 19px/1.35 Inter,system-ui,sans-serif;letter-spacing:0;max-height:55%;overflow:auto}
+.svgo{position:absolute;z-index:1;top:84px;bottom:76px;touch-action:manipulation;-webkit-touch-callout:none}.svgo.back{left:0;width:32%}.svgo.on{right:0;width:68%}.svgo:disabled{cursor:default}.svgo:focus-visible{outline-offset:-4px}
+.svwords a{position:relative;z-index:2;text-decoration:underline}
+.svfoot{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:60px;padding:12px 14px 0}.heart{display:grid;place-items:center;width:52px;height:52px;border-radius:26px;background:var(--up2);transition:transform .16s}.heart .i{width:26px;height:26px}.heart:active{transform:scale(.86)}.heart.on{background:var(--ink);color:#0a0a0a}
+.held .svbars,.held .svtop,.held .svfoot{opacity:0;transition:opacity .15s .2s}
+.svlist{max-height:46dvh;overflow:auto;margin:10px 0}.svlist .pal{padding-inline:4px}.svlist .pal>:nth-child(2){flex:1}
+.pen.story .bar h1{margin-left:8px}.svpick{position:relative}.svpick:empty{display:none}.svpick img{display:block;width:100%;height:auto;max-height:46dvh;object-fit:contain;background:#000;border-radius:18px}.svpick .icon{position:absolute;top:8px;right:8px;background:#000000b3}
+@media(min-width:1000px){.rings{padding-inline:18px}.svbox{padding-block:22px}}
+@media(max-height:480px){.svwords{font-size:24px}.svbox{max-width:760px}}
+@media(prefers-reduced-motion:reduce){.heart,.held .svbars,.held .svtop,.held .svfoot{transition:none}}
+.pen.story textarea{min-height:88px}
+@media(max-height:700px){.svpick img{max-height:32dvh}.pen.story textarea{min-height:60px;flex:0 1 auto}}

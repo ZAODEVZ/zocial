@@ -3,6 +3,7 @@
 // kind of key as in likes.mjs. The ZAO keeps these posts, so the ZAO could read them. The app says so where people write.
 // Who may see a post is decided in the database (casual_feed), never in the app.
 import { signedBy } from './likes.mjs';
+import { storyAsks } from './stories.mjs';
 export const DAYS = 90, FRESH = 5 * 60_000, MOST = 1000, PAGE = 20;
 export const REASONS = ['illegal', 'private', 'hate', 'spam', 'stolen'];
 export const SEEN_BY = ['everyone', 'friends', 'me', 'channel'];
@@ -28,6 +29,7 @@ const no = (status, error) => ({ status, body: { error } }), yes = (body = { ok:
 const clean = (s) => s.replace(/\r\n?/g, '\n').replace(/[\p{Cc}\u202A-\u202E\u2066-\u2069\u200B]/gu, (c) => (c === '\n' ? c : '')).replace(/\n{3,}/g, '\n\n').trim();
 
 const asks = {
+  ...storyAsks(clean),
   async write({ who, at, body }, deps) {
     if (typeof body.text !== 'string' || !SEEN_BY.includes(body.to)) return no(400, 'That post is not complete.');
     const text = clean(body.text), channel = body.to === 'channel' ? body.channel : null;
@@ -52,8 +54,9 @@ async function feed({ before = null, channel = null, author = null }, who, deps)
   if ((before !== null && !isId(before)) || (channel !== null && !isChannel(channel)) || (author !== null && !WALLET.test(author))) return no(400, 'Which posts?');
   return yes({ posts: await deps.casualFeed({ who, before, channel, author, limit: PAGE }) });
 }
-async function told({ id, reason }, who, deps) {
+async function told({ id, reason, story }, who, deps) {
   if (!isId(id) || !REASONS.includes(reason)) return no(400, 'Pick a reason.');
+  if (story === true) return (await deps.storyReport(who, id, reason)) ? yes({ ok: true }, 201) : no(404, 'That story is gone.');
   return (await deps.casualReport(who, id, reason)) ? yes({ ok: true }, 201) : no(404, 'There is no such post.');
 }
 /** Anyone, with no wallet, about a post that is open to everyone. */
@@ -70,11 +73,11 @@ export async function start(a, deps) {
   if (!(await deps.canLike(a.who))) return no(403, 'This wallet has not been used on Base yet.');
   return (await deps.casualOpen({ who: a.who, device: a.device, until: a.until, signature: a.signature })) ? yes({ ok: true }, 201) : no(410, 'Casual mode was turned off for this device.');
 }
-export async function ask(a, deps) {
+export async function ask(a, deps, tools) {
   const now = deps.now();
   if (!a || !WALLET.test(a.who) || !Object.hasOwn(asks, a.what) || !isTime(a.at) || !a.body || typeof a.body !== 'object' || Array.isArray(a.body)) return no(400, 'That is not complete.');
   if (Math.abs(now - a.at) > FRESH) return no(400, 'The clock on this device looks wrong.');
   if (!(await signedBy(a.device, askText({ ...a, contract: deps.contract }), a.signature))) return no(403, 'This device did not sign that.');
   if (!(await deps.casualMay(a.who, a.device, now))) return no(403, 'Approve casual mode in your wallet first.');
-  return asks[a.what](a, deps);
+  return asks[a.what](a, deps, tools);
 }
